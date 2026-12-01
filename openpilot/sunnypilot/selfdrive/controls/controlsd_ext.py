@@ -10,14 +10,17 @@ import openpilot.cereal.messaging as messaging
 from openpilot.cereal import log, custom
 
 from opendbc.car import structs
+from opendbc.sunnypilot.car.toyota.values import ToyotaFlagsSP
 from openpilot.common.params import Params
 from openpilot.common.swaglog import cloudlog
+from openpilot.selfdrive.controls.lib.latcontrol_torque import LatControlTorque
+
 from openpilot.sunnypilot import PARAMS_UPDATE_PERIOD
 from openpilot.sunnypilot.livedelay.helpers import get_lat_delay
 from openpilot.sunnypilot.modeld_v2.modeld_base import ModelStateBase
 from openpilot.sunnypilot.selfdrive.controls.lib.blinker_pause_lateral import BlinkerPauseLateral
 from openpilot.sunnypilot.selfdrive.controls.lib.latcontrol_torque_v0 import LatControlTorque as LatControlTorqueV0
-
+from openpilot.sunnypilot.selfdrive.controls.lib.latcontrol_dynamic import LatControlDynamic
 
 class ControlsExt(ModelStateBase):
   def __init__(self, CP: structs.CarParams, params: Params):
@@ -35,29 +38,20 @@ class ControlsExt(ModelStateBase):
     self.pm_services_ext = ['carControlSP']
 
   def initialize_lateral_control(self, lac, CI, dt):
-    # --- 攔截並注入 TSS2 動態熱備援控制器 (移除 try-except，錯誤直接報出) ---
-    from opendbc.car.toyota.values import TSS2_CAR
-
-    # 🌟 必須先用 .which() 判斷當前活躍的 Union 是不是 'torque'，避免 Cap'n Proto 底層報錯
-    if self.CP.carFingerprint in TSS2_CAR and self.CP.lateralTuning.which() == 'torque':
-      # 確認是 torque 後，才能安全讀取裡面的參數長度
-      if len(self.CP.lateralTuning.torque.as_builder().to_dict()) > 0:
-        # ⚠️ 請注意：這裡的 import 路徑必須完全正確。如果寫錯，開機就會直接報錯！
-        from openpilot.sunnypilot.selfdrive.controls.lib.latcontrol_dynamic import LatControlDynamic
-        return LatControlDynamic(self.CP, self.CP_SP, CI, dt)
-    # ----------------------------------------
 
     enforce_torque_control = self.params.get_bool("EnforceTorqueControl")
     torque_versions = self.params.get("TorqueControlTune")
+
     if not enforce_torque_control:
       if self.CP.lateralTuning.which() == 'torque':
-        return LatControlTorqueV0(self.CP, self.CP_SP, CI, dt)  # FIXME-SP: revert when upstream fixes tuning issues with v1
-      return lac
+        lac = LatControlTorque(self.CP, self.CP_SP, CI, dt)
+    elif torque_versions == 0.0:  # v0
+      lac = LatControlTorqueV0(self.CP, self.CP_SP, CI, dt)
 
-    if torque_versions == 0.0:  # v0
-      return LatControlTorqueV0(self.CP, self.CP_SP, CI, dt)
-    else:
-      return lac
+    if self.CP.brand == 'toyota' and self.CP_SP.flags & ToyotaFlagsSP.USING_ANGLE_CONTROL:
+      return LatControlDynamic(self.CP, self.CP_SP, CI, dt, lac)
+
+    return lac
 
   def get_params_sp(self, sm: messaging.SubMaster) -> None:
     if time.monotonic() - self._param_update_time > PARAMS_UPDATE_PERIOD:
