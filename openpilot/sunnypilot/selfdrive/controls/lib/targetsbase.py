@@ -22,7 +22,7 @@ class TargetsBase(ABC):
   目標控制基底類別 (TargetsBase)
 
   這是一個抽象基底類別 (Abstract Base Class)，用於定義 openpilot 縱向控制
-  中各種目標控制器 (例如：DTSC, PDM 等) 的標準介面與基礎屬性。
+  中各種目標控制器 (例如：DTSC, LDS 等) 的標準介面與基礎屬性。
   所有的目標子類別都應該繼承此類別，並根據需求覆寫 (override) 其中的方法。
   """
 
@@ -133,7 +133,7 @@ class TargetsBase(ABC):
     # ==========================================
     # 比對當前狀態與上一幀的歷史狀態，只要有任何一個發生改變，就觸發記錄
     if self.available != self._prev_available or self.enable != self._prev_enable or self.action != self._prev_action:
-      # 動態取得當前正在執行的子類別名稱 (例如: "DTSC" 或 "PathDeviationMonitor")
+      # 動態取得當前正在執行的子類別名稱 (例如: "DTSC" 或 "LeadDepartureSmoother")
       # 這使得所有繼承 TargetsBase 的子類別都能自動擁有正確名稱的 Log，無須重複撰寫
       child_class_name = self.__class__.__name__
 

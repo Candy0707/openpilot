@@ -2788,10 +2788,6 @@ msgstr "節能"
 msgid "Enable Dynamic Turn Speed Controller"
 msgstr "啟用動態彎道速度(DTSC)"
 
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/cruise.py
-# 說明: 路徑偏移監控標題
-msgid "Enable Path Deviation Monitor"
-msgstr "啟用路徑偏移監控(PDM)"
 
 
 # ==============================================================================

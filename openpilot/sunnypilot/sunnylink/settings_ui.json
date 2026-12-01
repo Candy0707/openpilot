@@ -724,12 +724,6 @@
               "widget": "toggle",
               "title": "Enable Dynamic Turn Speed Controller (DTSC)",
               "description": "Slows down before curves using the driving model's predicted path (curvature and lateral G at the apex), without relying on map data."
-            },
-            {
-              "key": "PathDeviationMonitor",
-              "widget": "toggle",
-              "title": "Enable Path Deviation Monitor (PDM)",
-              "description": "Monitors whether the car's actual heading follows the model's planned path and smoothly slows down on understeer, slip or an unsignalled swerve. A turn signal is treated as intentional."
             }
           ]
         },

@@ -19,7 +19,6 @@ from openpilot.sunnypilot.models.helpers import get_active_bundle
 
 from openpilot.sunnypilot.selfdrive.controls.lib.accel_personality.accel_controller import AccelPersonalityController
 from openpilot.sunnypilot.selfdrive.controls.lib.dynamic_turn_speed_controller.dynamic_turn_speed_controller import DynamicTurnSpeedController
-from openpilot.sunnypilot.selfdrive.controls.lib.path_deviation_monitor.path_deviation_monitor import PathDeviationMonitor
 from openpilot.sunnypilot.selfdrive.controls.lib.lead_departure_smoother.lead_departure_smoother import LeadDepartureSmoother
 from opendbc.car.interfaces import ACCEL_MIN
 
@@ -40,7 +39,6 @@ class LongitudinalPlannerSP:
     self.source = LongitudinalPlanSource.cruise
     self.e2e_alerts_helper = E2EAlertsHelper()
     self.dtsc = DynamicTurnSpeedController(CP, mpc)
-    self.pdm = PathDeviationMonitor(CP, mpc)
     self.lds = LeadDepartureSmoother(CP, mpc)
 
     self.output_v_target = 0.0
@@ -99,7 +97,6 @@ class LongitudinalPlannerSP:
     )
 
     self.dtsc.update_target(sm, v_ego, a_ego, v_cruise)
-    self.pdm.update_target(sm, v_ego, a_ego, v_cruise)
     self.lds.update_target(sm, v_ego, a_ego, v_cruise)
 
     targets = {
@@ -108,7 +105,6 @@ class LongitudinalPlannerSP:
       LongitudinalPlanSource.sccMap: (self.scc.map.output_v_target, self.scc.map.output_a_target),
       LongitudinalPlanSource.speedLimitAssist: (self.sla.output_v_target, self.sla.output_a_target),
       LongitudinalPlanSource.dtsc: (self.dtsc.output_v_target, self.dtsc.output_a_target),
-      LongitudinalPlanSource.pdm: (self.pdm.output_v_target, self.pdm.output_a_target),
       LongitudinalPlanSource.lds: (self.lds.output_v_target, self.lds.output_a_target),
     }
 
@@ -122,7 +118,6 @@ class LongitudinalPlannerSP:
     self.e2e_alerts_helper.update(sm, self.events_sp)
     self.accel_controller.update(sm)
     self.dtsc.update(sm)
-    self.pdm.update(sm)
     self.lds.update(sm)
 
   def publish_longitudinal_plan_sp(self, sm: messaging.SubMaster, pm: messaging.PubMaster) -> None:
