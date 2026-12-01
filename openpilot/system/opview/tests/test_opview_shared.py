@@ -207,3 +207,48 @@ def test_debug_socks_opened_one_per_tick(monkeypatch):
   assert d.err_sock is not None and d.dev_sock is not None and len(d.accel_socks) == 5 and "onroadEvents" in d.event_socks
   d._open_socks()                            # 重開除錯通道：已建立的不再排隊
   assert d._pending_socks == []
+
+
+# ----- stream：onroadEventsSP 是 struct（sunnypilot：OnroadEventSP { events :List(Event) }）-----
+def test_onroad_events_sp_struct(monkeypatch):
+  class FakeStruct:
+    def __init__(self, events):
+      self.events = events
+
+  monkeypatch.setattr(stream.capnp, "_DynamicStructReader", FakeStruct)
+  ev = SimpleNamespace(name="wrongGear", noEntry=True, softDisable=False)
+  msgs = {"onroadEvents": SimpleNamespace(onroadEvents=[ev]),
+          "onroadEventsSP": SimpleNamespace(onroadEventsSP=FakeStruct([SimpleNamespace(name="laneTurnLeft", warning=True)]))}
+  monkeypatch.setattr(stream.messaging, "recv_one_or_none", lambda sock: msgs[sock])
+  sent = []
+
+  class D(stream.OpviewDebugLinkBase):
+    def _send(self, text):
+      sent.append(json.loads(text))
+      return True
+
+  d = D(SimpleNamespace(cache=[], name="", dbg_rx=0, poll=lambda now: None))
+  d._reset()
+  d.event_socks = {"onroadEvents": "onroadEvents", "onroadEventsSP": "onroadEventsSP"}
+  d._onroad_events(100.0)
+  assert sent[-1]["type"] == "opviewDebugEvents"
+  assert sent[-1]["ev"][0][0] == "wrongGear" and sent[-1]["sp"][0][0] == "laneTurnLeft"
+
+
+def test_onroad_events_one_source_broken_still_sends(monkeypatch):
+  ev = SimpleNamespace(name="wrongGear")
+  msgs = {"onroadEvents": SimpleNamespace(onroadEvents=[ev]), "onroadEventsSP": SimpleNamespace(onroadEventsSP=5)}
+  monkeypatch.setattr(stream.messaging, "recv_one_or_none", lambda sock: msgs[sock])
+  sent = []
+
+  class D(stream.OpviewDebugLinkBase):
+    def _send(self, text):
+      sent.append(json.loads(text))
+      return True
+
+  d = D(SimpleNamespace(cache=[], name="", dbg_rx=0, poll=lambda now: None))
+  d._reset()
+  d.event_socks = {"onroadEvents": "onroadEvents", "onroadEventsSP": "onroadEventsSP"}
+  with pytest.raises(TypeError):
+    d._onroad_events(100.0)
+  assert sent and sent[-1]["ev"][0][0] == "wrongGear"   # onroadEvents 照樣送出
