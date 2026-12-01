@@ -26,12 +26,20 @@ MIN_SPEED = 0.3                # 最小有效速度
 
 # 運動學減速參數
 CONVERGENCE_TAU = 1.5          # 動態距離下限之時間常數 (秒)
+# [外拋修正] 提早到達：預測彎道的目標距離扣掉 v_curve * 此秒數，讓車在彎道最低速點之前就降到彎道速度。
+#   規劃器實際的減速會比 a_req 小（巡航路徑只拿到 v_ego + a*dt 的差值，主要靠 MPC 起點加速度帶動），
+#   所以原本「剛好在彎道點降到速限」實際上會偏晚到達、帶速進彎。0.0 = 原行為。
+ARRIVE_EARLY_TIME = 1.0        # 秒
 
 # 200 格時空網格參數 (時間跨度 10 秒)
 NUM_SLOTS = 200
 LINEAR_T = np.arange(0.0, 10.0, DT_MDL)
 MODEL_T = np.array(ModelConstants.T_IDXS)
 CONF_THRESHOLD = 0.60          # 信心度確認門檻 (60%)
+# [外拋修正] 信心累積速度：原 0.05/幀 需 12 幀 (0.6 s) 才確認彎道；0.08/幀 縮短為 8 幀 (0.4 s)，
+#   模型較晚才看到的彎道能早一點開始減速。
+CONF_GAIN = 0.08               # 每幀累積量（原 0.05）
+CONF_DECAY = 0.01              # 每幀衰減量
 
 
 class DynamicTurnSpeedController(TargetsBase):
@@ -180,9 +188,9 @@ class DynamicTurnSpeedController(TargetsBase):
         v_200_limit = self.calc_v_by_curvature(k_200, lat_g_eff_200)
         curve_mask = (v_ego > 3.0) & (v_200 > 3.0) & (k_200 > MIN_CURVATURE) & (v_200_limit < v_cruise)
 
-        # 滿足條件信心累積 (+0.05)，未滿足則衰減 (-0.01)
-        self.confidence_table[curve_mask] += 0.05
-        self.confidence_table[~curve_mask] -= 0.01
+        # 滿足條件信心累積 (+CONF_GAIN)，未滿足則衰減 (-CONF_DECAY)
+        self.confidence_table[curve_mask] += CONF_GAIN
+        self.confidence_table[~curve_mask] -= CONF_DECAY
         self.confidence_table = np.clip(self.confidence_table, 0.0, 1.0)
 
         valid_indices = np.where(self.confidence_table > CONF_THRESHOLD)[0]
@@ -193,7 +201,8 @@ class DynamicTurnSpeedController(TargetsBase):
           best_idx = valid_indices[min_v_pos]
 
           v_curve_pred = float(v_valid_limits[min_v_pos])
-          d_pred_max = max(0.0, float(x_200[best_idx]))
+          # [外拋修正] 提早 ARRIVE_EARLY_TIME 秒到達彎道速度
+          d_pred_max = max(0.0, float(x_200[best_idx]) - v_curve_pred * ARRIVE_EARLY_TIME)
           self.targets['預測曲率'] = self.calc_kinematic_target(v_ego, v_curve_pred, d_pred_max)
 
     # 判斷轉向需求
