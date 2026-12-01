@@ -154,9 +154,16 @@ void encoder_thread(EncoderdState *s, const LogCameraInfo &cam_info) {
 // 不編碼車內鏡頭，省一個硬體編碼器的緩衝區與 CPU。sunnylink / athena 開始 livestream（IsLiveStreaming）時
 // 才補開車內鏡頭編碼器（manager 不會重啟已在跑的 stream_encoderd，所以由這裡自己補）。
 // 與上游不同（刻意）：上游 --stream 一律編碼三顆鏡頭。
+static bool opview_enabled_param(Params &params) {
+  for (const char *key : {"OpviewEnabled", "dp_dev_opview"}) {  // 同 system/opview/common.py 的 opview_enabled()
+    if (params.checkKey(key) && params.getBool(key)) return true;
+  }
+  return false;
+}
+
 static bool stream_for_opview_only() {
   Params params;
-  return params.getBool("OpviewEnabled") && !params.getBool("IsLiveStreaming");
+  return opview_enabled_param(params) && !params.getBool("IsLiveStreaming");
 }
 
 // 延後啟動的車內鏡頭編碼器：等到 IsLiveStreaming 才開始。用自己的 EncoderdState（只有自己一個），

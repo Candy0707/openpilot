@@ -8,6 +8,7 @@ from openpilot.cereal import custom
 from openpilot.common.params import Params
 from openpilot.common.hardware import PC, COMMA_HARDWARE
 from openpilot.system.manager.process import PythonProcess, NativeProcess, DaemonProcess
+from openpilot.system.opview import common as opview_common
 from openpilot.common.hardware.hw import Paths
 
 from openpilot.sunnypilot.mapd.mapd_manager import MAPD_PATH
@@ -78,11 +79,11 @@ def dm_vision(started: bool, params: Params, CP: car.CarParams) -> bool:
 
 def opview(started: bool, params: Params, CP: car.CarParams) -> bool:
   # opview（手機 App）：行車中提供影像 + cereal 資料（stream_encoderd + webrtcd :5001）
-  return started and params.get_bool("OpviewEnabled")
+  return started and opview_common.opview_enabled(params)  # OpviewEnabled / dp_dev_opview 任一
 
 def opview_enabled(started: bool, params: Params, CP: car.CarParams) -> bool:
   # opviewd（:5088 車型讀寫 / offroad 狀態）：開啟 opview 後 offroad 也要能用
-  return params.get_bool("OpviewEnabled")
+  return opview_common.opview_enabled(params)
 
 def sunnylink_ready_shim(started, params, CP: car.CarParams) -> bool:
   """Shim for sunnylink_ready to match the process manager signature."""
