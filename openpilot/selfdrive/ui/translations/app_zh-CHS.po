@@ -871,3 +871,37 @@ msgstr "✓ 已订阅"
 msgid "🔥 Firehose Mode 🔥"
 msgstr "🔥 Firehose 模式 🔥"
 
+# ==============================================================================
+# Blendful 車道置中 (sunnypilot master 移植)
+# 來源檔案: layouts/settings/models.py、mici/layouts/models.py
+# ==============================================================================
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "Blendful (Alpha)"
+msgstr "Blendful 车道居中 (Alpha)"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "Adds a gentle nudge toward lane center on top of the model's own steering, stronger when lane lines are clear. Yields around obstacles. Not available with the Default model."
+msgstr "在模型原本的转向之上，再轻推车辆朝车道中心靠拢；车道线越清晰、修正越明显。遇到障碍物会自动让开。使用默认模型时无法启用。"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "Select a non-Default model to use Blendful."
+msgstr "请选择非默认模型才能使用 Blendful。"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "blendful (alpha)"
+msgstr "blendful 车道居中"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "custom model only"
+msgstr "仅限自定义模型"
+
+# 模型下載進度 (sunnypilot master v25 同步)
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "canceling..."
+msgstr "取消中..."
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "resuming..."
+msgstr "续传中..."

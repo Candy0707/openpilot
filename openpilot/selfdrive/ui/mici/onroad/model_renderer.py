@@ -153,6 +153,7 @@ class ModelRenderer(Widget, ModelRendererSP):
     if ui_state.status != UIStatus.DISENGAGED:
       self._draw_lane_lines()
       self._draw_path(sm)
+      self.blendful.draw(self._rect)
 
     # if render_lead_indicator and radar_state:
     #   self._draw_lead_indicator()
@@ -191,6 +192,7 @@ class ModelRenderer(Widget, ModelRendererSP):
     """Update model visualization data based on model message"""
     max_distance = np.clip(path_x_array[-1], MIN_DRAW_DISTANCE, MAX_DRAW_DISTANCE)
     max_idx = self._get_path_length_idx(self._lane_lines[0].raw_points[:, 0], max_distance)
+    lane_max_idx = max_idx
 
     # Update lane lines using raw points
     line_width_factor = 0.12
@@ -225,6 +227,9 @@ class ModelRenderer(Widget, ModelRendererSP):
     self._path.projected_points = self._map_line_to_polygon(
       self._path.raw_points, y_off, self._path_offset_z, max_idx, allow_invert=False
     )
+
+    # Blendful: 以車道線的 max_idx 投影車道中心（mici 的 _map_line_to_polygon 不帶 max_distance）
+    self.blendful.update(self, lane_max_idx)
 
     self._update_experimental_gradient()
 
