@@ -28,6 +28,10 @@ State = log.SelfdriveState.OpenpilotState
 LaneChangeState = log.LaneChangeState
 LaneChangeDirection = log.LaneChangeDirection
 
+LAC_STATE_MAP = {
+  field.proto.slot.type.struct.typeId: name
+  for name, field in log.ControlsState.schema.fields['lateralControlState'].schema.fields.items()
+}
 ACTUATOR_FIELDS = tuple(car.CarControl.Actuators.schema.fields.keys())
 
 
@@ -150,18 +154,7 @@ class Controls(ControlsExt):
     steer, lateral_output, lac_log = self.LaC.update(CC.latActive, CS, self.VM, lp,
                                                        self.steer_limited_by_safety, self.desired_curvature,
                                                        self.calibrated_pose, curvature_limited, lat_delay)
-    # --- 讀取大腦內部決定並寫入 Enum ---
-    if hasattr(self.LaC, 'use_angle'):
-      if self.LaC.use_angle:
-        actuators.steerControlType = car.CarControl.Actuators.SteerControlType.angle
-      else:
-        actuators.steerControlType = car.CarControl.Actuators.SteerControlType.torque
-    else:
-      if self.CP.steerControlType == car.CarParams.SteerControlType.angle:
-        actuators.steerControlType = car.CarControl.Actuators.SteerControlType.angle
-      else:
-        actuators.steerControlType = car.CarControl.Actuators.SteerControlType.torque
-    # -----------------------------------
+
     actuators.torque = float(steer)
     actuators.curvature = float(lateral_output)
     actuators.steeringAngleDeg = float(lateral_output)
@@ -210,7 +203,7 @@ class Controls(ControlsExt):
 
     if self.get_lat_active(self.sm):
       CO = self.sm['carOutput']
-      if self.CP.steerControlType == car.CarParams.SteerControlType.angle:
+      if CC.actuators.steerControlType == car.CarParams.SteerControlType.angle:
         self.steer_limited_by_safety = abs(CC.actuators.steeringAngleDeg - CO.actuatorsOutput.steeringAngleDeg) > \
                                               STEER_ANGLE_SATURATION_THRESHOLD
       else:
@@ -223,6 +216,29 @@ class Controls(ControlsExt):
     dat = messaging.new_message('controlsState')
     dat.valid = CS.canValid
     cs = dat.controlsState
+
+    lat_state_name = LAC_STATE_MAP.get(lac_log.schema.node.id)
+    match lat_state_name:
+      case 'angleState':
+        # 角度控制模式
+        CC.actuators.steerControlType = car.CarParams.SteerControlType.angle
+        cs.lateralControlState.angleState = lac_log
+      case 'pidState':
+        # PID 扭力控制模式
+        CC.actuators.steerControlType = car.CarParams.SteerControlType.torque
+        cs.lateralControlState.pidState = lac_log
+      case 'torqueState':
+        # 扭力控制模式
+        CC.actuators.steerControlType = car.CarParams.SteerControlType.torque
+        cs.lateralControlState.torqueState = lac_log
+      case 'curvatureState':
+        # 曲率控制模式
+        CC.actuators.steerControlType = car.CarParams.SteerControlType.curvature
+        cs.lateralControlState.curvatureState = lac_log
+      case _:
+        raise ValueError(
+          f"Unsupported lateralControlState: {lat_state_name} (schema_id={lac_log.schema.node.id})"
+        )
 
     cs.curvature = self.curvature
     cs.longitudinalPlanMonoTime = self.sm.logMonoTime['longitudinalPlan']
@@ -237,22 +253,6 @@ class Controls(ControlsExt):
 
     # trigger the car's stock driver monitoring escalation
     CC.driverMonitoringEscalation = cs.forceDecel
-
-    # --- 防崩潰 Log 紀錄區塊 ---
-    if hasattr(self.LaC, 'use_angle'):
-      if self.LaC.use_angle:
-        cs.lateralControlState.angleState = lac_log
-      else:
-        cs.lateralControlState.torqueState = lac_log
-    else:
-      lat_tuning = self.CP.lateralTuning.which()
-      if self.CP.steerControlType == car.CarParams.SteerControlType.angle:
-        cs.lateralControlState.angleState = lac_log
-      elif lat_tuning == 'pid':
-        cs.lateralControlState.pidState = lac_log
-      elif lat_tuning == 'torque':
-        cs.lateralControlState.torqueState = lac_log
-    # ---------------------------
 
     self.pm.send('controlsState', dat)
 
