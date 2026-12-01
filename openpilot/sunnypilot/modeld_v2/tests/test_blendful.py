@@ -71,7 +71,8 @@ class TestBlendful(OpenpilotTestCase):
     assert blurry.trust == 0.0 and np.abs(push).max() < 1e-6  # lines too uncertain = laneless
 
   def test_lone_line_holds_through_a_blink_in_a_curve(self):
-    k, v = 1 / 20, 6.0
+    # [sptest] MIN_SPEED 提高到 8.3 m/s，改用 9 m/s、R=45 m（橫向加速度同 cp 的 6 m/s、R=20 m：1.8 m/s^2）
+    k, v = 1 / 45, 9.0
     drive(self.bf, 6.0, v=v, k=k, plan=0.4, probs=(0.9, 0.05))
     before = self.bf.trust
     drive(self.bf, 0.25, v=v, k=k, plan=0.4, probs=(0.1, 0.05), stds=(1.0, 0.1))

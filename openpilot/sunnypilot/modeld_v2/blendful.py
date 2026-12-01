@@ -14,7 +14,11 @@ LANE_WIDTH_DEFAULT = 3.6  # m
 LANE_WIDTH_CLIP = (2.8, 4.5)  # m
 LOOKAHEAD_TIME = 1.5  # s
 MIN_LOOKAHEAD = 10.0  # m
-MIN_SPEED = 5.0  # m/s
+MIN_SPEED = 8.3  # m/s  [sptest] cp 為 5.0 (18 km/h)；低速時改由模型自己轉向，30 km/h 以下不加修正
+# [sptest] 建立/鬆開速率以 jerk / v^2 換算成曲率變化率，v 越低越快：cp 在 18~20 km/h 允許方向盤
+#   以 34~43 度/秒 建立、135~170 度/秒 鬆開修正，超過 Toyota EPS 約 100 度/秒 的保護門檻。
+#   速率換算的速度下限 8.3 m/s，等於把任何車速的方向盤速率上限壓在 15 / 62 度/秒 以下。
+RATE_SPEED_FLOOR = 8.3  # m/s, cp 為 1.0
 LINE_STD = (0.2, 0.6)
 POINT_STD = 0.1
 YIELD = (0.2, 0.45)
@@ -54,8 +58,9 @@ class Blendful:
       self.going_around = False
     target = 0.0 if fading else self._target(model_output, v_ego, model_curvature)
     target = self.smooth = self.smooth + (target - self.smooth) * DT_MDL / (DT_MDL + np.interp(abs(model_curvature) * v_ego ** 2, [0.18, 0.53], [0.5, 0.0]))
-    build = 0.5 / max(v_ego, 1.0) ** 2 * DT_MDL  # jerk over 1 second
-    release = (0.5 if fading else 2.0) / max(v_ego, 1.0) ** 2 * DT_MDL  # lets go fast, but past zero it builds like any other pull
+    v_rate = max(v_ego, RATE_SPEED_FLOOR)
+    build = 0.5 / v_rate ** 2 * DT_MDL  # jerk over 1 second
+    release = (0.5 if fading else 2.0) / v_rate ** 2 * DT_MDL  # lets go fast, but past zero it builds like any other pull
     k = self.curvature
     self.curvature = float(np.clip(target, max(k - release, -build) if k > 0 else k - build, min(k + release, build) if k < 0 else k + build))
     return self.curvature
