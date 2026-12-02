@@ -136,7 +136,10 @@ class TestOpviewOutgoingProxy(OpenpilotTestCase):
     proxy.update()
     proxy.update()  # 30 ms 內第二次不送
     assert ch.send.call_count == 1
-    assert json.loads(ch.send.call_args.args[0]) == {"type": "carState", "logMonoTime": 1, "valid": True, "data": 1.5}
+    msg = json.loads(ch.send.call_args.args[0])
+    # carState 只送 opview 讀的欄位（假資料 1.5 沒有任何欄位），並附上 opviewAutoHold
+    assert (msg["type"], msg["logMonoTime"], msg["valid"]) == ("carState", 1, True)
+    assert set(msg["data"]) == {"opviewAutoHold"}
 
 
 
@@ -188,7 +191,7 @@ class TestOpviewCompactFields(OpenpilotTestCase):
     d = compact_fields(cs, OPVIEW_COMPACT_FIELDS["carState"])
     assert set(d) == set(OPVIEW_COMPACT_FIELDS["carState"])
     assert d["gearShifter"] == "drive" and d["vEgo"] == 12.5 and d["rightBlinker"] is True
-    assert "cruiseState" not in d and "buttonEvents" not in d
+    assert d["cruiseState"] == {} and "buttonEvents" not in d  # cruiseState 只取 enabled（假資料沒有）
 
   def test_missing_field_is_skipped(self):
     # controlsState 在新版 schema 已沒有 vCruiseDEPRECATED：送出空 dict（與 to_dict() 沒有該欄位相同）

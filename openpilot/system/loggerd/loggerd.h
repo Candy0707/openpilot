@@ -26,8 +26,14 @@ const auto MAIN_ENCODE_TYPE = Hardware::PC() ? cereal::EncodeIndex::Type::BIG_BO
 const bool LOGGERD_TEST = getenv("LOGGERD_TEST");
 const int SEGMENT_LENGTH = LOGGERD_TEST ? atoi(getenv("LOGGERD_SEGMENT_LENGTH")) : 60;
 
+// opview / livestream 串流解析度（opview 的三個分支 dplcc、dp0111pre、Candy0707 test 都用同一段）：一律最大 720p。
+//   comma 3（tici）、comma 3X（tizi）：AR0231 / OX03C10 1928x1208 → 1152x720（等比例，1.6:1）
+//   comma 4（mici）：OS04C10 1344x760 → 1280x720（與 sunnypilot 上游相同）
+//   其他（PC）：-1 = 不指定（原尺寸）
+// v4l 編碼器縮小不耗 CPU（"downscales are free with v4l"）。opview 依實際影像尺寸換算相機內參，comma 端不用送縮放資訊。
 inline int livestream_width() {
   switch (Hardware::get_device_type()) {
+    case cereal::InitData::DeviceType::TICI:
     case cereal::InitData::DeviceType::TIZI: return 1152;
     case cereal::InitData::DeviceType::MICI: return 1280;
     default: return -1;
@@ -36,6 +42,7 @@ inline int livestream_width() {
 
 inline int livestream_height() {
   switch (Hardware::get_device_type()) {
+    case cereal::InitData::DeviceType::TICI:
     case cereal::InitData::DeviceType::TIZI:
     case cereal::InitData::DeviceType::MICI: return 720;
     default: return -1;
