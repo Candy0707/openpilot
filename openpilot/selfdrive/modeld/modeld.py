@@ -355,7 +355,7 @@ def main(demo=False):
   long_delay = CP.longitudinalActuatorDelay + LONG_SMOOTH_SECONDS
   prev_action = log.ModelDataV2.Action()
 
-  DH = DesireHelper()
+  DH = DesireHelper(CP)  # [sptest] 傳入 CarParams：Toyota 啟用反向扭力取消變道
   RELC = RoadEdgeLaneChangeController()
 
   while True:
