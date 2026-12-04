@@ -14,8 +14,8 @@ from openpilot.selfdrive.ui.mici.widgets.dialog import BigDialog, BigConfirmatio
 from openpilot.selfdrive.ui.mici.onroad.cabin_camera_dialog import CabinCameraDialog
 from openpilot.selfdrive.ui.mici.layouts.onboarding import TrainingGuide, TermsPage
 from openpilot.selfdrive.ui.layouts.settings.common import restart_needed_callback
-from openpilot.system.ui.lib.application import gui_app, MousePos
-from openpilot.system.ui.lib.multilang import tr
+from openpilot.system.ui.lib.application import gui_app, FontWeight, MousePos
+from openpilot.system.ui.lib.multilang import multilang, tr
 from openpilot.selfdrive.ui.ui_state import device, ui_state
 from openpilot.system.ui.widgets.html_render import HtmlRenderer
 from openpilot.system.athena.registration import UNREGISTERED_DONGLE_ID
@@ -144,6 +144,47 @@ class PairBigButton(BigButton):
     gui_app.push_widget(dlg)
 
 
+class LanguageLayoutMici(NavScroller):
+  """mici 語言選單（上游 mici 沒有；Candy 合併前版本，合併上游時遺失）。
+  流程同 comma 3/3X 裝置設定頁（multilang.change_language）。BigButton 文字為延遲翻譯，切換後下一幀生效。"""
+  def __init__(self):
+    super().__init__()
+    self._buttons: dict[str, BigButton] = {}
+    for name, code in multilang.languages.items():
+      button = BigButton(name)
+      button._label.set_font_weight(FontWeight.UNIFONT)
+      button.set_click_callback(lambda selected=code: self._select_language(selected))
+      button.set_enabled(lambda: ui_state.is_offroad())
+      self._scroller.add_widget(button)
+      self._buttons[code] = button
+
+  def _select_language(self, code: str):
+    # 只在熄火時切換，與其他會改變 UI 狀態的裝置操作相同
+    if not ui_state.is_offroad() or code == multilang.language:
+      return
+    multilang.change_language(code)
+
+  def _update_state(self):
+    super()._update_state()
+    for code, button in self._buttons.items():
+      button.set_value("selected" if code == multilang.language else "")
+
+
+class LanguageBigButton(BigButton):
+  """語言選單入口；副標顯示目前語言名稱。"""
+  def __init__(self):
+    super().__init__("language", "", gui_app.texture("icons_mici/settings/device/info.png", 64, 64))
+    self._sub_label.set_font_weight(FontWeight.UNIFONT)
+    self._language_panel = LanguageLayoutMici()
+    self.set_click_callback(lambda: gui_app.push_widget(self._language_panel))
+
+  def _update_state(self):
+    super()._update_state()
+    name = multilang.codes.get(multilang.language, "English")
+    if self.value != name:
+      self.set_value(name)
+
+
 class DeviceLayoutMici(NavScroller):
   def __init__(self):
     super().__init__()
@@ -209,6 +250,7 @@ class DeviceLayoutMici(NavScroller):
     self._scroller.add_widgets([
       DeviceInfoLayoutMici(),
       self._pairing_button,
+      LanguageBigButton(),  # mici 中文化：語言選單
       self._metric_toggle,
       record_front,
       record_mic,

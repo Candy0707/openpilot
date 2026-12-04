@@ -89,11 +89,27 @@ class FontWeight(StrEnum):
   ROMAN = "NotoSansTC-Regular.ttf"
   DISPLAY = "NotoSansTC-Bold.ttf"
 
-FontDisplay = {
-  FontWeight.NORMAL,
-  FontWeight.BOLD,
-  FontWeight.SEMI_BOLD,
-}
+# 注意：StrEnum 值重複的成員會變成「別名」，迴圈只會跑到唯一值；
+# 因此字型的載入方式只能依「檔案」決定，不能依成員決定（舊版 FontDisplay 造成 ROMAN/DISPLAY_REGULAR/AUDIOWIDE 變成 16px 模糊字）。
+
+# 字型以 96px 載入（mici 介面最大約 96px），放大倍數不超過 FONT_SCALE，字才清楚
+FONT_LOAD_SIZE = 96
+
+
+def _big5_common_chars() -> set[str]:
+  """Big5 常用字（A440–C67E，約 5401 字）＋ 標點/全形符號/注音（A1–A3），
+  用來涵蓋不在翻譯檔裡的動態中文（TDX 路名、地名、sunnylink 名稱等）。"""
+  chars: set[str] = set()
+  lows = list(range(0x40, 0x7F)) + list(range(0xA1, 0xFF))
+  for hi in list(range(0xA1, 0xA4)) + list(range(0xA4, 0xC7)):
+    for lo in lows:
+      if (hi << 8 | lo) > 0xC67E:
+        break
+      try:
+        chars.add(bytes([hi, lo]).decode("big5"))
+      except UnicodeDecodeError:
+        pass
+  return chars
 
 class TextAlignment(IntEnum):
   LEFT = 0
@@ -676,31 +692,42 @@ class GuiApplication(GuiApplicationExt):
     return self._height
 
   def _load_fonts(self):
-    base_chars = set(map(chr, range(32, 127))) | set(EXTRA_FONT_CHARS)
-    unifont_chars = set(base_chars)
+    # 字集：英數符號 ＋ 各語言名稱 ＋ 目前語言翻譯用字 ＋ Big5 常用字
+    # （舊版顯示字型載入整個 NotoSansTC 20745 字 @64px，每個字型貼圖 16384x8192 ≈ 268 MB，
+    #   mici 上 UI 程序實測 1255 MB；改為約 5900 字 @96px → 每個 8192x8192 ≈ 134 MB，字更清楚、記憶體更少）
+    chars = set(map(chr, range(32, 127))) | set(EXTRA_FONT_CHARS)
+    for language_name in multilang.languages:
+      chars.update(language_name)
+    # 目前語言 ＋ 繁中（mici 語言選單可在執行中切換；繁中一律載入，英文開機後切中文也不缺字）
+    for language in {multilang.language, "zh-CHT"}:
+      try:
+        chars.update(TRANSLATIONS_DIR.joinpath(f"app_{language}.po").read_text(encoding="utf-8"))
+      except FileNotFoundError:
+        cloudlog.error(f"字體：找不到 {language} 的翻譯檔")
+    chars.update(_big5_common_chars())
+    chars = {c for c in chars if c.isprintable()}
 
-    # --- 新增系統語言 ---
-    language = multilang.language
-    language_chars = set(unifont_chars)
-    language_chars.update(language)
-    language_chars.update(TRANSLATIONS_DIR.joinpath(f"app_{language}.po").read_text(encoding="utf-8"))
-    # --- 新增系統語言 ---
+    loaded: dict[str, rl.Font] = {}
+    loaded_chars: set[str] = set()
+    with as_file(FONT_DIR) as fspath:
+      # FontWeight 迴圈只跑唯一值（別名共用同一個字型），同一個檔案只載入一次
+      for font_weight_file in FontWeight:
+        file_name = str(font_weight_file)
+        if file_name not in loaded:
+          font_path = (fspath / file_name).as_posix()
+          with TTFont(font_path, lazy=True) as tt_font:
+            cmap = tt_font.getBestCmap()
+          codepoints = sorted(c for c in map(ord, chars) if c in cmap)
+          font = rl.load_font_ex(font_path, FONT_LOAD_SIZE, codepoints, len(codepoints))
+          # comma 的 CPU raylib 不支援 mipmap（gen_texture_mipmaps 無作用），只設定雙線性濾波
+          rl.set_texture_filter(font.texture, rl.TextureFilter.TEXTURE_FILTER_BILINEAR)
+          loaded[file_name] = font
+          loaded_chars.update(map(chr, codepoints))
+          cloudlog.info(f"字體：{file_name} 已載入 {len(codepoints)} 字 @{FONT_LOAD_SIZE}px")
+        self._fonts[font_weight_file] = loaded[file_name]
 
-    self._font_chars = base_chars
-    for font_weight_file in FontWeight:
-      with as_file(FONT_DIR) as fspath:
-        unifont = font_weight_file not in FontDisplay
-        print(f"字體：{font_weight_file}，載入中...")
-        font_path = (fspath / font_weight_file).as_posix()
-        with TTFont(font_path, lazy=True) as tt_font:
-          cmap = tt_font.getBestCmap()
-          codepoints = sorted(map(ord, language_chars) if unifont else cmap.keys())
-          font = rl.load_font_ex(font_path, 16 if unifont else 64, codepoints, len(codepoints))
-        print(f"字體：{font_weight_file}，已載入 {len(codepoints)} 個字元")
-
-        rl.gen_texture_mipmaps(font.texture)
-        rl.set_texture_filter(font.texture, rl.TextureFilter.TEXTURE_FILTER_BILINEAR)
-        self._fonts[font_weight_file] = font
+    # replace_emoji 依此判斷字是否能直接畫；包含中文，避免每個中文標籤都整串掃描
+    self._font_chars = loaded_chars
 
   def _patch_text_functions(self):
     # Wrap raylib text APIs to apply a global text size scale so our px sizes match Qt

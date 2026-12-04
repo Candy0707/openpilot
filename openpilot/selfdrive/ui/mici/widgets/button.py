@@ -7,6 +7,7 @@ from openpilot.system.ui.widgets import Widget
 from openpilot.system.ui.widgets.label import UnifiedLabel
 from openpilot.system.ui.widgets.scroller import DO_ZOOM
 from openpilot.system.ui.lib.application import gui_app, FontWeight, MousePos, TextAlignment, TextAlignmentVertical
+from openpilot.system.ui.lib.multilang import tr
 from openpilot.common.filter_simple import BounceFilter
 
 if TYPE_CHECKING:
@@ -21,6 +22,13 @@ COMPLICATION_SIZE    = 36
 LABEL_COLOR          = rl.Color(255, 255, 255, int(255 * 0.9))
 COMPLICATION_GREY    = rl.Color(0xAA, 0xAA, 0xAA, 255)
 PRESSED_SCALE = 1.15 if DO_ZOOM else 1.07
+
+
+def _tr(text: str) -> str:
+  # mici 中文化（Candy 合併前設計，上游合併時遺失）：只在顯示時翻譯。
+  # self.text / self.value 保留英文 msgid，比較值的程式（BigMultiToggle 選項、更新狀態、參數開關）不受影響，
+  # 切換語言後下一幀即生效，不需重建。
+  return tr(text) if text else text
 
 
 class ScrollState(Enum):
@@ -158,10 +166,11 @@ class BigButton(BaseButton):
 
     self._rotate_icon_t: float | None = None
 
-    self._label = UnifiedLabel(text, font_size=self._get_label_font_size(), font_weight=FontWeight.BOLD,
+    # mici 中文化：文字以 lambda 延遲取得，切換語言下一幀生效
+    self._label = UnifiedLabel(lambda: _tr(self.text), font_size=self._get_label_font_size(), font_weight=FontWeight.BOLD,
                                text_color=LABEL_COLOR, alignment_vertical=TextAlignmentVertical.BOTTOM, scroll=scroll,
                                line_height=0.9)
-    self._sub_label = UnifiedLabel(value, font_size=COMPLICATION_SIZE, font_weight=FontWeight.ROMAN,
+    self._sub_label = UnifiedLabel(lambda: _tr(self.value), font_size=COMPLICATION_SIZE, font_weight=FontWeight.ROMAN,
                                    text_color=COMPLICATION_GREY, alignment_vertical=TextAlignmentVertical.BOTTOM)
     self._update_label_layout()
 
@@ -193,7 +202,7 @@ class BigButton(BaseButton):
     return int(self._rect.width - self.LABEL_HORIZONTAL_PADDING * 2)
 
   def _get_label_font_size(self):
-    if len(self.text) <= 18:
+    if len(_tr(self.text)) <= 18:
       return 48
     else:
       return 42
@@ -206,14 +215,19 @@ class BigButton(BaseButton):
       self._label.set_alignment_vertical(TextAlignmentVertical.BOTTOM)
 
   def set_text(self, text: str):
+    # mici 中文化：標題是 self.text 的 lambda（見 __init__），這裡只重新排版
     self.text = text
-    self._label.set_text(text)
     self._update_label_layout()
 
   def set_value(self, value: str):
     self.value = value
-    self._sub_label.set_text(value)
     self._update_label_layout()
+
+  def _update_state(self):
+    super()._update_state()
+    # mici 中文化：切換語言後譯文長度改變會影響字級
+    if self._label.font_size != self._get_label_font_size():
+      self._update_label_layout()
 
   def get_value(self) -> str:
     return self.value
