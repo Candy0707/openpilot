@@ -82,11 +82,6 @@ class CruiseLayout(Widget):
       callback=lambda: self._set_current_panel(PanelType.SLA)
     )
 
-    self.dec_toggle = toggle_item_sp(
-      title=tr("Enable Dynamic Experimental Control"),
-      description=tr("Enable toggle to allow the model to determine when to use sunnypilot ACC or sunnypilot End to End Longitudinal."),
-      param="DynamicExperimentalControl")
-
     self.accelpersonality_toggle = toggle_item_sp(
       title=tr("Enable AccelPersonality Control"),
       description=tr(""),
@@ -127,7 +122,7 @@ class CruiseLayout(Widget):
       self.custom_acc_short_increment,
       self.custom_acc_long_increment,
       self.sla_settings_button,
-      self.accelpersonality_toggle,
+            self.accelpersonality_toggle,
       self.accelpersonality_mode,
       self.leaddeparturesmoother_toggle,
       self.dynamicturnspeedcontroller_toggle,

@@ -75,6 +75,7 @@ class UIStateSP:
     self.custom_torque_params: bool = False
     self.torque_override_enabled: bool = False
     self._sp_initialized: bool = False
+    self.radar_ui: int = 0
 
   def update(self) -> None:
     if self.sunnylink_enabled:
@@ -204,6 +205,7 @@ class UIStateSP:
     self.boot_offroad_mode = self.params.get("DeviceBootMode", return_default=True)
     self.always_offroad = self.params.get_bool("OffroadMode")
     self.screensaver_enabled = self.params.get_bool("ScreenSaverEnabled")
+    self.radar_ui = self.params.get("RadarUIInfo")
 
     if not self._sp_initialized:
       self._sp_initialized = True
