@@ -32,9 +32,13 @@ class ModelRendererSP:
     return self._width_filter.update(target)
 
   def get_lane_line_color(self, line) -> rl.Color:
+    sm = ui_state.sm
+    carState = sm['carState']
+    leftBlindspot = carState.leftBlindspot
+    rightBlindspot = carState.rightBlindspot
     alpha = np.clip(self._lane_line_probs[line], 0.0, 0.7)
     color = rl.Color(255, 255, 255, int(alpha * 255))
-    if (self.leftBlindspot and line == 1) or (self.rightBlindspot and line == 2):
+    if (leftBlindspot and line == 1) or (rightBlindspot and line == 2):
       color = rl.Color(255, 165, 0, 255)
     return color
 

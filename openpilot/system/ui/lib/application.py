@@ -678,10 +678,10 @@ class GuiApplication(GuiApplicationExt):
     unifont_chars = set(base_chars)
 
     # --- 新增系統語言 ---
-    language = multilang.language
     language_chars = set(unifont_chars)
-    language_chars.update(language)
-    language_chars.update(TRANSLATIONS_DIR.joinpath(f"app_{language}.po").read_text(encoding="utf-8"))
+    for language, code in multilang.languages.items():
+      language_chars.update(language)
+      language_chars.update(TRANSLATIONS_DIR.joinpath(f"app_{code}.po").read_text(encoding="utf-8"))
     # --- 新增系統語言 ---
 
     self._font_chars = base_chars
