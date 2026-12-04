@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
 
+from abc import abstractmethod
+from collections.abc import Callable
+import os
 import socket
 import time
 import ctypes
@@ -17,8 +20,6 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 from typing import Any
 
-from openpilot.system.webrtc.device.bitrate import LivestreamBitrateController
-from openpilot.system.webrtc.device.messaging import CerealIncomingMessageProxy, CerealOutgoingMessageProxy, DynamicPubMaster
 from openpilot.system.webrtc.helpers import StreamRequestBody
 from openpilot.system.webrtc.schema import generate_field
 from openpilot.common.params import Params
@@ -215,10 +216,15 @@ class CerealOutgoingMessageProxy(AsyncTaskRunner):
   （True = 立即送出，False = 進了緩衝佇列，之後暫停 OPVIEW_BACKOFF_S）。
   刻意「不」呼叫 buffered_amount()：實車 rlog 顯示呼叫後 webrtcd 事件迴圈卡死，約 12 秒後 SIGSEGV（見共用模組註解）。"""
 
-  def __init__(self, services: list[str], enabled: bool = True, opview: bool = False):
+  def __init__(self, services: list[str], enabled: bool = True, opview: bool = False, raw: bool = False):
     super().__init__()
     self.services = list(services)
-    self.sm = messaging.SubMaster(self.services)
+    # raw：上游 bridge（notcar）用 capnp 原始位元組；opview 一律走 JSON
+    self.raw = raw and not opview
+    if self.raw:
+      self.socks = [messaging.sub_sock(s) for s in self.services]
+    else:
+      self.sm = messaging.SubMaster(self.services)
     self.channels = []
     self._enabled = enabled
     self.skipped = 0
@@ -246,7 +252,18 @@ class CerealOutgoingMessageProxy(AsyncTaskRunner):
   def to_json(self, msg_content: Any):
     return opview_to_json(msg_content)
 
+  def update_raw(self):
+    for sock in self.socks:
+      for dat in messaging.drain_sock_raw(sock):
+        for channel in self.channels:
+          if channel.is_open() and len(dat) <= channel.max_message_size():
+            channel.send(dat)
+
   def update(self):
+    if self.raw:
+      self.update_raw()
+      return
+
     # this is blocking in async context...
     self.sm.update(0)
     if self.opview is not None:
@@ -323,7 +340,7 @@ class CerealIncomingMessageProxy:
   def __init__(self, pm: messaging.PubMaster):
     self.pm = pm
 
-  def send(self, message: bytes):
+  def send(self, message: bytes | str):
     msg_json = json.loads(message)
     msg_type, msg_data = msg_json["type"], msg_json["data"]
     size = None
@@ -439,7 +456,6 @@ class StreamSession:
     self.is_body = "testJoystick" in body.bridge_services_in
 
     # create video tracks and add to sdp
-    from openpilot.system.webrtc.device.video import LiveStreamVideoStreamTrack
     self.video_enabled = body.enabled
     self.video_tracks = []
     for camera in body.cameras:
@@ -457,8 +473,7 @@ class StreamSession:
     if len(body.bridge_services_in) > 0:
       self.incoming_bridge = CerealIncomingMessageProxy(self.shared_pub_master)
     if len(body.bridge_services_out) > 0:
-      self.outgoing_bridge = CerealOutgoingMessageProxy(body.bridge_services_out, self.enabled, opview=is_opview)
-    self.bitrate_controller = LivestreamBitrateController(self.stream.get_receiver_report_stats, self.params, self.enabled)
+      self.outgoing_bridge = CerealOutgoingMessageProxy(body.bridge_services_out, self.video_enabled, opview=is_opview, raw=self.raw)
     if self.outgoing_bridge is not None and self.outgoing_bridge.debug is not None:
       self._hook_opview_debug_channel(self.outgoing_bridge.debug)
 
@@ -593,7 +608,7 @@ class StreamSession:
 
       with cloudlog.ctx(session_id=self.identifier):
         cloudlog.warning("webrtcd.session.connected")
-      if self.is_body or self.is_opview:
+      if self.is_body or self.raw or self.is_opview:
         # opview 是整趟行車都開著的儀表，不套用 300 秒 session 逾時（同 body）
         await self.run_body_session()
       else:

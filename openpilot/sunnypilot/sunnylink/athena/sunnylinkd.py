@@ -86,12 +86,15 @@ def handle_long_poll(ws: WebSocket, exit_event: threading.Event | None) -> None:
               threading.Thread(target=stat_handler, args=(end_event, Paths.stats_sp_root(), True), name='stat_handler'),
             ]
   else:
+    # 隱私模式：不上傳檔案、不轉送 log、不上傳統計；遠端方法只保留設定 / 版本相關
     apply_privacy_dispatcher()
-    local_proxy = refused_local_proxy if private else partial(startLocalProxy, end_event)
-    threads += [
+
+  # jsonrpc worker 一般模式與隱私模式都要啟動（上游合併時被誤縮排進 else，導致一般模式 sunnylink 離線）
+  local_proxy = refused_local_proxy if private else partial(startLocalProxy, end_event)
+  threads += [
               threading.Thread(target=jsonrpc_handler, args=(end_event, local_proxy, SUNNYLINK_PROXY_URI), name=f'worker_{x}')
               for x in range(HANDLER_THREADS)
-              ]
+            ]
 
   for thread in threads:
     thread.start()
