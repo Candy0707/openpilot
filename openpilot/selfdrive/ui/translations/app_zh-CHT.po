@@ -5915,3 +5915,39 @@ msgstr "sunnypilot 透過觀察像您一樣的人類駕駛來學習開車。"
 #: mici（合併上游後新字串，補譯）
 msgid "uploaded segments:"
 msgstr "已上傳片段："
+
+# mici 設定頁補譯（2026-12-05）
+msgid "driving"
+msgstr "駕駛"
+
+msgid ""
+"Standard is recommended.\n"
+"Aggressive follows closer, with firmer gas and braking.\n"
+"Relaxed follows at the same distance as Standard, with gentler acceleration.\n"
+"Use the steering wheel distance button on supported cars."
+msgstr ""
+"建議使用「標準」。\n"
+"「積極」跟車較近，油門與煞車較果斷。\n"
+"「舒適」跟車距離與「標準」相同，但加速較柔和。\n"
+"支援的車款可用方向盤上的車距按鈕切換。"
+
+msgid ""
+"Adds a gentle nudge toward lane center on top of the model's own steering, "
+"stronger when lane lines are clear. Yields around obstacles. Not available "
+"with the Default model."
+msgstr ""
+"在模型本身的轉向之外，再輕微往車道中央修正；車道線清楚時修正較強。"
+"遇到障礙物會讓開。使用預設模型時無法使用。"
+
+msgid ""
+"Turn-by-turn navigation with a route map. Set a destination from comma "
+"connect."
+msgstr "逐向導航並顯示路線地圖。請從 comma connect 設定目的地。"
+
+msgid ""
+"Metered prevents large uploads on this Wi-Fi connection. Default uses the "
+"network's detected setting."
+msgstr "「計量」會避免在此 Wi-Fi 連線上傳大型檔案。「預設」則依網路偵測到的設定。"
+
+msgid "Share the device's internet connection through a Wi-Fi hotspot."
+msgstr "透過 Wi-Fi 熱點分享本裝置的網路連線。"
