@@ -92,8 +92,16 @@ class FontWeight(StrEnum):
 # 注意：StrEnum 值重複的成員會變成「別名」，迴圈只會跑到唯一值；
 # 因此字型的載入方式只能依「檔案」決定，不能依成員決定（舊版 FontDisplay 造成 ROMAN/DISPLAY_REGULAR/AUDIOWIDE 變成 16px 模糊字）。
 
-# 字型以 96px 載入（mici 介面最大約 96px），放大倍數不超過 FONT_SCALE，字才清楚
-FONT_LOAD_SIZE = 96
+# 字型載入大小：72px 時約 5920 字剛好放進 8192x4096 貼圖（使用約 77%），76px 起會跳到下一級。
+# 實測（comma-deps-raylib，含 raylib 保留的字形點陣）：每個字型 RSS ≈ 107 MB；96px 時 ≈ 185 MB。
+FONT_LOAD_SIZE = 72
+
+# 只載入兩個字重以節省記憶體：Regular → Medium、SemiBold → Bold（中文字重差異小）。
+# 實測字型 RSS：4 字重 @96px 740 MB → 2 字重 @72px 213 MB。
+FONT_FILE_SHARE = {
+  "NotoSansTC-Regular.ttf": "NotoSansTC-Medium.ttf",
+  "NotoSansTC-SemiBold.ttf": "NotoSansTC-Bold.ttf",
+}
 
 
 def _big5_common_chars() -> set[str]:
@@ -570,7 +578,12 @@ class GuiApplication(GuiApplicationExt):
       rl.unload_texture(texture)
     self._textures = {}
 
+    # 多個字重共用同一個字型物件（FONT_FILE_SHARE），只釋放一次，避免 double free
+    unloaded: set[int] = set()
     for font in self._fonts.values():
+      if id(font) in unloaded:
+        continue
+      unloaded.add(id(font))
       rl.unload_font(font)
     self._fonts = {}
 
@@ -694,7 +707,7 @@ class GuiApplication(GuiApplicationExt):
   def _load_fonts(self):
     # 字集：英數符號 ＋ 各語言名稱 ＋ 目前語言翻譯用字 ＋ Big5 常用字
     # （舊版顯示字型載入整個 NotoSansTC 20745 字 @64px，每個字型貼圖 16384x8192 ≈ 268 MB，
-    #   mici 上 UI 程序實測 1255 MB；改為約 5900 字 @96px → 每個 8192x8192 ≈ 134 MB，字更清楚、記憶體更少）
+    #   mici 上 UI 程序實測 1255 MB；改為約 5900 字、2 字重 @72px → 每個 8192x4096 ≈ 67 MB 貼圖）
     chars = set(map(chr, range(32, 127))) | set(EXTRA_FONT_CHARS)
     for language_name in multilang.languages:
       chars.update(language_name)
@@ -712,7 +725,7 @@ class GuiApplication(GuiApplicationExt):
     with as_file(FONT_DIR) as fspath:
       # FontWeight 迴圈只跑唯一值（別名共用同一個字型），同一個檔案只載入一次
       for font_weight_file in FontWeight:
-        file_name = str(font_weight_file)
+        file_name = FONT_FILE_SHARE.get(str(font_weight_file), str(font_weight_file))
         if file_name not in loaded:
           font_path = (fspath / file_name).as_posix()
           with TTFont(font_path, lazy=True) as tt_font:
