@@ -90,8 +90,6 @@ class FontWeight(StrEnum):
   DISPLAY = "NotoSansTC-Bold.ttf"
 
 FontDisplay = {
-  FontWeight.NORMAL,
-  FontWeight.BOLD,
   FontWeight.SEMI_BOLD,
 }
 
@@ -695,10 +693,9 @@ class GuiApplication(GuiApplicationExt):
         with TTFont(font_path, lazy=True) as tt_font:
           cmap = tt_font.getBestCmap()
           codepoints = sorted(map(ord, language_chars) if unifont else cmap.keys())
-          font = rl.load_font_ex(font_path, 16 if unifont else 64, codepoints, len(codepoints))
+          font = rl.load_font_ex(font_path, 32 if unifont else 64, codepoints, len(codepoints))
         print(f"字體：{font_weight_file}，已載入 {len(codepoints)} 個字元")
 
-        rl.gen_texture_mipmaps(font.texture)
         rl.set_texture_filter(font.texture, rl.TextureFilter.TEXTURE_FILTER_BILINEAR)
         self._fonts[font_weight_file] = font
 
