@@ -1,8 +1,5 @@
 #!/usr/bin/env python3
 
-from abc import abstractmethod
-from collections.abc import Callable
-import os
 import socket
 import time
 import ctypes
@@ -20,6 +17,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 from typing import Any
 
+from openpilot.system.webrtc.device.bitrate import LivestreamBitrateController
+from openpilot.system.webrtc.device.messaging import CerealIncomingMessageProxy, CerealOutgoingMessageProxy, DynamicPubMaster
 from openpilot.system.webrtc.helpers import StreamRequestBody
 from openpilot.system.webrtc.schema import generate_field
 from openpilot.common.params import Params
@@ -437,21 +436,24 @@ class StreamSession:
     # 綁上去 ICE 只會產生 LTE 位址，手機熱點 / 區網的 opview 就連不到。
     bind_address = None if is_opview else _default_route_ip()
     builder = WebRTCAnswerBuilder(body.sdp, bind_address=bind_address)
+    self.is_body = "testJoystick" in body.bridge_services_in
 
-    self.enabled = body.enabled
+    # create video tracks and add to sdp
+    from openpilot.system.webrtc.device.video import LiveStreamVideoStreamTrack
+    self.video_enabled = body.enabled
     self.video_tracks = []
     for camera in body.cameras:
-      track = LiveStreamVideoStreamTrack(camera, self.enabled)
+      track = LiveStreamVideoStreamTrack(camera, self.video_enabled)
       self.video_tracks.append(track)
       builder.add_video_stream(camera, track)
     self.stream = builder.stream()
+    self.bitrate_controller = LivestreamBitrateController(self.stream.get_receiver_report_stats, self.params, self.video_enabled)
 
-    self.is_body = "testJoystick" in body.bridge_services_in
-
+    # start proxies
+    self.raw = body.raw
     self.incoming_bridge: CerealIncomingMessageProxy | None = None
     self.incoming_bridge_services = body.bridge_services_in
     self.outgoing_bridge: CerealOutgoingMessageProxy | None = None
-    self.bitrate_controller: LivestreamBitrateController | None = None
     if len(body.bridge_services_in) > 0:
       self.incoming_bridge = CerealIncomingMessageProxy(self.shared_pub_master)
     if len(body.bridge_services_out) > 0:
@@ -460,9 +462,13 @@ class StreamSession:
     if self.outgoing_bridge is not None and self.outgoing_bridge.debug is not None:
       self._hook_opview_debug_channel(self.outgoing_bridge.debug)
 
+    # async tasks helpers
     self.run_task: asyncio.Task | None = None
+    self.background_tasks: list[asyncio.Task] = []
     self._cleanup_lock = asyncio.Lock()
     self._cleanup_done = False
+
+    # logger
     self.logger = logging.getLogger("webrtcd")
     cloudlog.warning(
       "New stream session (%s), video cameras %s, video enabled %s, incoming services %s, outgoing services %s, opview %s",
@@ -506,8 +512,14 @@ class StreamSession:
   async def get_answer(self):
     return await self.stream.start()
 
-  def message_handler(self, message: bytes):
+  def message_handler(self, message: bytes | str):
     try:
+      if self.raw and isinstance(message, bytes):
+        service = messaging.log_from_bytes(message).which()
+        if service in self.incoming_bridge_services:
+          self.shared_pub_master.send(service, message)
+        return
+
       payload = json.loads(message) if isinstance(message, (bytes, str)) else None
       if isinstance(payload, dict):
         msg_type = payload.get("type")
@@ -521,15 +533,15 @@ class StreamSession:
             if self.bitrate_controller is not None:
               self.bitrate_controller.set_quality(payload["data"]["quality"])
           case "livestreamVideoEnable":
-            enabled = payload["data"]["enabled"]
-            self.enabled = enabled
+            video_enabled = payload["data"]["enabled"]
+            self.video_enabled = video_enabled
             for track in self.video_tracks:
-              track.enable(enabled)
+              track.enable(video_enabled)
             if self.outgoing_bridge is not None:
-              self.outgoing_bridge.enable(enabled)
+              self.outgoing_bridge.enable(video_enabled)
             if self.bitrate_controller is not None:
-              self.bitrate_controller.enable(enabled)
-            if not enabled:
+              self.bitrate_controller.enable(video_enabled)
+            if not video_enabled:
               self.params.put("LivestreamRequestKeyframe", True)
           case "clockSync":
             pong = json.dumps({"type": "clockSync", "data": {
@@ -562,7 +574,8 @@ class StreamSession:
 
   async def run(self):
     try:
-      self.params.put("LivestreamRequestKeyframe", True)
+      if self.video_enabled:
+        self.params.put("LivestreamRequestKeyframe", True)
 
       # avoid datachannel race by adding messange_handler immediately
       self.stream.set_message_handler(self.message_handler)
@@ -574,9 +587,9 @@ class StreamSession:
         if self.outgoing_bridge is not None:
           channel = self.stream.get_messaging_channel()
           self.outgoing_bridge.add_channel(channel)
-          self.outgoing_bridge.start()
+          self.background_tasks.append(asyncio.create_task(self.outgoing_bridge.run()))
       if self.bitrate_controller is not None:
-        self.bitrate_controller.start()
+        self.background_tasks.append(asyncio.create_task(self.bitrate_controller.run()))
 
       with cloudlog.ctx(session_id=self.identifier):
         cloudlog.warning("webrtcd.session.connected")
@@ -600,10 +613,10 @@ class StreamSession:
         return
       self._cleanup_done = True
       self.params.put("LivestreamRequestKeyframe", False)
-      if self.bitrate_controller is not None:
-        await self.bitrate_controller.stop()
-      if self.outgoing_bridge is not None:
-        await self.outgoing_bridge.stop()
+      for task in self.background_tasks:
+        task.cancel()
+      await asyncio.gather(*self.background_tasks, return_exceptions=True)
+      self.background_tasks.clear()
       for track in self.video_tracks:
         track.stop()
       self.video_tracks.clear()
@@ -617,7 +630,6 @@ class ServerState:
     self.teardown: asyncio.TimerHandle | None = None
 
 
-# if nothing connects for 5 seconds, tear down livestreaming processes
 def schedule_teardown(state: ServerState):
   if state.teardown is not None:
     state.teardown.cancel()
@@ -626,6 +638,7 @@ def schedule_teardown(state: ServerState):
     if not state.streams:
       Params().put_bool("IsLiveStreaming", False)
 
+  # if nothing connects for 5 seconds, tear down livestreaming processes
   state.teardown = asyncio.get_running_loop().call_later(5.0, clear)
 
 
@@ -653,7 +666,7 @@ async def handle_get_stream(state: ServerState, raw_body: bytes, content_type: s
 
   async with state.stream_lock:
     # don't remove existing connection on prewarm request
-    enabled = any(s.run_task and not s.run_task.done() and s.enabled for s in stream_dict.values())
+    enabled = any(s.run_task and not s.run_task.done() and s.video_enabled for s in stream_dict.values())
     if enabled and not body.enabled:
       return _json_response({"error": "busy", "message": "someone else is connected."})
 
@@ -700,6 +713,7 @@ async def handle_get_stream(state: ServerState, raw_body: bytes, content_type: s
       schedule_teardown(state)
       schedule_memory_release(state)
 
+    assert session.run_task is not None
     session.run_task.add_done_callback(remove_finished_session)
 
   return _json_response({"sdp": answer.sdp, "type": answer.type})
@@ -758,6 +772,7 @@ class WebrtcdHandler(BaseHTTPRequestHandler):
     return self.rfile.read(length) if length else b""
 
   def _run(self, coro) -> tuple[int, bytes, str]:
+    assert isinstance(self.server, WebrtcdHTTPServer)
     return asyncio.run_coroutine_threadsafe(coro, self.server.loop).result()
 
   def _remote_is_local(self) -> bool:
@@ -767,6 +782,7 @@ class WebrtcdHandler(BaseHTTPRequestHandler):
       return False
 
   def _dispatch_request(self) -> None:
+    assert isinstance(self.server, WebrtcdHTTPServer)
     parsed = urlparse(self.path)
     allowed = self._routes.get(parsed.path)
     remote_is_local = self._remote_is_local()

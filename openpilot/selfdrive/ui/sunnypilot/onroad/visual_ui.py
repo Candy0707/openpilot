@@ -1,5 +1,5 @@
 import math
-import pyray as rl
+import raylib_nb as rl
 from openpilot.system.ui.lib.application import gui_app, FontWeight
 from openpilot.system.ui.widgets import Widget
 from openpilot.selfdrive.ui.ui_state import ui_state

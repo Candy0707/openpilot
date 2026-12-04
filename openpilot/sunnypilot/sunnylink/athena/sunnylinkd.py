@@ -17,7 +17,7 @@ import threading
 import time
 
 from functools import partial
-from openpilot.system.athena.rpc import dispatcher
+from openpilot.system.athena.rpc import boolean, dict_of, dispatcher, list_of, regex
 from openpilot.common.params import Params, ParamKeyType
 from openpilot.common.realtime import set_core_affinity
 from openpilot.common.swaglog import cloudlog
@@ -32,11 +32,17 @@ from openpilot.sunnypilot.models.model_name import DEFAULT_MODEL, DEFAULT_BIG_MO
 from openpilot.sunnypilot.selfdrive.car.sync_sunnylink_params import update_car_list_param
 from openpilot.sunnypilot.sunnylink.api import SunnylinkApi
 from openpilot.sunnypilot.sunnylink.utils import sunnylink_need_register, sunnylink_ready, get_param_as_byte, save_param_from_base64_encoded_string
-from openpilot.sunnypilot.sunnylink.capabilities import generate_capabilities, CAPABILITY_LABELS
+from openpilot.sunnypilot.sunnylink.capabilities import generate_capabilities, CAPABILITY_LABELS, CAR_CAPABILITY_FIELDS
 from openpilot.sunnypilot.sunnylink.tools.generate_settings_schema import generate_schema
 from openpilot.sunnypilot.privacy import privacy_mode, PRIVACY_PARAM, SUNNYLINK_BLOCKED_METHODS, SUNNYLINK_BLOCKED_READ_PARAMS
 
 SUNNYLINK_ATHENA_HOST = os.getenv('SUNNYLINK_ATHENA_HOST', 'wss://athena.sunnylink.ai')
+
+# upstream's rpc dispatcher rejects any param without a validator (#39190)
+PARAM_KEY = regex(r'[A-Za-z0-9_]+')
+BASE64 = regex(r'[A-Za-z0-9+/]*={0,2}')
+# startLocalProxy sends the sunnylink token to this uri: only sunnypilot/sunnylink hosts (ssh.sunnypilot.ai)
+SUNNYLINK_PROXY_URI = regex(r'wss://([a-z0-9-]+\.)*(sunnypilot|sunnylink)\.ai(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?')
 HANDLER_THREADS = int(os.getenv('HANDLER_THREADS', "4"))
 LOCAL_PORT_WHITELIST = {8022}
 SUNNYLINK_LOG_ATTR_NAME = "user.sunny.upload"
@@ -72,7 +78,7 @@ def handle_long_poll(ws: WebSocket, exit_event: threading.Event | None) -> None:
               threading.Thread(target=ws_recv, args=(ws, end_event), name='ws_recv'),
               threading.Thread(target=ws_send, args=(ws, end_event), name='ws_send'),
               threading.Thread(target=ws_ping, args=(ws, end_event), name='ws_ping'),
-            ]
+              ]
   if not private:
     threads += [
               threading.Thread(target=upload_handler, args=(end_event,), name='upload_handler'),
@@ -80,13 +86,12 @@ def handle_long_poll(ws: WebSocket, exit_event: threading.Event | None) -> None:
               threading.Thread(target=stat_handler, args=(end_event, Paths.stats_sp_root(), True), name='stat_handler'),
             ]
   else:
-    # 隱私模式：不上傳檔案、不轉送 log、不上傳統計；遠端方法只保留設定 / 版本相關
     apply_privacy_dispatcher()
-  local_proxy = refused_local_proxy if private else partial(startLocalProxy, end_event)
-  threads += [
-              threading.Thread(target=jsonrpc_handler, args=(end_event, local_proxy,), name=f'worker_{x}')
+    local_proxy = refused_local_proxy if private else partial(startLocalProxy, end_event)
+    threads += [
+              threading.Thread(target=jsonrpc_handler, args=(end_event, local_proxy, SUNNYLINK_PROXY_URI), name=f'worker_{x}')
               for x in range(HANDLER_THREADS)
-            ]
+              ]
 
   for thread in threads:
     thread.start()
@@ -180,8 +185,7 @@ def apply_privacy_dispatcher() -> None:
     dispatcher.pop(name, None)
   cloudlog.warning("sunnylinkd: privacy mode, blocked remote methods %s", sorted(SUNNYLINK_BLOCKED_METHODS))
 
-
-@dispatcher.add_method
+@dispatcher.add_method(enabled=boolean)
 def toggleLogUpload(enabled: bool):
   DISALLOW_LOG_UPLOAD.clear() if enabled and DISALLOW_LOG_UPLOAD.is_set() else DISALLOW_LOG_UPLOAD.set()
 
@@ -204,6 +208,7 @@ def getParamsMetadata() -> str:
     schema = generate_schema()
     schema["capabilities"] = generate_capabilities()
     schema["capability_labels"] = CAPABILITY_LABELS
+    schema["car_capability_fields"] = CAR_CAPABILITY_FIELDS
     schema["default_model"] = DEFAULT_MODEL
     schema["default_big_model"] = DEFAULT_BIG_MODEL
     schema["chestnut_active"] = params.get_bool("ChestnutActive")
@@ -214,7 +219,7 @@ def getParamsMetadata() -> str:
     raise
 
 
-@dispatcher.add_method
+@dispatcher.add_method(params_keys=list_of(PARAM_KEY), compression=boolean)
 def getParams(params_keys: list[str], compression: bool = False) -> str | dict[str, str]:
   params = Params()
   available_keys: list[str] = [k.decode('utf-8') for k in Params().all_keys()]
@@ -259,7 +264,7 @@ def getParams(params_keys: list[str], compression: bool = False) -> str | dict[s
     raise
 
 
-@dispatcher.add_method
+@dispatcher.add_method(params_to_update=dict_of(PARAM_KEY, BASE64), compression=boolean)
 def saveParams(params_to_update: dict[str, str], compression: bool = False) -> None:
   for key, value in params_to_update.items():
     # disallow modifications to blocked parameters

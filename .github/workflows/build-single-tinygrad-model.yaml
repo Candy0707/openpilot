@@ -11,6 +11,11 @@ on:
         description: 'Custom name for the model (no date, only name)'
         required: false
         type: string
+      from_sunnypilot:
+        description: 'The ref is on sunnypilot/sunnypilot (custom models): skip trying commaai/openpilot first'
+        required: false
+        type: boolean
+        default: false
       recompiled_dir:
         description: 'Existing recompiled directory number (e.g. 1 for recompiled1)'
         required: true
@@ -62,6 +67,11 @@ on:
         description: 'Custom name for the model (no date, only name)'
         required: false
         type: string
+      from_sunnypilot:
+        description: 'The ref is on sunnypilot/sunnypilot (custom models): skip trying commaai/openpilot first'
+        required: false
+        type: boolean
+        default: false
       is_20hz:
         description: 'Is this a 20Hz model'
         required: false
@@ -85,7 +95,7 @@ on:
           - Release Models
           - 2026 World Models
           - 2026 Deep RL Models
-          - Custom Merge Models
+          - sunnypilot Models
           - Other
       custom_model_folder:
         description: 'Custom model folder name (if "Other" selected)'
@@ -127,6 +137,7 @@ jobs:
     with:
       upstream_branch: ${{ inputs.upstream_branch }}
       custom_name: ${{ inputs.custom_name || inputs.upstream_branch }}
+      from_sunnypilot: ${{ inputs.from_sunnypilot || false }}
       is_20hz: ${{ inputs.is_20hz }}
       artifact_suffix: ${{ inputs.artifact_suffix }}
       target_hardware: ${{ inputs.target_hardware }}
@@ -137,6 +148,7 @@ jobs:
     needs: build_model
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       id-token: write
       contents: write
     steps:
@@ -179,18 +191,21 @@ jobs:
           echo "artifact_name=$ARTIFACT_NAME" >> $GITHUB_OUTPUT
 
       - name: Download and extract model artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: ${{ steps.read-artifact-name.outputs.artifact_name }}
-          path: output
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_NAME: ${{ steps.read-artifact-name.outputs.artifact_name }}
+        run: |
+          id=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" -f name="$ARTIFACT_NAME" --jq '.artifacts[0].id')
+          url=$(curl -sf -o /dev/null -w '%{redirect_url}' -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip")
+          sudo apt-get install -y -qq aria2 > /dev/null
+          aria2c -q -x16 -s16 -k8M --max-tries=5 --file-allocation=none -o model.zip "$url" && unzip -q model.zip -d output && rm model.zip
 
       - name: Create models folder
         env:
           ARTIFACT_NAME: ${{ steps.read-artifact-name.outputs.artifact_name }}
         run: |
           mkdir -p "local_models/${RECOMPILED_DIR}/${ARTIFACT_NAME}"
-          cp -r output/* "local_models/${RECOMPILED_DIR}/${ARTIFACT_NAME}/"
-          rm -f "local_models/${RECOMPILED_DIR}/${ARTIFACT_NAME}/artifact_name.txt"
+          cp output/metadata.json "local_models/${RECOMPILED_DIR}/${ARTIFACT_NAME}/"
 
       - name: Upload to Hugging Face
         env:

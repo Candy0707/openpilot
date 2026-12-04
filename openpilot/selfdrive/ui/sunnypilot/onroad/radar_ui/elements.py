@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-import pyray as rl
+import raylib_nb as rl
 
 from opendbc.car.structs import car
 

@@ -9,7 +9,7 @@ from openpilot.cereal import messaging, custom
 from opendbc.car import structs
 from openpilot.common.constants import CV
 from openpilot.selfdrive.car.cruise import V_CRUISE_MAX
-from openpilot.sunnypilot.selfdrive.controls.lib.dec.dec import DynamicExperimentalController
+from openpilot.selfdrive.controls.lib.curve_speed import CurveSpeed
 from openpilot.sunnypilot.selfdrive.controls.lib.e2e_alerts_helper import E2EAlertsHelper
 from openpilot.sunnypilot.selfdrive.controls.lib.smart_cruise_control.smart_cruise_control import SmartCruiseControl
 from openpilot.sunnypilot.selfdrive.controls.lib.speed_limit.speed_limit_assist import SpeedLimitAssist
@@ -21,17 +21,23 @@ from openpilot.sunnypilot.selfdrive.controls.lib.accel_personality.accel_control
 from openpilot.sunnypilot.selfdrive.controls.lib.dynamic_turn_speed_controller.dynamic_turn_speed_controller import DynamicTurnSpeedController
 from openpilot.sunnypilot.selfdrive.controls.lib.path_deviation_monitor.path_deviation_monitor import PathDeviationMonitor
 from openpilot.sunnypilot.selfdrive.controls.lib.lead_departure_smoother.lead_departure_smoother import LeadDepartureSmoother
-from opendbc.car.interfaces import ACCEL_MIN
-
-DecState = custom.LongitudinalPlanSP.DynamicExperimentalControl.DynamicExperimentalControlState
 LongitudinalPlanSource = custom.LongitudinalPlanSP.LongitudinalPlanSource
 
 
+class NoCurveSpeed:
+  def reset(self):
+    pass
+
+  def update(self, model, roll) -> float:
+    return 0.0
+
+
 class LongitudinalPlannerSP:
+  dt: float
+
   def __init__(self, CP: structs.CarParams, CP_SP: structs.CarParamsSP, mpc):
     self.events_sp = EventsSP()
     self.resolver = SpeedLimitResolver()
-    self.dec = DynamicExperimentalController(CP, mpc)
     self.accel_controller = AccelPersonalityController()
     self.scc = SmartCruiseControl()
     self.resolver = SpeedLimitResolver()
@@ -42,27 +48,10 @@ class LongitudinalPlannerSP:
     self.dtsc = DynamicTurnSpeedController(CP, mpc)
     self.pdm = PathDeviationMonitor(CP, mpc)
     self.lds = LeadDepartureSmoother(CP, mpc)
+    self.openpilot_longitudinal = CP.openpilotLongitudinalControl
 
-    self.output_v_target = 0.0
-    self.output_a_target = 0.0
-
-  @property
-  def mlsim(self) -> bool:
-    # If we don't have a generation set, we assume it's default model. Which as of today are mlsim.
-    return bool(self.generation is None or self.generation >= 11)
-
-  def get_mpc_mode(self) -> str | None:
-    if not self.dec.active():
-      return None
-
-    return self.dec.mode()
-
-  def is_e2e(self, sm: messaging.SubMaster) -> bool:
-    experimental_mode = sm['selfdriveState'].experimentalMode
-    if not self.dec.active():
-      return experimental_mode
-
-    return experimental_mode and self.dec.mode() == "blended"
+    self.output_v_target = 0.
+    self.output_a_target = 0.
 
   def get_accel(self, v_ego: float) -> float | None:
     if self.accel_controller.is_enabled():
@@ -85,19 +74,8 @@ class LongitudinalPlannerSP:
 
     # Speed Limit Assist
     has_speed_limit = self.resolver.speed_limit_valid or self.resolver.speed_limit_last_valid
-    self.sla.update(
-      long_enabled,
-      long_override,
-      v_ego,
-      a_ego,
-      v_cruise_cluster,
-      self.resolver.speed_limit,
-      self.resolver.speed_limit_final_last,
-      has_speed_limit,
-      self.resolver.distance,
-      self.events_sp,
-    )
-
+    self.sla.update(long_enabled, long_override, v_ego, a_ego, v_cruise_cluster, self.resolver.speed_limit,
+                    self.resolver.speed_limit_final_last, has_speed_limit, self.resolver.distance, self.events_sp)
     self.dtsc.update_target(sm, v_ego, a_ego, v_cruise)
     self.pdm.update_target(sm, v_ego, a_ego, v_cruise)
     self.lds.update_target(sm, v_ego, a_ego, v_cruise)
@@ -109,16 +87,22 @@ class LongitudinalPlannerSP:
       LongitudinalPlanSource.speedLimitAssist: (self.sla.output_v_target, self.sla.output_a_target),
       LongitudinalPlanSource.dtsc: (self.dtsc.output_v_target, self.dtsc.output_a_target),
       LongitudinalPlanSource.pdm: (self.pdm.output_v_target, self.pdm.output_a_target),
-      LongitudinalPlanSource.lds: (self.lds.output_v_target, self.lds.output_a_target),
-    }
+      LongitudinalPlanSource.lds: (self.lds.output_v_target, self.lds.output_a_target),    }
 
     self.source = min(targets, key=lambda k: targets[k][0])
     self.output_v_target, self.output_a_target = targets[self.source]
     return self.output_v_target, self.output_a_target
 
+  def _update_curve_speed(self) -> None:
+    # with Smart Cruise Control vision on, curve slowdown is its job, not upstream's e2e curve offset
+    scc_curves = self.scc.vision.enabled and self.openpilot_longitudinal
+    if scc_curves != isinstance(self.curve_speed, NoCurveSpeed):
+      self.curve_speed = NoCurveSpeed() if scc_curves else CurveSpeed(self.dt)
+
   def update(self, sm: messaging.SubMaster) -> None:
+    self._update_curve_speed()
+
     self.events_sp.clear()
-    self.dec.update(sm)
     self.e2e_alerts_helper.update(sm, self.events_sp)
     self.accel_controller.update(sm)
     self.dtsc.update(sm)
@@ -155,12 +139,6 @@ class LongitudinalPlannerSP:
       if controller is not None and hasattr(controller, 'write_to_msg'):
         idx = enum_value
         controller.write_to_msg(targets_list[idx])
-
-    # Dynamic Experimental Control
-    dec = longitudinalPlanSP.dec
-    dec.state = DecState.blended if self.dec.mode() == 'blended' else DecState.acc
-    dec.enabled = self.dec.enabled()
-    dec.active = self.dec.active()
 
     # Smart Cruise Control
     smartCruiseControl = longitudinalPlanSP.smartCruiseControl
@@ -200,6 +178,7 @@ class LongitudinalPlannerSP:
     assist.vTarget = float(self.sla.output_v_target)
     assist.aTarget = float(self.sla.output_a_target)
 
+    # Accel Personality
     longitudinalPlanSP.accelPersonality = int(self.accel_controller.get_accel_personality())
 
     # E2E Alerts
