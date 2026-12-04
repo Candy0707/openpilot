@@ -196,6 +196,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"OnroadScreenOffTimerMigrated", {PERSISTENT | BACKUP, STRING, "0.0"}},
     {"OnroadUploads", {PERSISTENT | BACKUP, BOOL, "1"}},
     {"OpviewEnabled", {PERSISTENT | BACKUP, BOOL, "0"}},  // opview: phone viewer over LAN (webrtcd :5001, opviewd :5088)
+    {"OpviewStreamCameras", {CLEAR_ON_MANAGER_START | DONT_LOG, STRING}},  // webrtcd 目前有人在看的鏡頭（逗號分隔，如 "road"）；stream_encoderd 只編碼這些
     {"PrivacyMode", {PERSISTENT, BOOL, "0"}},  // block comma.ai cloud + sunnylink remote file/video/location access
     {"QuickBootToggle", {PERSISTENT | BACKUP, BOOL, "0"}},
     {"QuietMode", {PERSISTENT | BACKUP, BOOL, "0"}},

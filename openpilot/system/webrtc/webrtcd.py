@@ -439,6 +439,26 @@ class LivestreamBitrateController(AsyncTaskRunner):
       self._auto = True
 
 
+# opview：只編碼手機正在看的鏡頭（2026-12-05，搭配 system/loggerd/encoderd.cc）
+#   每個已連線、影像開啟中的 session 登記自己正在看的鏡頭，聯集寫進 OpviewStreamCameras（逗號分隔，如 "road"）。
+#   stream_encoderd 只為 opview 而跑時，只編碼這些鏡頭；沒人看就整個暫停編碼。
+#   與上游不同（刻意）：上游 --stream 三顆鏡頭一律持續編碼。
+_VIEWED_CAMERAS: dict[str, set[str]] = {}
+_viewed_cameras_published: str | None = None
+
+
+def publish_viewed_cameras(params: Params, force: bool = False) -> None:
+  global _viewed_cameras_published
+  value = ",".join(sorted(set().union(*_VIEWED_CAMERAS.values()))) if _VIEWED_CAMERAS else ""
+  if value == _viewed_cameras_published and not force:
+    return
+  try:
+    params.put("OpviewStreamCameras", value)
+    _viewed_cameras_published = value
+  except Exception:
+    logging.getLogger("webrtcd").exception("failed to publish OpviewStreamCameras")
+
+
 class StreamSession:
   shared_pub_master = DynamicPubMaster([])
 
@@ -457,6 +477,8 @@ class StreamSession:
 
     # create video tracks and add to sdp
     self.video_enabled = body.enabled
+    self.viewed_cameras: list[str] = list(body.cameras)  # 目前正在看的鏡頭（livestreamCameraSwitch 會改）
+    self.viewing_registered = False
     self.video_tracks = []
     for camera in body.cameras:
       track = LiveStreamVideoStreamTrack(camera, self.video_enabled)
@@ -513,6 +535,16 @@ class StreamSession:
 
     self.stream.peer_connection.on_data_channel(on_data_channel)
 
+  def update_viewing(self, active: bool = True):
+    """登記 / 取消此 session 正在看的鏡頭（影像關閉或 session 結束時取消）。"""
+    if active and self.video_enabled and self.viewed_cameras:
+      _VIEWED_CAMERAS[self.identifier] = set(self.viewed_cameras)
+      self.viewing_registered = True
+    else:
+      _VIEWED_CAMERAS.pop(self.identifier, None)
+      self.viewing_registered = False
+    publish_viewed_cameras(self.params)
+
   def start(self):
     self.run_task = asyncio.create_task(self.run())
 
@@ -544,6 +576,9 @@ class StreamSession:
             # only needed for 1 track stream
             if len(self.video_tracks) == 1:
               self.video_tracks[0].switch_camera(payload["data"]["camera"])
+              self.viewed_cameras = [payload["data"]["camera"]]
+              self.update_viewing(self.viewing_registered)
+              self.params.put("LivestreamRequestKeyframe", True)
           case "livestreamSettings":
             if self.bitrate_controller is not None:
               self.bitrate_controller.set_quality(payload["data"]["quality"])
@@ -556,6 +591,7 @@ class StreamSession:
               self.outgoing_bridge.enable(video_enabled)
             if self.bitrate_controller is not None:
               self.bitrate_controller.enable(video_enabled)
+            self.update_viewing(video_enabled)
             if not video_enabled:
               self.params.put("LivestreamRequestKeyframe", True)
           case "clockSync":
@@ -591,6 +627,8 @@ class StreamSession:
     try:
       if self.video_enabled:
         self.params.put("LivestreamRequestKeyframe", True)
+      # 連線協商期間就讓編碼器先開始，接通時關鍵影格已備好
+      self.update_viewing(True)
 
       # avoid datachannel race by adding messange_handler immediately
       self.stream.set_message_handler(self.message_handler)
@@ -627,6 +665,7 @@ class StreamSession:
       if self._cleanup_done:
         return
       self._cleanup_done = True
+      self.update_viewing(False)
       self.params.put("LivestreamRequestKeyframe", False)
       for task in self.background_tasks:
         task.cancel()
@@ -890,6 +929,7 @@ def webrtcd_thread(host: str, port: int, arenas_limited: bool | None = None):
   loop = asyncio.new_event_loop()
   asyncio.set_event_loop(loop)
   state = ServerState()
+  publish_viewed_cameras(Params(), force=True)  # 清掉上次異常結束可能殘留的值
 
   server = WebrtcdHTTPServer((host, port), WebrtcdHandler)
   server.state = state
