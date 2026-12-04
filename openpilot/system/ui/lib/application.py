@@ -75,14 +75,6 @@ FONT_SCALE = 1.35 if BIG_UI else 1.16
 ASSETS_DIR = files("openpilot.selfdrive").joinpath("assets")
 FONT_DIR = ASSETS_DIR.joinpath("fonts")
 EXTRA_FONT_CHARS = "–‑✓×°§•X⚙✕◀▶✔⌫⇧␣○●↳çêüñ–‑✓×°§•€£¥"
-NOTO_FONTS = {
-  "ja": "NotoSansCJKjp-Regular.otf",
-  "ko": "NotoSansCJKkr-Regular.otf",
-  "th": "NotoSansThai-Regular.ttf",
-  "zh-CHS": "NotoSansCJKsc-Regular.otf",
-  "zh-CHT": "NotoSansCJKtc-Regular.otf",
-}
-
 
 class FontWeight(StrEnum):
   NORMAL = "NotoSansTC-Regular.ttf" if BIG_UI else "NotoSansTC-Medium.ttf"
@@ -675,19 +667,6 @@ class GuiApplication(GuiApplicationExt):
   def font_chars(self) -> set[str]:
     return self._font_chars
 
-  def fallback_font(self) -> rl.Font:
-    language = multilang.language
-    if language not in self._fallback_fonts:
-      chars = set(map(chr, range(32, 127))) | set(EXTRA_FONT_CHARS)
-      chars.update(TRANSLATIONS_DIR.joinpath(f"app_{language}.po").read_text(encoding="utf-8"))
-      codepoints = sorted(map(ord, chars))
-      with as_file(FONT_DIR) as fspath:
-        font = rl.load_font_ex((fspath / NOTO_FONTS[language]).as_posix(), 48,
-                               codepoints, len(codepoints))
-      rl.set_texture_filter(font.texture, rl.TextureFilter.TEXTURE_FILTER_BILINEAR)
-      self._fallback_fonts[language] = font
-    return self._fallback_fonts[language]
-
   @property
   def width(self):
     return self._width
@@ -716,7 +695,7 @@ class GuiApplication(GuiApplicationExt):
         with TTFont(font_path, lazy=True) as tt_font:
           cmap = tt_font.getBestCmap()
           codepoints = sorted(map(ord, language_chars) if unifont else cmap.keys())
-          font = rl.load_font_ex(font_path, 16 if unifont else 128, codepoints, len(codepoints))
+          font = rl.load_font_ex(font_path, 16 if unifont else 64, codepoints, len(codepoints))
         print(f"字體：{font_weight_file}，已載入 {len(codepoints)} 個字元")
 
         rl.gen_texture_mipmaps(font.texture)
