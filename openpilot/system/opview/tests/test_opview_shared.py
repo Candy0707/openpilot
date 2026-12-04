@@ -46,7 +46,8 @@ def test_opview_enabled(params, expected):
 def test_experimental_status_and_reasons():
   p = FakeParams(ExperimentalMode=False, ExperimentalModeConfirmed=True)
   assert common.experimental_mode_status(p, None) == {"experimental_mode": False, "available": False, "confirmed": True,
-                                                      "reason": common.EXP_REASON_NO_CP}
+                                                      "reason": common.EXP_REASON_NO_CP, "long_control": None, "toggle": True}
+  assert common.experimental_mode_status(p, True)["long_control"] is True
   assert common.experimental_mode_status(p, False)["reason"] == common.EXP_REASON_NO_LONG
   assert common.experimental_mode_status(p, True)["reason"] == ""
 
@@ -252,3 +253,24 @@ def test_onroad_events_one_source_broken_still_sends(monkeypatch):
   with pytest.raises(TypeError):
     d._onroad_events(100.0)
   assert sent and sent[-1]["ev"][0][0] == "wrongGear"   # onroadEvents 照樣送出
+
+
+def test_experimental_removed_upstream():
+  # 新版 upstream 已移除 ExperimentalMode / ExperimentalModeConfirmed（sptest2）：不丟例外（原本 opviewd 回 500）
+  p = FakeParams()
+  for long_available in (None, False, True):
+    st = common.experimental_mode_status(p, long_available)
+    assert st == {"experimental_mode": False, "available": False, "confirmed": False,
+                  "reason": common.EXP_REASON_REMOVED, "long_control": long_available, "toggle": False}
+  assert common.handle_experimental_mode(p, {"enabled": True}, True) == (403, {"error": common.EXP_REASON_REMOVED})
+  assert common.handle_experimental_mode(p, {"enabled": False}, True) == (403, {"error": common.EXP_REASON_REMOVED})
+  assert common.handle_experimental_mode(p, {"enabled": "on"}, True)[0] == 400  # 格式錯誤仍先回 400
+  assert p.store == {}  # 沒有寫入任何參數
+
+
+def test_experimental_toggle_exists_with_check_key():
+  class CheckKeyParams(FakeParams):
+    def check_key(self, key):
+      self._check(key)
+  assert common.experimental_toggle_exists(CheckKeyParams(ExperimentalMode=False)) is True
+  assert common.experimental_toggle_exists(CheckKeyParams()) is False
