@@ -96,7 +96,8 @@ class Controls(ControlsExt):
     self.curvature = -self.VM.calc_curvature(steer_angle_without_offset, CS.vEgo, lp.roll)
 
     # Update Torque Params
-    if isinstance(self.LaC, (LatControlTorque, LatControlTorqueV0)):
+    # LatControlDynamic（TSS2 動態角度 / 扭力）包著扭力控制器時，也要更新扭力參數
+    if isinstance(getattr(self.LaC, 'lac_ctrl', self.LaC), (LatControlTorque, LatControlTorqueV0)):
       torque_params = self.sm['lateralTorqueParameters']
       if self.sm.all_checks(['lateralTorqueParameters']) and torque_params.useParams:
         self.LaC.update_torque_parameters(torque_params.latAccelFactorFiltered, torque_params.latAccelOffsetFiltered,
