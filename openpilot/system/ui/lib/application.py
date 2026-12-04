@@ -14,11 +14,12 @@ from collections.abc import Callable
 from collections import deque
 from enum import IntEnum, StrEnum
 from pathlib import Path
+from fontTools.ttLib import TTFont
 from typing import TYPE_CHECKING, NamedTuple
 from importlib.resources import as_file, files
 from openpilot.common.swaglog import cloudlog
 from openpilot.common.hardware import HARDWARE, PC
-from openpilot.system.ui.lib.multilang import FONT_FALLBACK_LANGUAGES, TRANSLATIONS_DIR, multilang
+from openpilot.system.ui.lib.multilang import TRANSLATIONS_DIR, multilang
 from openpilot.common.realtime import Ratekeeper
 
 from openpilot.system.ui.sunnypilot.lib.application import GuiApplicationExt
@@ -69,7 +70,7 @@ DEFAULT_TEXT_COLOR = rl.Color(255, 255, 255, int(255 * 0.9))
 
 # Qt draws fonts accounting for ascent/descent differently, so compensate to match old styles
 # The real scales for the fonts below range from 1.212 to 1.266
-FONT_SCALE = 1.242 if BIG_UI else 1.16
+FONT_SCALE = 1.35 if BIG_UI else 1.16
 
 ASSETS_DIR = files("openpilot.selfdrive").joinpath("assets")
 FONT_DIR = ASSETS_DIR.joinpath("fonts")
@@ -84,18 +85,23 @@ NOTO_FONTS = {
 
 
 class FontWeight(StrEnum):
-  NORMAL = "Inter-Regular.ttf" if BIG_UI else "Inter-Medium.ttf"
-  MEDIUM = "Inter-Medium.ttf"
-  BOLD = "Inter-Bold.ttf"
-  SEMI_BOLD = "Inter-SemiBold.ttf"
-  UNIFONT = "unifont.otf"
-  AUDIOWIDE = "Audiowide-Regular.ttf"
+  NORMAL = "NotoSansTC-Regular.ttf" if BIG_UI else "NotoSansTC-Medium.ttf"
+  MEDIUM = "NotoSansTC-Medium.ttf"
+  BOLD = "NotoSansTC-Bold.ttf"
+  SEMI_BOLD = "NotoSansTC-SemiBold.ttf"
+  UNIFONT = "NotoSansTC-Regular.ttf"
+  AUDIOWIDE = "NotoSansTC-Regular.ttf"
 
   # Small UI fonts
-  DISPLAY_REGULAR = "Inter-Regular.ttf"
-  ROMAN = "Inter-Regular.ttf"
-  DISPLAY = "Inter-Bold.ttf"
+  DISPLAY_REGULAR = "NotoSansTC-Regular.ttf"
+  ROMAN = "NotoSansTC-Regular.ttf"
+  DISPLAY = "NotoSansTC-Bold.ttf"
 
+FontDisplay = {
+  FontWeight.NORMAL,
+  FontWeight.BOLD,
+  FontWeight.SEMI_BOLD,
+}
 
 class TextAlignment(IntEnum):
   LEFT = 0
@@ -110,9 +116,6 @@ class TextAlignmentVertical(IntEnum):
 
 
 def font_fallback(font: rl.Font) -> rl.Font:
-  """Use a Noto fallback for languages not covered by Inter."""
-  if multilang.requires_font_fallback():
-    return gui_app.fallback_font()
   return font
 
 
@@ -200,7 +203,6 @@ class GuiApplication(GuiApplicationExt):
     self._set_log_callback()
 
     self._fonts: dict[FontWeight, rl.Font] = {}
-    self._fallback_fonts: dict[str, rl.Font] = {}
     self._font_chars: set[str] = set()
     self._width = width if width is not None else GuiApplication._default_width()
     self._height = height if height is not None else GuiApplication._default_height()
@@ -563,9 +565,6 @@ class GuiApplication(GuiApplicationExt):
     for font in self._fonts.values():
       rl.unload_font(font)
     self._fonts = {}
-    for font in self._fallback_fonts.values():
-      rl.unload_font(font)
-    self._fallback_fonts = {}
 
     if not PC:
       self._mouse.stop()
@@ -700,23 +699,29 @@ class GuiApplication(GuiApplicationExt):
   def _load_fonts(self):
     base_chars = set(map(chr, range(32, 127))) | set(EXTRA_FONT_CHARS)
     unifont_chars = set(base_chars)
-    for language, code in multilang.languages.items():
-      unifont_chars.update(language)
-      if code not in FONT_FALLBACK_LANGUAGES:
-        base_chars.update(TRANSLATIONS_DIR.joinpath(f"app_{code}.po").read_text(encoding="utf-8"))
+
+    # --- 新增系統語言 ---
+    language = multilang.language
+    language_chars = set(unifont_chars)
+    language_chars.update(language)
+    language_chars.update(TRANSLATIONS_DIR.joinpath(f"app_{language}.po").read_text(encoding="utf-8"))
+    # --- 新增系統語言 ---
 
     self._font_chars = base_chars
     for font_weight_file in FontWeight:
       with as_file(FONT_DIR) as fspath:
-        unifont = font_weight_file == FontWeight.UNIFONT
-        codepoints = sorted(map(ord, unifont_chars if unifont else base_chars))
-        font = rl.load_font_ex((fspath / font_weight_file).as_posix(), 16 if unifont else 200,
-                               codepoints, len(codepoints))
-        if font_weight_file != FontWeight.UNIFONT:
-          rl.set_texture_filter(font.texture, rl.TextureFilter.TEXTURE_FILTER_BILINEAR)
+        unifont = font_weight_file not in FontDisplay
+        print(f"字體：{font_weight_file}，載入中...")
+        font_path = (fspath / font_weight_file).as_posix()
+        with TTFont(font_path, lazy=True) as tt_font:
+          cmap = tt_font.getBestCmap()
+          codepoints = sorted(map(ord, language_chars) if unifont else cmap.keys())
+          font = rl.load_font_ex(font_path, 16 if unifont else 128, codepoints, len(codepoints))
+        print(f"字體：{font_weight_file}，已載入 {len(codepoints)} 個字元")
+
+        rl.gen_texture_mipmaps(font.texture)
+        rl.set_texture_filter(font.texture, rl.TextureFilter.TEXTURE_FILTER_BILINEAR)
         self._fonts[font_weight_file] = font
-    if multilang.requires_font_fallback():
-      self.fallback_font()
 
   def _patch_text_functions(self):
     # Wrap raylib text APIs to apply a global text size scale so our px sizes match Qt

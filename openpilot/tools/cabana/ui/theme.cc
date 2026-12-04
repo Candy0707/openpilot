@@ -104,10 +104,10 @@ ImVec4 alpha(ImVec4 c, float a) { return ImVec4(c.x, c.y, c.z, a); }
 void loadFonts() {
   ImGuiIO &io = ImGui::GetIO();
   const fs::path fonts = fs::path(CABANA_FONTS_DIR);
-  g_ui_font = addFont(fonts / "Inter-Regular.ttf", UI_FONT_SIZE);
-  g_bold_font = addFont(fonts / "Inter-SemiBold.ttf", UI_FONT_SIZE);
+  g_ui_font = addFont(fonts / "NotoSansTC-Regular.ttf", UI_FONT_SIZE);
+  g_bold_font = addFont(fonts / "NotoSansTC-SemiBold.ttf", UI_FONT_SIZE);
   g_mono_font = addFont(fonts / "JetBrainsMono-Medium.ttf", 15.0f);
-  g_large_font = addFont(fonts / "Inter-Bold.ttf", 50.0f);
+  g_large_font = addFont(fonts / "NotoSansTC-Bold.ttf", 50.0f);
   if (g_ui_font != nullptr) io.FontDefault = g_ui_font;
   if (g_bold_font == nullptr) g_bold_font = g_ui_font;
   if (g_mono_font == nullptr) g_mono_font = g_ui_font;

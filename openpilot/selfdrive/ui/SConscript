@@ -25,9 +25,9 @@ if GetOption('extras') and arch == "comma_arm64":
                             "ld -r -b binary -o $TARGET $SOURCE")
   inter = raylib_env.Command("installer/inter_ttf.o", "installer/inter-ascii.ttf",
                              "ld -r -b binary -o $TARGET $SOURCE")
-  inter_bold = raylib_env.Command("installer/inter_bold.o", "../assets/fonts/Inter-Bold.ttf",
+  inter_bold = raylib_env.Command("installer/inter_bold.o", "../assets/fonts/NotoSansTC-Bold.ttf",
                               "ld -r -b binary -o $TARGET $SOURCE")
-  inter_light = raylib_env.Command("installer/inter_light.o", "../assets/fonts/Inter-Light.ttf",
+  inter_light = raylib_env.Command("installer/inter_light.o", "../assets/fonts/NotoSansTC-Light.ttf",
                               "ld -r -b binary -o $TARGET $SOURCE")
   for name, branch in installers:
     d = {'BRANCH': f"'\"{branch}\"'"}
