@@ -5767,3 +5767,187 @@ msgstr ""
 
 msgid "齒齟齣齡齜齦齬齪齷齲龍龔龜"
 msgstr ""
+
+#: mici（合併上游後新字串，補譯）
+msgid "Connect it to a good USB-C adapter and Wi-Fi."
+msgstr "請接上品質良好的 USB-C 電源與 Wi-Fi。"
+
+#: mici（合併上游後新字串，補譯）
+msgid "Firehose Mode can also work while you're driving if connected to a hotspot or unlimited SIM card."
+msgstr "若連接熱點或吃到飽 SIM 卡，Firehose 模式在行車中也能運作。"
+
+#: mici（合併上游後新字串，補譯）
+msgid "Firehose Mode maximizes your training data uploads to improve openpilot."
+msgstr "Firehose 模式會盡量上傳訓練資料，協助改進 openpilot。"
+
+#: mici（合併上游後新字串，補譯）
+msgid "For maximum effectiveness, bring your device inside weekly."
+msgstr "為達最佳效果，請每週將裝置帶進室內上傳。"
+
+#: mici（合併上游後新字串，補譯）
+msgid "KPH"
+msgstr "公里/時"
+
+#: mici（合併上游後新字串，補譯）
+msgid "MPH"
+msgstr "英里/時"
+
+#: mici（合併上游後新字串，補譯）
+msgid "kph"
+msgstr "公里/時"
+
+#: mici（合併上游後新字串，補譯）
+msgid "More data means bigger models, which means better driving."
+msgstr "資料越多，模型越大，駕駛表現越好。"
+
+#: mici（合併上游後新字串，補譯）
+msgid "Update available. {}Tap to update. Read the release notes at blog.comma.ai."
+msgstr "有可用更新。{}點擊以更新。版本說明請見 blog.comma.ai。"
+
+#: mici（合併上游後新字串，補譯）
+msgid "sunnypilot {} ({}) is ready to install. "
+msgstr "sunnypilot {}（{}）已可安裝。"
+
+#: mici（合併上游後新字串，補譯）
+msgid "awareness: {}%"
+msgstr "專注度：{}%"
+
+#: mici（合併上游後新字串，補譯）
+msgid "back"
+msgstr "返回"
+
+#: mici（合併上游後新字串，補譯）
+msgid "next"
+msgstr "下一步"
+
+#: mici（合併上游後新字串，補譯）
+msgid "dismiss"
+msgstr "關閉"
+
+#: mici（合併上游後新字串，補譯）
+msgid "blendful (alpha)"
+msgstr "Blendful（測試版）"
+
+#: mici（合併上游後新字串，補譯）
+msgid "canceling..."
+msgstr "取消中..."
+
+#: mici（合併上游後新字串，補譯）
+msgid "resuming..."
+msgstr "恢復中..."
+
+#: mici（合併上游後新字串，補譯）
+msgid "custom model only"
+msgstr "僅限自訂模型"
+
+#: mici（合併上游後新字串，補譯）
+msgid "check alerts"
+msgstr "請查看警示"
+
+#: mici（合併上游後新字串，補譯）
+msgid "openpilot can't start"
+msgstr "openpilot 無法啟動"
+
+#: mici（合併上游後新字串，補譯）
+msgid "openpilot starting"
+msgstr "openpilot 啟動中"
+
+#: mici（合併上游後新字串，補譯）
+msgid "start the car"
+msgstr "請啟動車輛"
+
+#: mici（合併上游後新字串，補譯）
+msgid "to use sunnypilot"
+msgstr "以使用 sunnypilot"
+
+#: mici（合併上游後新字串，補譯）
+msgid "connect lets you review recent driving footage and bookmark events."
+msgstr "comma connect 可檢視近期行車影像並標記事件。"
+
+#: mici（合併上游後新字串，補譯）
+msgid "connect to an\nunmetered network"
+msgstr "請連接\n不計流量的網路"
+
+#: mici（合併上游後新字串，補譯）
+msgid "finish setup"
+msgstr "完成設定"
+
+#: mici（合併上游後新字串，補譯）
+msgid "manage prime"
+msgstr "管理 prime"
+
+#: mici（合併上游後新字串，補譯）
+msgid "try prime for\n30 days"
+msgstr "免費試用 prime\n30 天"
+
+#: mici（合併上游後新字串，補譯）
+msgid "prime adds 24/7 LTE to device and 1 year of cloud storage in connect."
+msgstr "prime 為裝置提供全天候 LTE 連線，以及 connect 一年的雲端儲存。"
+
+#: mici（合併上游後新字串，補譯）
+msgid "prime also includes commacare extended device warranty."
+msgstr "prime 另含 commacare 裝置延長保固。"
+
+#: mici（合併上游後新字串，補譯）
+msgid "prime lets you view live video and GPS location remotely in connect."
+msgstr "prime 可在 connect 遠端查看即時影像與 GPS 位置。"
+
+#: mici（合併上游後新字串，補譯）
+msgid "scan QR code or visit connect.comma.ai"
+msgstr "掃描 QR Code 或前往 connect.comma.ai"
+
+#: mici（合併上游後新字串，補譯）
+msgid "scan to open\ndevice prime settings"
+msgstr "掃描以開啟\n裝置 prime 設定"
+
+#: mici（合併上游後新字串，補譯）
+msgid "navigation (alpha)"
+msgstr "導航（測試版）"
+
+#: mici（合併上游後新字串，補譯）
+msgid "ssh keys"
+msgstr "SSH 金鑰"
+
+#: mici（合併上游後新字串，補譯）
+msgid "sunnypilot learns to drive by watching humans, like you, drive."
+msgstr "sunnypilot 透過觀察像您一樣的人類駕駛來學習開車。"
+
+#: mici（合併上游後新字串，補譯）
+msgid "uploaded segments:"
+msgstr "已上傳片段："
+
+# mici 設定頁補譯（2026-12-05）
+msgid "driving"
+msgstr "駕駛"
+
+msgid ""
+"Standard is recommended.\n"
+"Aggressive follows closer, with firmer gas and braking.\n"
+"Relaxed follows at the same distance as Standard, with gentler acceleration.\n"
+"Use the steering wheel distance button on supported cars."
+msgstr ""
+"建議使用「標準」。\n"
+"「積極」跟車較近，油門與煞車較果斷。\n"
+"「舒適」跟車距離與「標準」相同，但加速較柔和。\n"
+"支援的車款可用方向盤上的車距按鈕切換。"
+
+msgid ""
+"Adds a gentle nudge toward lane center on top of the model's own steering, "
+"stronger when lane lines are clear. Yields around obstacles. Not available "
+"with the Default model."
+msgstr ""
+"在模型本身的轉向之外，再輕微往車道中央修正；車道線清楚時修正較強。"
+"遇到障礙物會讓開。使用預設模型時無法使用。"
+
+msgid ""
+"Turn-by-turn navigation with a route map. Set a destination from comma "
+"connect."
+msgstr "逐向導航並顯示路線地圖。請從 comma connect 設定目的地。"
+
+msgid ""
+"Metered prevents large uploads on this Wi-Fi connection. Default uses the "
+"network's detected setting."
+msgstr "「計量」會避免在此 Wi-Fi 連線上傳大型檔案。「預設」則依網路偵測到的設定。"
+
+msgid "Share the device's internet connection through a Wi-Fi hotspot."
+msgstr "透過 Wi-Fi 熱點分享本裝置的網路連線。"
