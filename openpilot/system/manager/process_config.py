@@ -203,7 +203,7 @@ procs += [
 # candypilot
 procs += [
   PythonProcess("opviewd", "openpilot.sunnypilot.opview.opviewd", opview_enabled),
-  PythonProcess("tdx", "openpilot.sunnypilot.selfdrive.controls.lib.tdx", only_onroad),
+  PythonProcess("tdx", "openpilot.sunnypilot.tdx.tdxd", only_onroad),
 ]
 
 if os.path.exists("../../sunnypilot/sunnylink/uploader.py"):

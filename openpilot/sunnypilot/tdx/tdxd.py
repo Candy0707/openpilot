@@ -360,11 +360,8 @@ class FreewayDataClient:
       print(f"[網路] 更新失敗: {e}")
 
 
-# ==========================================
-# 3. 主循環
-# ==========================================
 def main():
-  print("🚀 啟動 tdxd 路況發布系統 (空間雷達掃描版)...")
+  sm = messaging.SubMaster(['gpsLocation', 'gpsLocationExternal'])
   pm = messaging.PubMaster(['tdx'])
 
   download_freeway_shapes_guest()
@@ -372,14 +369,6 @@ def main():
   matcher = LocalMapMatcher()
   client = FreewayDataClient()
 
-  # 【修復 v2】主要定位來源改用 liveLocationKalman（GPS+IMU+輪速融合），
-  # gpsLocationExternal（原始GPS）僅作為備案，解決國道高架橋/隧道下 GPS 斷訊或精度暴衝時
-  # 完全停止發佈車速與事件的問題。
-  sm = messaging.SubMaster(['gpsLocationExternal', 'liveLocationKalman'], ignore_alive=['gpsLocationExternal', 'liveLocationKalman'])
-
-  MAX_HORIZONTAL_ACCURACY = 50.0
-  MAX_DEAD_RECKONING_SEC = 20.0  # liveLocationKalman 失去真實GPS校正超過此秒數就不再信任其位置
-  last_gps_ok_time = 0
   last_shape_attempt = time.monotonic()
   SHAPE_RETRY_INTERVAL = 300.0
   last_api_call = 0
@@ -396,20 +385,18 @@ def main():
   CURRENT_SECTION_MISS_LIMIT = 2
   current_section_miss_count = 0
 
-  # ==========================================
-  # 測試點設定 (可自行開關) True or False
-  # ==========================================
-  TEST_MODE = False
-  TEST_LAT = 25.126123
-  TEST_LON = 121.697325
-  TEST_BEARING = 180.0
-  # ==========================================
 
   while True:
-    if TEST_MODE:
-      time.sleep(0.1)
-    else:
-      sm.update(1000)
+    sm.update()
+
+    lat, lon, bearing = 0.0, 0.0, 0.0
+    gps_source_str = "gpsLocationExternal" if sm.valid['gpsLocationExternal'] else "gpsLocation"
+    if sm.updated[gps_source_str]:
+      gps = sm[gps_source_str]
+      if gps.hasFix:
+        lat = gps.latitude
+        lon = gps.longitude
+        bearing = gps.bearingDeg
 
     current_time = time.time()
 
@@ -423,46 +410,7 @@ def main():
       client.update_data(matcher)
       last_api_call = current_time
 
-    is_gps_ready = False
-
-    if TEST_MODE:
-      is_gps_ready = True
-      lat, lon, bearing = TEST_LAT, TEST_LON, TEST_BEARING
-    else:
-      # 【修復 v2】主要來源：liveLocationKalman（融合定位，隧道/橋下短暫失鎖仍可靠航位推算撐住）
-      llk = sm['liveLocationKalman']
-      # 驗證方式對齊 sunnypilot 官方 osm_map_data.py (OsmMapData.update_location)
-      llk_valid = (
-        sm.updated.get('liveLocationKalman', False)
-        and llk.inputsOK
-        and llk.posenetOK
-        and llk.sensorsOK
-        and llk.status == log.LiveLocationKalman.Status.valid
-        and llk.positionGeodetic.valid
-      )
-
-      if llk_valid:
-        if llk.gpsOK:
-          last_gps_ok_time = current_time
-
-        dead_reckoning_time = current_time - last_gps_ok_time
-        if dead_reckoning_time < MAX_DEAD_RECKONING_SEC:
-          lat, lon, _ = llk.positionGeodetic.value
-          bearing = math.degrees(llk.calibratedOrientationNED.value[2]) % 360
-          is_gps_ready = True
-
-      # 備案：liveLocationKalman 不可用，或飄移太久失去真實GPS校正，改用原始 GPS 頂上
-      if not is_gps_ready and sm.updated.get('gpsLocationExternal', False):
-        raw_gps = sm['gpsLocationExternal']
-        # 兼容不同版本，嘗試抓取 accuracy 或是 horizontalAccuracy
-        acc = getattr(raw_gps, 'accuracy', getattr(raw_gps, 'horizontalAccuracy', 0.0))
-        if acc <= 0 or acc <= MAX_HORIZONTAL_ACCURACY:
-          lat = raw_gps.latitude
-          lon = raw_gps.longitude
-          bearing = raw_gps.bearingDeg
-          is_gps_ready = True
-
-    if is_gps_ready and (current_time - last_calc_time >= CALC_INTERVAL):
+    if current_time - last_calc_time >= CALC_INTERVAL:
       last_calc_time = current_time
       my_direction = bearing_to_direction(bearing)
 
@@ -490,9 +438,6 @@ def main():
         ahead_section_history.clear()
         stable_ahead_section = None
 
-      # ----------------------------------------------------
-      # 填寫 TDX 訊息
-      # ----------------------------------------------------
       msg = messaging.new_message('tdx')
       traffic = msg.tdx.init('trafficStatus')
 
