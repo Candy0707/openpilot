@@ -15,6 +15,7 @@ from openpilot.system.ui.lib.application import gui_app, FontWeight
 from openpilot.system.ui.lib.polygon import draw_polygon
 from openpilot.system.ui.lib.text_measure import measure_text_cached
 
+BIG_UI = gui_app.big_ui()
 BLENDFUL_COLOR = (0, 200, 255)
 FULL_BAR = 1.0
 
@@ -70,14 +71,15 @@ class BlendfulRenderer:
 
   def _draw_readout(self, rect: rl.Rectangle) -> None:
     pull, trust = self._pull_display.x, self._trust_display.x
-    w, h = 190, 76
-    x, y = rect.x + (rect.width - w) / 2, rect.y + 10
+    w, h = (300, 100) if BIG_UI else (190, 76)
+    x, y = rect.x + (rect.width - w) / 2, rect.y + (300 if BIG_UI else 10)
     cx, cy = x + w / 2, y + 30
     rl.draw_rectangle_rounded(rl.Rectangle(x, y, w, h), 0.5, 12, self._color((0, 0, 0), 170))
 
     text = f"{abs(pull) * 100:.0f}"
-    text_w = measure_text_cached(self._font, text, 44, 0).x
-    rl.draw_text_ex(self._font, text, rl.Vector2(cx - text_w / 2, cy - 24), 44, 0, self._color((255, 255, 255), 255))
+    text_size = 60 if BIG_UI else 44
+    text_w = measure_text_cached(self._font, text, text_size, 0).x
+    rl.draw_text_ex(self._font, text, rl.Vector2(cx - text_w / 2, cy - 24), text_size, 0, self._color((255, 255, 255), 255))
 
     active = self._color(BLENDFUL_COLOR, np.clip(abs(pull) / 0.1, 0.0, 1.0) * 255)
     idle = self._color((255, 255, 255), 40)
