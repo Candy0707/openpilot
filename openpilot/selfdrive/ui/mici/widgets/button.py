@@ -194,7 +194,7 @@ class BigButton(BaseButton):
     return int(self._rect.width - self.LABEL_HORIZONTAL_PADDING * 2)
 
   def _get_label_font_size(self):
-    if len(_tr(self.text)) <= 18:
+    if len(tr(self.text)) <= 18:
       return 48
     else:
       return 42
