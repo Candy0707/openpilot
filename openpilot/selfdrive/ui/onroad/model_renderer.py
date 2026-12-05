@@ -4,9 +4,11 @@ import raylib_nb as rl
 from openpilot.cereal import messaging
 from opendbc.car.structs import car
 from dataclasses import dataclass, field
+from openpilot.common.filter_simple import FirstOrderFilter
 from openpilot.common.params import Params
 from openpilot.selfdrive.locationd.calibrationd import HEIGHT_INIT
 from openpilot.selfdrive.ui.ui_state import ui_state
+from openpilot.system.ui.lib.application import gui_app
 from openpilot.system.ui.lib.polygon import draw_polygon, Gradient
 from openpilot.system.ui.widgets import Widget
 
@@ -22,6 +24,20 @@ STOCK_PATH_GRADIENT = Gradient(
   colors=[rl.Color(13, 248, 122, 102), rl.Color(114, 255, 92, 89), rl.Color(114, 255, 92, 0)],
   stops=[0.0, 0.5, 1.0],
 )
+
+# 輕鬆模式（chill）路線配色：沿用舊版 openpilot。允許給油 = 綠（同 STOCK_PATH_GRADIENT），
+# 模型判斷不該給油（allowThrottle=false）= 白灰，0.25 秒一階濾波過渡。
+# E2E 模式（舊稱實驗模式）= 依模型加速度著色（_path_gradient）。
+THROTTLE_COLORS = [
+  rl.Color(13, 248, 122, 102),   # HSLF(148/360, 0.94, 0.51, 0.4)
+  rl.Color(114, 255, 92, 89),    # HSLF(112/360, 1.0, 0.68, 0.35)
+  rl.Color(114, 255, 92, 0),     # HSLF(112/360, 1.0, 0.68, 0.0)
+]
+NO_THROTTLE_COLORS = [
+  rl.Color(242, 242, 242, 102),  # HSLF(148/360, 0.0, 0.95, 0.4)
+  rl.Color(242, 242, 242, 89),   # HSLF(112/360, 0.0, 0.95, 0.35)
+  rl.Color(242, 242, 242, 0),    # HSLF(112/360, 0.0, 0.95, 0.0)
+]
 
 
 @dataclass
@@ -46,6 +62,8 @@ class ModelRenderer(Widget, ChevronMetrics, ModelRendererSP):
     ChevronMetrics.__init__(self)
     ModelRendererSP.__init__(self)
     self._longitudinal_control = False
+    self._experimental_mode = False  # E2E 模式
+    self._blend_filter = FirstOrderFilter(1.0, 0.25, 1 / gui_app.target_fps)
     self._lane_line_probs = np.zeros(4, dtype=np.float32)
     self._road_edge_stds = np.zeros(2, dtype=np.float32)
     self._lead_vehicles = [LeadVehicle(), LeadVehicle()]
@@ -107,6 +125,9 @@ class ModelRenderer(Widget, ChevronMetrics, ModelRendererSP):
 
     if sm.updated['carParams']:
       self._longitudinal_control = sm['carParams'].openpilotLongitudinalControl
+    self._experimental_mode = sm['selfdriveState'].experimentalMode
+    allow_throttle = sm['longitudinalPlan'].allowThrottle or not self._longitudinal_control
+    self._blend_filter.update(int(allow_throttle))
 
     model = sm['modelV2']
     radar_state = sm['radarState'] if sm.valid['radarState'] else None
@@ -196,7 +217,7 @@ class ModelRenderer(Widget, ChevronMetrics, ModelRendererSP):
     self._update_path_gradient()
 
   def _update_path_gradient(self):
-    if not self._longitudinal_control:
+    if not (self._longitudinal_control and self._experimental_mode):
       return
 
     path_pts = self._path.projected_points + self._draw_offset()
@@ -292,10 +313,35 @@ class ModelRenderer(Widget, ChevronMetrics, ModelRendererSP):
 
     if not self._longitudinal_control:
       draw_polygon(self._rect, self._path.projected_points, gradient=STOCK_PATH_GRADIENT)
+    elif not self._experimental_mode:
+      # 輕鬆模式：允許給油（綠）↔ 不允許給油（白灰）漸變
+      blend_factor = round(self._blend_filter.x * 100) / 100
+      gradient = Gradient(
+        start=(0.0, 1.0),  # Bottom of path
+        end=(0.0, 0.0),  # Top of path
+        colors=self._blend_colors(NO_THROTTLE_COLORS, THROTTLE_COLORS, blend_factor),
+        stops=[0.0, 0.5, 1.0],
+      )
+      draw_polygon(self._rect, self._path.projected_points, gradient=gradient)
     elif len(self._path_gradient.colors) > 1:
       draw_polygon(self._rect, self._path.projected_points, gradient=self._path_gradient)
     else:
       draw_polygon(self._rect, self._path.projected_points, rl.Color(255, 255, 255, 30))
+
+  @staticmethod
+  def _blend_colors(begin_colors, end_colors, t):
+    if t >= 1.0:
+      return end_colors
+    if t <= 0.0:
+      return begin_colors
+
+    inv_t = 1.0 - t
+    return [rl.Color(
+      int(inv_t * start.r + t * end.r),
+      int(inv_t * start.g + t * end.g),
+      int(inv_t * start.b + t * end.b),
+      int(inv_t * start.a + t * end.a)
+    ) for start, end in zip(begin_colors, end_colors, strict=True)]
 
   def _draw_lead_indicator(self):
     # Draw lead vehicles if available

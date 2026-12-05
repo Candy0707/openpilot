@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import datetime
 import math
+import time
 
 from openpilot.cereal import log
 import raylib_nb as rl
@@ -13,6 +14,7 @@ from openpilot.system.ui.widgets.label import UnifiedLabel, gui_label
 from openpilot.system.ui.lib.application import gui_app, FontWeight, MousePos, TextAlignment, TextAlignmentVertical
 from openpilot.selfdrive.ui.ui_state import ui_state, ChestnutState
 from openpilot.common.version import RELEASE_BRANCHES
+from openpilot.selfdrive.ui.widgets.exp_mode_button import asset_ready
 
 HEAD_BUTTON_FONT_SIZE = 40
 HOME_PADDING = 8
@@ -137,6 +139,13 @@ class MiciHomeLayout(Widget):
 
     self._version_text = self._get_version_text()
 
+    # E2E 模式（舊稱實驗模式）：首頁長按 0.5 秒切換，開啟時狀態列顯示圖示（舊版 mici 做法）
+    self._mouse_down_t: None | float = None
+    self._did_long_press = False
+    self._is_pressed_prev = False
+    self._experimental_icon = IconWidget("icons_mici/experimental_mode.png", (48, 48)) \
+      if asset_ready("icons_mici/experimental_mode.png") else None
+
     self._usb_icon = IconWidget("icons_mici/usb.png", (62, 40))
     self._chestnut_icon = IconWidget("icons_mici/chestnut_green.png", (54, 40))
     self._chestnut_loading_icon = IconWidget("icons_mici/chestnut.png", (68, 40))
@@ -149,6 +158,7 @@ class MiciHomeLayout(Widget):
     self._status_bar_layout = HBoxLayout([
       IconWidget("icons_mici/settings.png", (48, 48), opacity=0.9),
       NetworkIcon(),
+      *([self._experimental_icon] if self._experimental_icon is not None else []),
       self._usb_icon,
       self._chestnut_icon,
       self._chestnut_loading_icon,
@@ -189,7 +199,27 @@ class MiciHomeLayout(Widget):
     self._alert_count_callback = alert_count_callback
     self._alerts_pill.set_alert_count_callback(alert_count_callback, alert_icon_callback)
 
+  def _update_state(self):
+    # 長按 0.5 秒切換 E2E 模式 / 輕鬆模式
+    if self.is_pressed and not self._is_pressed_prev:
+      self._mouse_down_t = time.monotonic()
+    elif not self.is_pressed and self._is_pressed_prev:
+      self._mouse_down_t = None
+    self._is_pressed_prev = self.is_pressed
+
+    if self._mouse_down_t is not None:
+      if time.monotonic() - self._mouse_down_t > 0.5:
+        # 需有 openpilot 縱向控制，且已在設定頁確認過 E2E 模式說明
+        if ui_state.has_longitudinal_control and ui_state.experimental_mode_confirmed:
+          ui_state.experimental_mode = not ui_state.experimental_mode
+          ui_state.params.put_bool("ExperimentalMode", ui_state.experimental_mode, block=True)
+        self._mouse_down_t = None
+        self._did_long_press = True
+
   def _handle_mouse_release(self, mouse_pos: MousePos):
+    if self._did_long_press:  # 長按切換模式後放開，不開設定頁
+      self._did_long_press = False
+      return
     if mouse_pos.x - self.rect.x > self.rect.width - ALERTS_ZONE_WIDTH:
       if self._on_alerts_click and self._alert_count_callback and self._alert_count_callback() > 0:
         self._on_alerts_click()
@@ -272,6 +302,8 @@ class MiciHomeLayout(Widget):
       self._chestnut_loading_icon.set_opacity(0.35 + 0.65 * (0.5 - 0.5 * math.cos(rl.get_time() * 6.0)))
       self._chestnut_failed_icon.set_visible(chestnut_failed)
     self._mic_icon.set_visible(ui_state.recording_audio)
+    if self._experimental_icon is not None:
+      self._experimental_icon.set_visible(ui_state.experimental_mode)
     self._body_icon.set_visible(bool(ui_state.is_body))
 
     footer_rect = rl.Rectangle(self.rect.x + HOME_PADDING, self.rect.y + self.rect.height - 48, self.rect.width - HOME_PADDING, 48)

@@ -103,7 +103,8 @@ class AugmentedRoadView(CameraView, AugmentedRoadViewSP):
     AugmentedRoadViewSP._draw_system_monitor(self, rect)
 
   def _handle_mouse_press(self, _):
-    if self._click_callback is not None:
+    # 按 E2E 模式按鈕時不要切換側邊欄
+    if not self._hud_renderer.user_interacting() and self._click_callback is not None:
       self._click_callback()
 
   def _handle_mouse_release(self, _):
@@ -118,7 +119,8 @@ class AugmentedRoadView(CameraView, AugmentedRoadViewSP):
     rl.draw_rectangle_rounded_lines_ex(border_rect, border_roundness, 10, UI_BORDER_SIZE, border_color)
 
   def _switch_stream_if_needed(self, sm):
-    if sm['carParams'].openpilotLongitudinalControl and WIDE_CAM in self.available_streams:
+    # 低速切廣角只在 E2E 模式（舊版實驗模式行為）；輕鬆模式一律道路鏡頭
+    if sm['carParams'].openpilotLongitudinalControl and sm['selfdriveState'].experimentalMode and WIDE_CAM in self.available_streams:
       v_ego = sm['carState'].vEgo
       if v_ego < WIDE_CAM_MAX_SPEED:
         target = WIDE_CAM

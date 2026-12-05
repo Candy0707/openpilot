@@ -1,12 +1,14 @@
 from openpilot.cereal import log
 from openpilot.common.params import Params, UnknownKeyName
-from openpilot.system.ui.widgets import Widget
+from openpilot.system.ui.widgets import Widget, DialogResult
+from openpilot.system.ui.widgets.confirm_dialog import ConfirmDialog
 from openpilot.system.ui.widgets.list_view import ListItem, multiple_button_item, toggle_item
 from openpilot.system.ui.widgets.scroller_tici import Scroller
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.system.ui.lib.multilang import tr, tr_noop
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.selfdrive.ui.layouts.settings.initial_cruise_speed import InitialCruiseSpeedControl
+from openpilot.selfdrive.ui.widgets.exp_mode_button import asset_ready
 
 if gui_app.sunnypilot_ui():
   from openpilot.system.ui.sunnypilot.widgets.list_view import toggle_item_sp as toggle_item
@@ -38,6 +40,27 @@ DESCRIPTIONS = {
   "RecordAudio": tr_noop("Record and store microphone audio while driving. The audio will be included in the dashcam video in comma connect."),
 }
 
+# E2E 模式（舊稱實驗模式；關閉 = 輕鬆模式）說明，沿用舊版 openpilot 文字並改名
+E2E_DESCRIPTION = tr_noop(
+  "sunnypilot defaults to driving in chill mode. E2E mode enables alpha-level features that aren't ready for chill mode. " +
+  "E2E features are listed below:<br>" +
+  "<h4>End-to-End Longitudinal Control</h4><br>" +
+  "Let the driving model control the gas and brakes. sunnypilot will drive as it thinks a human would, including stopping for red lights and stop signs. " +
+  "Since the driving model decides the speed to drive, the set speed will only act as an upper bound. This is an alpha quality feature; " +
+  "mistakes should be expected.<br>" +
+  "<h4>New Driving Visualization</h4><br>" +
+  "The driving visualization will transition to the road-facing wide-angle camera at low speeds to better show some turns. " +
+  "The E2E mode logo will also be shown in the top right corner."
+)
+E2E_UNAVAILABLE = tr_noop("E2E mode is currently unavailable on this car since the car's stock ACC is used for longitudinal control.")
+E2E_ALPHA_LONG = tr_noop("Enable the sunnypilot longitudinal control (alpha) toggle to allow E2E mode.")
+
+
+def _e2e_icon(enabled: bool) -> str | None:
+  # 圖示是從舊版還原的 LFS 檔：還沒下載到時不顯示圖示，避免載入失敗
+  name = "experimental.png" if enabled else "experimental_white.png"
+  return name if asset_ready(f"icons/{name}") else None
+
 
 class TogglesLayout(Widget):
   def __init__(self):
@@ -51,6 +74,12 @@ class TogglesLayout(Widget):
         DESCRIPTIONS["OpenpilotEnabledToggle"],
         "chffr_wheel.png",
         True,
+      ),
+      "ExperimentalMode": (
+        lambda: tr("E2E Mode"),
+        "",
+        None,
+        False,
       ),
       "DisengageOnAccelerator": (
         lambda: tr("Disengage on Accelerator Pedal"),
@@ -129,7 +158,8 @@ class TogglesLayout(Widget):
       additional_desc = ""
       if needs_restart and not locked:
         additional_desc = tr("Changing this setting will restart sunnypilot if the car is powered on.")
-      toggle.set_description(lambda og_desc=toggle.description, add_desc=additional_desc: tr(og_desc) + (" " + tr(add_desc) if add_desc else ""))
+      if param != "ExperimentalMode":  # E2E 模式的說明依車輛是否支援縱向控制另外設定（_update_toggles）
+        toggle.set_description(lambda og_desc=toggle.description, add_desc=additional_desc: tr(og_desc) + (" " + tr(add_desc) if add_desc else ""))
 
       # track for engaged state updates
       if locked:
@@ -141,6 +171,9 @@ class TogglesLayout(Widget):
       if param == "DisengageOnAccelerator":
         self._toggles["LongitudinalPersonality"] = self._long_personality_setting
         self._toggles["InitialCruiseSpeedKph"] = self._initial_cruise_speed
+
+    self._toggles["ExperimentalMode"].set_description(lambda: tr(E2E_DESCRIPTION))
+    self._update_experimental_mode_icon()
 
     self._scroller = Scroller(list(self._toggles.values()), line_separator=True, spacing=0)
 
@@ -164,11 +197,26 @@ class TogglesLayout(Widget):
 
     if ui_state.CP is not None:
       self._long_personality_setting.action_item.set_enabled(ui_state.has_longitudinal_control)
+      exp_toggle = self._toggles["ExperimentalMode"]
+      if ui_state.has_longitudinal_control:
+        exp_toggle.action_item.set_enabled(True)
+        exp_toggle.set_description(lambda: tr(E2E_DESCRIPTION))
+      else:
+        # 原廠 ACC 控制縱向：不能用 E2E 模式
+        exp_toggle.action_item.set_enabled(False)
+        exp_toggle.action_item.set_state(False)
+        self._params.remove("ExperimentalMode")
+        long_desc = E2E_ALPHA_LONG if ui_state.CP.alphaLongitudinalAvailable else E2E_UNAVAILABLE
+        exp_toggle.set_description(lambda d=long_desc: "<b>" + tr(d) + "</b><br><br>" + tr(E2E_DESCRIPTION))
+    else:
+      self._toggles["ExperimentalMode"].set_description(lambda: tr(E2E_DESCRIPTION))
 
     # TODO: make a param control list item so we don't need to manage internal state as much here
     # refresh toggles from params to mirror external changes
     for param in self._toggle_defs:
       self._toggles[param].action_item.set_state(self._params.get_bool(param))
+
+    self._update_experimental_mode_icon()
 
     # these toggles need restart, block while engaged
     for toggle_def in self._toggle_defs:
@@ -178,7 +226,34 @@ class TogglesLayout(Widget):
   def _render(self, rect):
     self._scroller.render(rect)
 
+  def _update_experimental_mode_icon(self):
+    self._toggles["ExperimentalMode"].set_icon(_e2e_icon(self._toggles["ExperimentalMode"].action_item.get_state()))
+
+  def _handle_experimental_mode_toggle(self, state: bool):
+    # 第一次開啟 E2E 模式要先確認說明（沿用舊版實驗模式做法）
+    confirmed = self._params.get_bool("ExperimentalModeConfirmed")
+    if state and not confirmed:
+      def confirm_callback(result: DialogResult):
+        if result == DialogResult.CONFIRM:
+          self._params.put_bool("ExperimentalMode", True, block=True)
+          self._params.put_bool("ExperimentalModeConfirmed", True, block=True)
+        else:
+          self._toggles["ExperimentalMode"].action_item.set_state(False)
+        self._update_experimental_mode_icon()
+
+      content = (f"<h1>{self._toggles['ExperimentalMode'].title}</h1><br>" +
+                 f"<p>{self._toggles['ExperimentalMode'].description}</p>")
+      dlg = ConfirmDialog(content, tr("Enable"), rich=True, callback=confirm_callback)
+      gui_app.push_widget(dlg)
+    else:
+      self._params.put_bool("ExperimentalMode", state, block=True)
+      self._update_experimental_mode_icon()
+
   def _toggle_callback(self, state: bool, param: str):
+    if param == "ExperimentalMode":
+      self._handle_experimental_mode_toggle(state)
+      return
+
     self._params.put_bool(param, state, block=True)
     if param == "IsMetric":
       self._update_toggles()

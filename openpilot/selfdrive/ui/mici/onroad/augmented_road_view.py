@@ -337,7 +337,8 @@ class AugmentedRoadView(CameraView):
     super().close()
 
   def _switch_stream_if_needed(self, sm):
-    if sm['carParams'].openpilotLongitudinalControl and WIDE_CAM in self.available_streams:
+    # 低速切廣角只在 E2E 模式（舊版實驗模式行為）；輕鬆模式一律道路鏡頭
+    if sm['carParams'].openpilotLongitudinalControl and sm['selfdriveState'].experimentalMode and WIDE_CAM in self.available_streams:
       v_ego = sm['carState'].vEgo
       if v_ego < WIDE_CAM_MAX_SPEED:
         target = WIDE_CAM

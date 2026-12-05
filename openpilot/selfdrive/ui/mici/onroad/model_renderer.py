@@ -7,7 +7,8 @@ from openpilot.selfdrive.locationd.calibrationd import HEIGHT_INIT
 from openpilot.selfdrive.ui.ui_state import ui_state, UIStatus
 from openpilot.selfdrive.ui.mici.onroad import blend_colors
 from openpilot.selfdrive.ui.mici.onroad.status import StatusFade, openpilot_available
-from openpilot.selfdrive.ui.onroad.model_renderer import ModelRenderer as BaseModelRenderer, CLIP_MARGIN, MAX_DRAW_DISTANCE, STOCK_PATH_GRADIENT
+from openpilot.selfdrive.ui.onroad.model_renderer import ModelRenderer as BaseModelRenderer, CLIP_MARGIN, MAX_DRAW_DISTANCE, STOCK_PATH_GRADIENT, \
+  THROTTLE_COLORS, NO_THROTTLE_COLORS
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.system.ui.lib.polygon import Gradient, draw_polygon
 
@@ -134,6 +135,9 @@ class ModelRenderer(BaseModelRenderer, ModelRendererSP):
 
     if sm.updated['carParams']:
       self._longitudinal_control = sm['carParams'].openpilotLongitudinalControl
+    # E2E 模式（舊稱實驗模式）：依模型加速度著色；輕鬆模式：允許給油綠 ↔ 不允許給油白灰
+    self._experimental_mode = sm['selfdriveState'].experimentalMode
+    self._blend_filter.update(int(sm['longitudinalPlan'].allowThrottle or not self._longitudinal_control))
 
     # while disengaged, lane lines fade out and the path narrows to half width and turns black
     self._visible = 1 - self._status.weight(UIStatus.DISENGAGED)
@@ -285,6 +289,11 @@ class ModelRenderer(BaseModelRenderer, ModelRendererSP):
 
     if not self._longitudinal_control:
       draw_polygon(self._rect, path_pts, gradient=_faded(STOCK_PATH_GRADIENT, self._visible))
+    elif not self._experimental_mode:
+      blend_factor = round(self._blend_filter.x * 100) / 100
+      chill = Gradient(start=(0.0, 1.0), end=(0.0, 0.0), stops=[0.0, 0.5, 1.0],
+                       colors=self._blend_colors(NO_THROTTLE_COLORS, THROTTLE_COLORS, blend_factor))
+      draw_polygon(self._rect, path_pts, gradient=_faded(chill, self._visible))
     elif len(self._path_gradient.colors) > 1:
       draw_polygon(self._rect, path_pts, gradient=_faded(self._path_gradient, self._visible))
     else:

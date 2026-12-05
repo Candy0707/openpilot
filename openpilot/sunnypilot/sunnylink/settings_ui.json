@@ -596,6 +596,19 @@
           "description": "",
           "items": [
             {
+              "key": "ExperimentalMode",
+              "widget": "toggle",
+              "title": "E2E \u6a21\u5f0f\uff08E2E Mode\uff09",
+              "description": "\u958b\u555f = E2E \u6a21\u5f0f\uff0c\u7531\u99d5\u99db\u6a21\u578b\u63a7\u5236\u6cb9\u9580\u8207\u715e\u8eca\uff08\u6703\u4f9d\u7d05\u71c8\u3001\u505c\u6b62\u6a19\u8a8c\u505c\u8eca\uff0c\u8a2d\u5b9a\u901f\u5ea6\u53ea\u662f\u4e0a\u9650\uff09\uff1b\u95dc\u9589 = \u8f15\u9b06\u6a21\u5f0f\uff08ACC\uff09\u3002\u4e5f\u53ef\u5728\u8eca\u4e0a\u9577\u6309\u65b9\u5411\u76e4\u8eca\u8ddd\u9375\u5207\u63db\u3002 On = E2E mode (the driving model controls gas and brakes); Off = chill mode (ACC).",
+              "visibility": [
+                {
+                  "type": "capability",
+                  "field": "has_longitudinal_control",
+                  "equals": true
+                }
+              ]
+            },
+            {
               "key": "DisengageOnAccelerator",
               "widget": "toggle",
               "title": "Disengage Cruise on Accelerator Pedal",

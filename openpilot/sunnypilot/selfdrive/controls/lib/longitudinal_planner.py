@@ -58,6 +58,12 @@ class LongitudinalPlannerSP:
       return self.accel_controller.get_max_accel(v_ego)
     return None
 
+  def get_coast_accel(self, v_ego: float) -> float | None:
+    """ACC 加速度控制器開啟時，回傳目前設定檔的滑行阻力（負值）；關閉時 None。"""
+    if self.accel_controller.is_enabled():
+      return self.accel_controller.get_coast_accel(v_ego)
+    return None
+
   def update_targets(self, sm: messaging.SubMaster, v_ego: float, a_ego: float, v_cruise: float) -> tuple[float, float]:
     CS = sm['carState']
     v_cruise_cluster_kph = min(CS.vCruiseCluster, V_CRUISE_MAX)

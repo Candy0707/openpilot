@@ -208,6 +208,12 @@ class AccelPersonalityController:
     """
     return self.get_accel_limits(v_ego)[0]
 
+  def get_coast_accel(self, v_ego: float) -> float:
+    """
+    目前設定檔的滑行阻力（放開油門時的自然減速，負值）；規劃器用於「只滑行、不主動煞車」的定速減速下限
+    """
+    return float(np.interp(max(0.0, v_ego), COAST_DRAG_BP, COAST_DRAG_V[self._personality]))
+
   def get_max_accel(self, v_ego: float) -> float:
     """
     獲取當前車速下的最大加速度 (加速上限)

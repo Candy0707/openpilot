@@ -26,7 +26,7 @@ DESCRIPTIONS = {
     "<b>WARNING: sunnypilot longitudinal control is in alpha for this car and may disable Automatic Emergency Braking (AEB).</b><br><br>" +
     "On this car, sunnypilot defaults to the car's built-in ACC instead of sunnypilot's longitudinal control. " +
     "Enable this to switch to sunnypilot longitudinal control. " +
-    "Enabling Experimental mode is recommended when enabling sunnypilot longitudinal control alpha. " +
+    "Enabling E2E mode is recommended when enabling sunnypilot longitudinal control alpha. " +
     "Changing this setting will restart sunnypilot if the car is powered on."
   ),
 }
@@ -182,6 +182,7 @@ class DeveloperLayout(Widget):
 
   def _on_lat_maneuver_mode(self, state: bool):
     self._params.put_bool("LateralManeuverMode", state, block=True)
+    self._params.put_bool("ExperimentalMode", False, block=True)  # 橫向測試時關閉 E2E 模式（同舊版）
     self._params.put_bool("JoystickDebugMode", False, block=True)
     self._joystick_toggle.action_item.set_state(False)
     self._params.put_bool("LongitudinalManeuverMode", False, block=True)

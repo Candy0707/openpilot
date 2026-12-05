@@ -5951,3 +5951,79 @@ msgstr "「計量」會避免在此 Wi-Fi 連線上傳大型檔案。「預設�
 
 msgid "Share the device's internet connection through a Wi-Fi hotspot."
 msgstr "透過 Wi-Fi 熱點分享本裝置的網路連線。"
+
+# E2E 模式（舊稱實驗模式）／輕鬆模式（2026-12-05）
+msgid "E2E MODE ON"
+msgstr "E2E 模式已開啟"
+
+msgid "CHILL MODE ON"
+msgstr "輕鬆模式已開啟"
+
+msgid "E2E Mode"
+msgstr "E2E 模式"
+
+msgid "E2E Mode Switched"
+msgstr "已切換 E2E 模式"
+
+msgid "e2e mode"
+msgstr "E2E 模式"
+
+msgid ""
+"enable\n"
+"e2e mode"
+msgstr ""
+"啟用\n"
+"E2E 模式"
+
+msgid ""
+"enabling\n"
+"e2e mode"
+msgstr ""
+"正在啟用\n"
+"E2E 模式"
+
+msgid "sunnypilot defaults to driving in chill mode."
+msgstr "sunnypilot 預設以輕鬆模式駕駛。"
+
+msgid ""
+"E2E mode enables alpha-level features that aren't ready for chill mode."
+msgstr ""
+"E2E 模式會啟用尚未適合輕鬆模式的 alpha 等級功能。"
+
+msgid ""
+"sunnypilot will drive as it thinks a human would, including stopping for red lights and stop signs."
+msgstr ""
+"sunnypilot 會依照它認為人類會採取的方式駕駛，包含在紅燈和停車標誌前停車。"
+
+msgid ""
+"sunnypilot defaults to driving in chill mode. E2E mode enables alpha-level features that aren't ready for chill mode. E2E features are listed below:<br><h4>End-to-End Longitudinal Control</h4><br>Let the driving model control the gas and brakes. sunnypilot will drive as it thinks a human would, including stopping for red lights and stop signs. Since the driving model decides the speed to drive, the set speed will only act as an upper bound. This is an alpha quality feature; mistakes should be expected.<br><h4>New Driving Visualization</h4><br>The driving visualization will transition to the road-facing wide-angle camera at low speeds to better show some turns. The E2E mode logo will also be shown in the top right corner."
+msgstr ""
+"sunnypilot 預設以輕鬆模式行駛。E2E 模式會啟用尚未適合輕鬆模式的 alpha 等級功能，功能如下：<br><h4>端到端縱向控制</h4><br>讓駕駛模型控制油門與煞車。sunnypilot 會依照它認為人類會採取的方式駕駛，包含在紅燈和停車標誌前停車。由於車速由駕駛模型決定，設定車速只會作為上限。這是 alpha 品質的功能，可能會出錯。<br><h4>全新駕駛視覺化</h4><br>低速時駕駛畫面會切換到道路廣角鏡頭，以便更清楚顯示部分轉彎。右上角也會顯示 E2E 模式圖示。"
+
+msgid ""
+"E2E mode is currently unavailable on this car since the car's stock ACC is used for longitudinal control."
+msgstr ""
+"此車款目前無法使用 E2E 模式，因為縱向控制使用的是原廠 ACC。"
+
+msgid ""
+"Enable the sunnypilot longitudinal control (alpha) toggle to allow E2E mode."
+msgstr ""
+"啟用 sunnypilot 縱向控制（alpha）開關，即可使用 E2E 模式。"
+
+msgid ""
+"<b>WARNING: sunnypilot longitudinal control is in alpha for this car and may disable Automatic Emergency Braking (AEB).</b><br><br>On this car, sunnypilot defaults to the car's built-in ACC instead of sunnypilot's longitudinal control. Enable this to switch to sunnypilot longitudinal control. Enabling E2E mode is recommended when enabling sunnypilot longitudinal control alpha. Changing this setting will restart sunnypilot if the car is powered on."
+msgstr ""
+"<b>警告：此車款的 sunnypilot 縱向控制仍為 alpha，可能會停用自動緊急煞車（AEB）。</b><br><br>此車款預設使用車輛內建的 ACC，而不是 sunnypilot 的縱向控制。開啟此選項即可改用 sunnypilot 縱向控制。開啟 sunnypilot 縱向控制 alpha 時，建議同時開啟 E2E 模式。車輛發動中變更此設定會重新啟動 sunnypilot。"
+
+msgid ""
+"Off: chill mode. On: let the driving model control gas and brakes.\n"
+"Includes stopping for red lights and stop signs.\n"
+"Set speed is a maximum, not a target.\n"
+"These are alpha features. Expect mistakes.\n"
+"The path colors show acceleration and braking."
+msgstr ""
+"關閉：輕鬆模式。開啟：讓駕駛模型控制油門與煞車。\n"
+"包含在紅燈和停車標誌前停車。\n"
+"設定車速是上限，不是目標。\n"
+"這些是 alpha 功能，可能會出錯。\n"
+"路徑顏色會顯示加速與煞車。"

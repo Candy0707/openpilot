@@ -64,12 +64,24 @@ class LongControl:
       output_accel = 0.
 
     elif self.long_control_state == LongCtrlState.stopping:
-      output_accel = self.last_output_accel
-      if output_accel > self.CP.stopAccel:
-        output_accel = min(output_accel, 0.0)
-        # TODO: can we just go straight to stopAccel?
-        output_accel -= 1.0 * DT_CTRL  # m/s^2/s while trying to stop
-      self.reset()
+      # 兩階段停車（參考 Candy0707/openpilot master-dev：煞停較柔順）
+      if not CS.standstill:
+        # [階段一：車輛滑行中] 用 PID 追規劃器的目標減速度，不直接往 stopAccel 斜坡加煞，最後停下來比較柔順
+        error = a_target - CS.aEgo
+        output_accel = self.pid.update(error, speed=CS.vEgo,
+                                       feedforward=a_target)
+        # 與 master-dev 不同（刻意）：再取 a_target 的下限，PID 的誤差修正不能讓煞車小於規劃器要求的煞車
+        # （規劃器的 a_target 含 MPC 前車距離與最短前車距離保護；master-dev 偶爾離前車過近）
+        output_accel = min(output_accel, a_target, -0.25)
+
+      else:
+        # [階段二：車輛完全停止] 與上游相同：逐步加到 stopAccel 把車停穩
+        output_accel = self.last_output_accel
+        if output_accel > self.CP.stopAccel:
+          output_accel = min(output_accel, 0.0)
+          # TODO: can we just go straight to stopAccel?
+          output_accel -= 1.0 * DT_CTRL  # m/s^2/s while trying to stop
+        self.reset()
 
     else:  # LongCtrlState.pid
       error = a_target - CS.aEgo

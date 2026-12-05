@@ -31,7 +31,7 @@ def opview_enabled(params) -> bool:
   return False
 
 
-# ===== 實驗模式（GET / POST /api/experimental_mode）=====
+# ===== E2E 模式（舊稱實驗模式；GET / POST /api/experimental_mode）=====
 # 條件比照 openpilot 設定頁（selfdrive/ui/layouts/settings/toggles.py）：
 #   - 需要 openpilot 縱向控制（alphaLongitudinalAvailable → AlphaLongitudinalEnabled，否則 CarParams.openpilotLongitudinalControl）
 #   - 需要 ExperimentalModeConfirmed（設定頁的實驗模式說明確認；這裡不代替使用者確認）
@@ -40,9 +40,9 @@ def opview_enabled(params) -> bool:
 #        opview 依此把按鈕變灰、按下只顯示 reason 不送 POST
 # POST → 不能開（縱向不可用 / 尚未取得車輛資訊）回 403；只有「尚未確認實驗模式說明」回 409
 # selfdrived 的 params_thread 每 0.1 秒重讀 ExperimentalMode，寫入後即生效。
-EXP_REASON_NO_CP = "尚未取得車輛資訊，請先發動一次再開啟實驗模式"
-EXP_REASON_NO_LONG = "此車未使用 openpilot 縱向控制，無法開啟實驗模式"
-EXP_REASON_NOT_CONFIRMED = "請先在 comma 設定頁開啟一次實驗模式並確認說明"
+EXP_REASON_NO_CP = "尚未取得車輛資訊，請先發動一次再開啟 E2E 模式"
+EXP_REASON_NO_LONG = "此車未使用 openpilot 縱向控制，無法開啟 E2E 模式"
+EXP_REASON_NOT_CONFIRMED = "請先在 comma 設定頁開啟一次 E2E 模式並確認說明"
 EXP_REASON_REMOVED = "此版本 openpilot 已移除實驗模式開關（使用 openpilot 縱向控制時固定依模型加減速）"
 
 

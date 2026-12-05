@@ -11,6 +11,15 @@ sections:
   title: ''
   description: ''
   items:
+  - key: ExperimentalMode
+    widget: toggle
+    title: E2E 模式（E2E Mode）
+    description: 開啟 = E2E 模式，由駕駛模型控制油門與煞車（會依紅燈、停止標誌停車，設定速度只是上限）；關閉 = 輕鬆模式（ACC）。也可在車上長按方向盤車距鍵切換。
+      On = E2E mode (the driving model controls gas and brakes); Off = chill mode (ACC).
+    visibility:
+    - type: capability
+      field: has_longitudinal_control
+      equals: true
   - key: DisengageOnAccelerator
     widget: toggle
     title: Disengage Cruise on Accelerator Pedal

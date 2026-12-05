@@ -828,6 +828,7 @@ struct SelfdriveState {
 
   # configurable driving settings
   personality @11 :LongitudinalPersonality;
+  experimentalMode @10 :Bool;  # E2E 模式（false = 輕鬆模式）；自 deprecated group 移回，ordinal 不變、相容舊 log
 
   enum AudibleAlert {
     none @0;
@@ -871,7 +872,6 @@ struct SelfdriveState {
 
   deprecated :group {
     alertSound @8 :Car.CarControl.HUDControl.AudibleAlert;
-    experimentalMode @10 :Bool;
   }
 }
 

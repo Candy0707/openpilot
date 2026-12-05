@@ -1,13 +1,43 @@
+from collections.abc import Callable
+
 from openpilot.cereal import log
 
 from openpilot.system.ui.widgets.scroller import NavScroller
-from openpilot.selfdrive.ui.mici.widgets.button import BigParamControl, BigMultiParamToggle
+from openpilot.selfdrive.ui.mici.widgets.button import BigParamControl, BigMultiParamToggle, BigToggle, GreyBigButton
+from openpilot.selfdrive.ui.mici.widgets.dialog import BigConfirmationCircleButton
+from openpilot.selfdrive.ui.widgets.exp_mode_button import safe_texture
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.selfdrive.ui.layouts.settings.common import restart_needed_callback
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.selfdrive.ui.mici.layouts.settings.initial_cruise_speed import InitialCruiseSpeedButton
 
 PERSONALITY_TO_INT = log.LongitudinalPersonality.schema.enumerants
+
+
+class ExperimentalModeConfirmPage(NavScroller):
+  """第一次開啟 E2E 模式（舊稱實驗模式）前的說明確認頁，沿用舊版 mici 做法。"""
+  def __init__(self, on_confirm: Callable[[], None]):
+    super().__init__()
+
+    accept = BigConfirmationCircleButton("enable\ne2e mode",
+                                         gui_app.texture("icons_mici/setup/driver_monitoring/dm_check.png", 64, 64),
+                                         lambda: self.dismiss(on_confirm))
+
+    self._scroller.add_widgets([
+      GreyBigButton("enabling\ne2e mode", "scroll to continue",
+                    gui_app.texture("icons_mici/setup/warning.png", 64, 64)),
+      GreyBigButton("", "sunnypilot defaults to driving in chill mode."),
+      GreyBigButton("", "E2E mode enables alpha-level features that aren't ready for chill mode."),
+      GreyBigButton("End-to-End Longitudinal Control"),
+      GreyBigButton("", "Let the driving model control the gas and brakes."),
+      GreyBigButton("", "sunnypilot will drive as it thinks a human would, including stopping for red lights and stop signs."),
+      GreyBigButton("", "The set speed will only act as an upper bound."),
+      GreyBigButton("", "This is an alpha quality feature; mistakes should be expected."),
+      GreyBigButton("New Driving Visualization"),
+      GreyBigButton("", "The path will change colors to communicate acceleration intent."),
+      GreyBigButton("", "Red for braking, green for acceleration, and gray for coasting."),
+      accept,
+    ])
 
 
 class DrivingLayoutMici(NavScroller):
@@ -19,6 +49,15 @@ class DrivingLayoutMici(NavScroller):
                                                                "Aggressive follows closer, with firmer gas and braking.\n" +
                                                                "Relaxed follows at the same distance as Standard, with gentler acceleration.\n" +
                                                                "Use the steering wheel distance button on supported cars.")
+    # E2E 模式（舊稱實驗模式；關閉 = 輕鬆模式）
+    self._experimental_btn = BigToggle("e2e mode", description_icon=safe_texture("icons_mici/experimental_mode.png", 64, 64),
+                                       initial_state=ui_state.params.get_bool("ExperimentalMode"), toggle_callback=self._on_experimental_mode,
+                                       description="Off: chill mode. On: let the driving model control gas and brakes.\n" +
+                                                   "Includes stopping for red lights and stop signs.\n" +
+                                                   "Set speed is a maximum, not a target.\n" +
+                                                   "These are alpha features. Expect mistakes.\n" +
+                                                   "The path colors show acceleration and braking.")
+    self._experimental_btn.set_visible(lambda: ui_state.CP is not None and ui_state.has_longitudinal_control)
     self._initial_cruise_speed = InitialCruiseSpeedButton()
     self._initial_cruise_speed.set_visible(lambda: ui_state.CP is not None and ui_state.has_longitudinal_control and not ui_state.CP.pcmCruise)
     ldw_toggle = BigParamControl("lane departure warnings", "IsLdwEnabled",
@@ -32,6 +71,7 @@ class DrivingLayoutMici(NavScroller):
 
     self._scroller.add_widgets([
       self._personality_toggle,
+      self._experimental_btn,
       self._initial_cruise_speed,
       always_on_dm_toggle,
       ldw_toggle,
@@ -40,6 +80,7 @@ class DrivingLayoutMici(NavScroller):
 
     # Toggle lists
     self._refresh_toggles = (
+      ("ExperimentalMode", self._experimental_btn),
       ("IsLdwEnabled", ldw_toggle),
       ("AlwaysOnDM", always_on_dm_toggle),
       ("OpenpilotEnabledToggle", enable_openpilot),
@@ -73,7 +114,24 @@ class DrivingLayoutMici(NavScroller):
 
     if ui_state.CP is not None:
       self._personality_toggle.set_visible(ui_state.has_longitudinal_control)
+      if not ui_state.has_longitudinal_control:
+        # 原廠 ACC 控制縱向：不能用 E2E 模式
+        ui_state.params.remove("ExperimentalMode")
 
     # Refresh toggles from params to mirror external changes
     for key, item in self._refresh_toggles:
       item.set_checked(ui_state.params.get_bool(key))
+
+  def _on_experimental_mode(self, state: bool):
+    if state and not ui_state.params.get_bool("ExperimentalModeConfirmed"):
+      # Don't show enabled state until confirm
+      self._experimental_btn.set_checked(False)
+
+      def on_confirm():
+        ui_state.params.put_bool("ExperimentalModeConfirmed", True)
+        ui_state.params.put_bool("ExperimentalMode", True)
+        self._experimental_btn.set_checked(True)
+
+      gui_app.push_widget(ExperimentalModeConfirmPage(on_confirm))
+    else:
+      ui_state.params.put_bool("ExperimentalMode", state)
