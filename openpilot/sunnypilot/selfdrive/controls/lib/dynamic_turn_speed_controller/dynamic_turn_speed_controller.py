@@ -5,11 +5,12 @@
 import math
 import numpy as np
 
-from openpilot.cereal import messaging
 from opendbc.car import structs
+from openpilot.cereal import messaging
 from openpilot.common.realtime import DT_MDL
-from openpilot.selfdrive.car.cruise import V_CRUISE_MAX
+from openpilot.common.constants import ACCELERATION_DUE_TO_GRAVITY
 from openpilot.common.filter_simple import FirstOrderFilter
+from openpilot.selfdrive.car.cruise import V_CRUISE_MAX
 from openpilot.selfdrive.modeld.constants import ModelConstants
 from openpilot.sunnypilot.selfdrive.controls.lib.targetsbase import TargetsBase
 
@@ -20,7 +21,6 @@ from openpilot.sunnypilot.selfdrive.controls.lib.targetsbase import TargetsBase
 TARGET_LAT_G = 0.15            # 目標舒適橫向向心 G 值 (0.15G)
 MIN_LAT_G = 0.08               # 陡下坡時容許橫向向心 G 值(0.08G)
 DOWNHILL_G_FACTOR = 0.5        # 下坡重力分量折減權重 (k_g)
-GRAVITY = 9.81                 # 重力加速度常數 (m/s^2)
 MIN_CURVATURE = 0.0015         # 最小有效曲率門檻
 MIN_SPEED = 0.3                # 最小有效速度
 
@@ -80,7 +80,7 @@ class DynamicTurnSpeedController(TargetsBase):
     """
     if isinstance(curvature, np.ndarray) or isinstance(max_lat_g, np.ndarray):
       curv_abs = np.abs(curvature)
-      a_lat_limit = np.asarray(max_lat_g, dtype=float) * GRAVITY
+      a_lat_limit = np.asarray(max_lat_g, dtype=float) * ACCELERATION_DUE_TO_GRAVITY
       # 曲率小於最小曲率，表示無需減速，直接回傳最大巡航速度
       return np.where(curv_abs < MIN_CURVATURE, float(V_CRUISE_MAX), np.sqrt(a_lat_limit / np.maximum(curv_abs, MIN_CURVATURE)))
 
@@ -88,7 +88,7 @@ class DynamicTurnSpeedController(TargetsBase):
     # 曲率小於最小曲率，表示無需減速，直接回傳最大巡航速度
     if curv_abs < MIN_CURVATURE:
       return float(V_CRUISE_MAX)
-    a_lat_limit = float(max_lat_g) * GRAVITY
+    a_lat_limit = float(max_lat_g) * ACCELERATION_DUE_TO_GRAVITY
     return math.sqrt(a_lat_limit / curv_abs)
 
   @staticmethod
@@ -201,7 +201,7 @@ class DynamicTurnSpeedController(TargetsBase):
     actual_lateral_accel = self.curvature * (clipped_speed ** 2)
     desired_lateral_accel = self.desiredCurvature * (clipped_speed ** 2)
     steer_raw = abs(desired_lateral_accel) / (abs(actual_lateral_accel) + 1e-3)
-    turning = abs(desired_lateral_accel) > MIN_LAT_G * GRAVITY
+    turning = abs(desired_lateral_accel) > MIN_LAT_G * ACCELERATION_DUE_TO_GRAVITY
     steer_input = float(np.clip(steer_raw, 0.8, 1.6)) if turning else 1.0
     self.steer_filtered = self.steer_filter.update(steer_input)
     steer_factor = float(np.interp(self.steer_filtered, [1.05, 1.20], [1.0, 0.0]))
