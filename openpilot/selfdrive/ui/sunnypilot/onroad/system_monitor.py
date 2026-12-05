@@ -11,6 +11,7 @@ class SystemMonitorRenderer(Widget):
     # 字體設定
     self.label_size = 26
     self._font_bold: rl.Font = gui_app.font(FontWeight.BOLD)
+    self.hw_text = ""  # 用於顯示硬體資訊的文字
 
 
   def _update_state(self) -> None:
@@ -36,7 +37,7 @@ class SystemMonitorRenderer(Widget):
       fan_speed_pct = int(device_state.fanSpeedPercentDesired)
 
       # 更新左側要顯示的硬體文字
-      self.hw_text = f"CPU: {cpu_usage:.0f}%  |  GPU: {gpu_usage}%  |  RAM: {mem_usage}%  |  Max Temp: {max_temp:.1f}°C  |  Fan: {fan_speed_pct}%"
+      self.hw_text = f"CPU: {cpu_usage:.0f}%  |  GPU: {gpu_usage}%  |  RAM: {mem_usage}%  |  Temp: {max_temp:.1f}°C  |  Fan: {fan_speed_pct}%"
 
   def _render(self, rect: rl.Rectangle) -> None:
     """

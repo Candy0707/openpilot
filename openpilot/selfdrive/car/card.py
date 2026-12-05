@@ -307,9 +307,11 @@ class Car:
     self.CS_SP_prev = CS_SP
 
   def opview_auto_hold_available(self) -> bool:
-    """可用 = 豐田 TSS2 且已開啟 ToyotaEnableAutoHold（onroad 時讀一次轉成 SP_AUTO_BRAKE_HOLD flag）"""
+    """可用 = 豐田 TSS2 且已開啟 ToyotaEnableAutoHold（onroad 時讀一次轉成 AUTO_BRAKE_HOLD flag）
+    opendbc 04db7ec 起 flag 由 SP_AUTO_BRAKE_HOLD 更名為 AUTO_BRAKE_HOLD（值同為 128），兩種版本都相容"""
+    auto_hold_flag = getattr(ToyotaFlagsSP, "AUTO_BRAKE_HOLD", None) or getattr(ToyotaFlagsSP, "SP_AUTO_BRAKE_HOLD")
     return self.CP.brand == "toyota" and bool(self.CP.flags & ToyotaFlags.TSS2) and \
-           bool(self.CP_SP.flags & ToyotaFlagsSP.SP_AUTO_BRAKE_HOLD)
+           bool(self.CP_SP.flags & auto_hold_flag)
 
   def opview_auto_hold_apply(self):
     """opview Auto Hold 暫停（card 主迴圈，每次 CI.apply 前呼叫，100 Hz；不修改 opendbc）
