@@ -96,17 +96,17 @@ class Controls(ControlsExt):
     self.curvature = -self.VM.calc_curvature(steer_angle_without_offset, CS.vEgo, lp.roll)
 
     # Update Torque Params
-    if isinstance(self.LaC, (LatControlTorque, LatControlTorqueV0)):
-      torque_params = self.sm['lateralTorqueParameters']
-      if self.sm.all_checks(['lateralTorqueParameters']) and torque_params.useParams:
-        self.LaC.update_torque_parameters(torque_params.latAccelFactorFiltered, torque_params.latAccelOffsetFiltered,
-                                           torque_params.frictionCoefficientFiltered)
+    torque_params = self.sm['lateralTorqueParameters']
+    update_torque_params = getattr(self.LaC, 'update_torque_parameters', None)
 
-        self.LaC.extension.update_limits()
+    if self.sm.all_checks(['lateralTorqueParameters']) and torque_params.useParams and callable(update_torque_params):
+      update_torque_params(torque_params.latAccelFactorFiltered, torque_params.latAccelOffsetFiltered, torque_params.frictionCoefficientFiltered)
 
-      self.LaC.extension.update_model_v2(self.sm['modelV2'])
-
-      self.LaC.extension.update_lateral_lag(self.lat_delay)
+    lac_extension = getattr(self.LaC, 'extension', None)
+    if lac_extension is not None:
+      lac_extension.update_limits()
+      lac_extension.update_model_v2(self.sm['modelV2'])
+      lac_extension.update_lateral_lag(self.lat_delay)
 
     long_plan = self.sm['longitudinalPlan']
     model_v2 = self.sm['modelV2']
@@ -153,9 +153,8 @@ class Controls(ControlsExt):
 
     actuators.curvature = self.desired_curvature
     steer, lateral_output, lac_log = self.LaC.update(CC.latActive, CS, self.VM, lp,
-                                                       self.steer_limited_by_safety, self.desired_curvature,
-                                                       self.calibrated_pose, curvature_limited, lat_delay)
-
+                                                     self.steer_limited_by_safety, self.desired_curvature,
+                                                     self.calibrated_pose, curvature_limited, lat_delay)
     actuators.torque = float(steer)
     actuators.curvature = float(lateral_output)
     actuators.steeringAngleDeg = float(lateral_output)
