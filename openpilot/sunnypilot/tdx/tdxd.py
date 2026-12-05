@@ -384,12 +384,12 @@ def main():
 
   CURRENT_SECTION_MISS_LIMIT = 2
   current_section_miss_count = 0
-
+  lat, lon, bearing = 0.0, 0.0, 0.0
 
   while True:
     sm.update()
 
-    lat, lon, bearing = 0.0, 0.0, 0.0
+
     gps_source_str = "gpsLocationExternal" if sm.valid['gpsLocationExternal'] else "gpsLocation"
     if sm.updated[gps_source_str]:
       gps = sm[gps_source_str]
