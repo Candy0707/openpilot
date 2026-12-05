@@ -96,7 +96,8 @@ class Controls(ControlsExt):
     self.curvature = -self.VM.calc_curvature(steer_angle_without_offset, CS.vEgo, lp.roll)
 
     # Update Torque Params
-    # LatControlDynamic（TSS2 動態角度 / 扭力）包著扭力控制器時，也要更新扭力參數
+    # LatControlDynamic（Toyota 動態角度）把扭力控制器包在 lac_ctrl 裡：要往裡面看，否則學習到的扭力參數、
+    # NNLC 的 modelV2 與 lateral lag 在扭力模式時全都不會更新
     if isinstance(getattr(self.LaC, 'lac_ctrl', self.LaC), (LatControlTorque, LatControlTorqueV0)):
       torque_params = self.sm['lateralTorqueParameters']
       if self.sm.all_checks(['lateralTorqueParameters']) and torque_params.useParams:
@@ -205,7 +206,9 @@ class Controls(ControlsExt):
 
     if self.get_lat_active(self.sm):
       CO = self.sm['carOutput']
-      if CC.actuators.steerControlType == car.CarParams.SteerControlType.angle:
+      # 這裡 CC.actuators.steerControlType 還沒設定（下方 match 才設），一律是預設的 torque；
+      # 改看實際使用的控制模式（LatControlDynamic.use_angle），角度模式才比對角度
+      if getattr(self.LaC, 'use_angle', self.CP.steerControlType == car.CarParams.SteerControlType.angle):
         self.steer_limited_by_safety = abs(CC.actuators.steeringAngleDeg - CO.actuatorsOutput.steeringAngleDeg) > \
                                               STEER_ANGLE_SATURATION_THRESHOLD
       else:
