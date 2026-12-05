@@ -42,6 +42,11 @@ class CruiseLayout(Widget):
 
   def _initialize_items(self):
 
+    self.blend_toggle = toggle_item_sp(
+      title=tr("LongBlend (Alpha)"),
+      description="",
+      param="LongBlend")
+
     self.icbm_toggle = toggle_item_sp(
       title=tr("Intelligent Cruise Button Management (ICBM) (Alpha)"),
       description="",
@@ -115,6 +120,7 @@ class CruiseLayout(Widget):
 
 
     items = [
+      self.blend_toggle,
       self.icbm_toggle,
       self.scc_v_toggle,
       self.scc_m_toggle,
@@ -122,7 +128,7 @@ class CruiseLayout(Widget):
       self.custom_acc_short_increment,
       self.custom_acc_long_increment,
       self.sla_settings_button,
-            self.accelpersonality_toggle,
+      self.accelpersonality_toggle,
       self.accelpersonality_mode,
       self.leaddeparturesmoother_toggle,
       self.dynamicturnspeedcontroller_toggle,

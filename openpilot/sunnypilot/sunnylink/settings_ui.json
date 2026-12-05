@@ -596,6 +596,12 @@
           "description": "",
           "items": [
             {
+              "key": "LongBlend",
+              "widget": "toggle",
+              "title": "LongBlend (Alpha)",
+              "description": "LongBlend (Alpha)"
+            },
+            {
               "key": "DisengageOnAccelerator",
               "widget": "toggle",
               "title": "Disengage Cruise on Accelerator Pedal",

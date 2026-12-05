@@ -23,7 +23,6 @@ J_CRUISE_BP = [0., 10.0, 25., 40.]
 A_CRUISE_MIN = -0.5
 CONTROL_N_T_IDX = ModelConstants.T_IDXS[:CONTROL_N]
 
-
 def get_cruise_accel(v_cruise, v_ego, a_cruise_prev, a_target_prev, dt):
   target_accel = smooth_value(v_cruise - v_ego, a_cruise_prev, tau=1.0, dt=dt)
   target_accel = np.clip(target_accel, A_CRUISE_MIN, ACCEL_MAX)
@@ -128,8 +127,13 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
 
     candidates = [(output_a_target_mpc, self.mpc.source, output_should_stop_mpc),
                   (self.a_cruise, LongitudinalPlanSource.cruise, cruise_should_stop),
-                  #(output_a_target_e2e, LongitudinalPlanSource.e2e, output_should_stop_e2e),
                   ]
+    # 縱向混合模式
+    output_a_target_blend = LongitudinalPlannerSP.get_long_blend(self, v_ego, min(output_a_target_mpc, self.a_cruise), output_a_target_e2e)
+    if output_a_target_blend is not None:
+      candidates.append((output_a_target_blend, LongitudinalPlanSource.blend, output_should_stop_e2e))
+    else:
+      candidates.append((output_a_target_e2e, LongitudinalPlanSource.e2e, output_should_stop_e2e))
 
     output_a_target, self.mpc.source, _ = min(candidates, key=lambda c: c[0])
     self.output_should_stop = any(should_stop for _, _, should_stop in candidates)

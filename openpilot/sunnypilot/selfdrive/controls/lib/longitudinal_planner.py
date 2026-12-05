@@ -4,6 +4,7 @@ Copyright (c) 2021-, Haibin Wen, sunnypilot, and a number of other contributors.
 This file is part of sunnypilot and is licensed under the MIT License.
 See the LICENSE.md file in the root directory for more details.
 """
+import numpy as np
 
 from openpilot.cereal import messaging, custom
 from opendbc.car import structs
@@ -21,8 +22,9 @@ from openpilot.sunnypilot.selfdrive.controls.lib.accel_personality.accel_control
 from openpilot.sunnypilot.selfdrive.controls.lib.dynamic_turn_speed_controller.dynamic_turn_speed_controller import DynamicTurnSpeedController
 from openpilot.sunnypilot.selfdrive.controls.lib.path_deviation_monitor.path_deviation_monitor import PathDeviationMonitor
 from openpilot.sunnypilot.selfdrive.controls.lib.lead_departure_smoother.lead_departure_smoother import LeadDepartureSmoother
-LongitudinalPlanSource = custom.LongitudinalPlanSP.LongitudinalPlanSource
+from openpilot.sunnypilot.selfdrive.controls.lib.long_blend import LongBlend
 
+LongitudinalPlanSource = custom.LongitudinalPlanSP.LongitudinalPlanSource
 
 class NoCurveSpeed:
   def reset(self):
@@ -37,7 +39,6 @@ class LongitudinalPlannerSP:
 
   def __init__(self, CP: structs.CarParams, CP_SP: structs.CarParamsSP, mpc):
     self.events_sp = EventsSP()
-    self.resolver = SpeedLimitResolver()
     self.accel_controller = AccelPersonalityController()
     self.scc = SmartCruiseControl()
     self.resolver = SpeedLimitResolver()
@@ -49,9 +50,15 @@ class LongitudinalPlannerSP:
     self.pdm = PathDeviationMonitor(CP, mpc)
     self.lds = LeadDepartureSmoother(CP, mpc)
     self.openpilot_longitudinal = CP.openpilotLongitudinalControl
+    self.longblend = LongBlend()
 
     self.output_v_target = 0.
     self.output_a_target = 0.
+
+  def get_long_blend(self, v_ego, a_target_cruise, a_target_e2e) -> float | None:
+    if self.longblend.is_enabled():
+      return self.longblend.get_blend(v_ego, a_target_cruise, a_target_e2e)
+    return None
 
   def get_accel(self, v_ego: float) -> float | None:
     if self.accel_controller.is_enabled():
@@ -100,8 +107,8 @@ class LongitudinalPlannerSP:
       self.curve_speed = NoCurveSpeed() if scc_curves else CurveSpeed(self.dt)
 
   def update(self, sm: messaging.SubMaster) -> None:
+    self.longblend.update()
     self._update_curve_speed()
-
     self.events_sp.clear()
     self.e2e_alerts_helper.update(sm, self.events_sp)
     self.accel_controller.update(sm)
