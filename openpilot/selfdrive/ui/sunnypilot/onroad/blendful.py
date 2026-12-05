@@ -76,7 +76,7 @@ class BlendfulRenderer:
     cx, cy = x + w / 2, y + 30
     rl.draw_rectangle_rounded(rl.Rectangle(x, y, w, h), 0.5, 12, self._color((0, 0, 0), 170))
 
-    text = f"{abs(pull) * 100:.0f}"
+    text = f"{abs(pull) * 100:.0f}cm"
     text_size = 60 if BIG_UI else 44
     text_w = measure_text_cached(self._font, text, text_size, 0).x
     rl.draw_text_ex(self._font, text, rl.Vector2(cx - text_w / 2, cy - 24), text_size, 0, self._color((255, 255, 255), 255))
