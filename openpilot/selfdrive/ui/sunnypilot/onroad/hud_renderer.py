@@ -74,6 +74,7 @@ class HudRendererSP(HudRenderer):
     self.visual_ui._update_state()
     self.tdx_ui._update_state()
     self.steering_wheel_renderer._update_state()
+    self.rocket_fuel._update_state()
 
   def _get_icbm_status(self):
     if not self.pcm_cruise_speed and ui_state.sm['carControl'].enabled:
@@ -161,7 +162,7 @@ class HudRendererSP(HudRenderer):
     self.turn_signal_controller.render(rect)
     self.circular_alerts_renderer.render(rect)
     self.steering_wheel_renderer.render(rect)
-    self.rocket_fuel.render(rect, ui_state.sm)
+    self.rocket_fuel._render(rect)
     self.trend_ui.render(rect)
     self.tdx_ui._render(rect)
 
