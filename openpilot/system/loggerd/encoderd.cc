@@ -65,29 +65,6 @@ void encoder_request_keyframe(std::unique_ptr<Encoder> &e) {
   e->request_keyframe();
 }
 
-// opview：只編碼手機正在看的鏡頭（2026-12-05）
-//   stream_encoderd 只為 opview 而跑時，道路與廣角兩顆原本一直同時編碼，但一個 opview 連線只看其中一顆。
-//   webrtcd 把目前有人在看的鏡頭寫進 OpviewStreamCameras（如 "road"、"wideRoad"，逗號分隔；沒人連線時為空），
-//   這裡每 0.25 秒讀一次，沒人看的鏡頭直接跳過 encode_frame（仍照常收 VisionIPC 影格），重新被看時先要求關鍵影格。
-//   sunnylink / athena 直播（IsLiveStreaming）時一律全部編碼，與上游相同。
-//   與上游不同（刻意）：上游 --stream 三顆鏡頭一律持續編碼。
-static bool g_stream_opview_only = false;
-
-static const char *stream_camera_name(VisionStreamType type) {
-  switch (type) {
-    case VISION_STREAM_NARROW_ROAD: return "road";
-    case VISION_STREAM_WIDE_ROAD: return "wideRoad";
-    case VISION_STREAM_CABIN: return "driver";
-    default: return "";
-  }
-}
-
-static bool stream_camera_wanted(Params &params, VisionStreamType type) {
-  if (params.getBool("IsLiveStreaming")) return true;
-  const std::string cams = "," + params.get("OpviewStreamCameras") + ",";
-  return cams.find(std::string(",") + stream_camera_name(type) + ",") != std::string::npos;
-}
-
 void encoder_thread(EncoderdState *s, const LogCameraInfo &cam_info) {
   util::set_thread_name(cam_info.thread_name);
 
@@ -98,12 +75,6 @@ void encoder_thread(EncoderdState *s, const LogCameraInfo &cam_info) {
   std::unique_ptr<JpegEncoder> jpeg_encoder;
 
   const bool live = std::all_of(cam_info.encoder_infos.begin(), cam_info.encoder_infos.end(), [](auto &e) { return e.is_live; });
-
-  const bool gate_by_viewer = live && g_stream_opview_only;
-  Params gate_params;
-  bool wanted = !gate_by_viewer;
-  bool need_keyframe = false;
-  int gate_counter = 0;
 
   int cur_seg = 0;
   while (!do_exit) {
@@ -169,22 +140,8 @@ void encoder_thread(EncoderdState *s, const LogCameraInfo &cam_info) {
         ++cur_seg;
       }
 
-      if (gate_by_viewer) {
-        if (gate_counter-- <= 0) {
-          gate_counter = MAIN_FPS / 4;
-          const bool now_wanted = stream_camera_wanted(gate_params, cam_info.stream_type);
-          if (now_wanted != wanted) {
-            LOGW("encoder %s %s", cam_info.thread_name, now_wanted ? "resumed (viewer connected)" : "paused (no viewer)");
-            if (now_wanted) need_keyframe = true;
-            wanted = now_wanted;
-          }
-        }
-        if (!wanted) continue;
-      }
-
       // encode a frame
       for (int i = 0; i < encoders.size(); ++i) {
-        if (need_keyframe && cam_info.encoder_infos[i].is_live) encoders[i]->request_keyframe();
         if (cam_info.encoder_infos[i].is_live) {
           encoder_set_bitrate(encoders[i]);
           encoder_request_keyframe(encoders[i]);
@@ -196,8 +153,6 @@ void encoder_thread(EncoderdState *s, const LogCameraInfo &cam_info) {
           LOGE("Failed to encode frame. frame_id: %d", extra.frame_id);
         }
       }
-
-      need_keyframe = false;
 
       if (jpeg_encoder && (extra.frame_id % 1200 == 100)) {
         jpeg_encoder->pushThumbnail(buf, extra);
@@ -310,8 +265,7 @@ int main(int argc, char* argv[]) {
     std::string arg1(argv[1]);
     if (arg1 == "--stream") {
       const bool opview_only = stream_for_opview_only();
-      g_stream_opview_only = opview_only;
-      LOGW("stream encoderd: %s", opview_only ? "opview only (road / wide road encoded only while viewed, cabin deferred until livestream)" : "all cameras");
+      LOGW("stream encoderd: %s", opview_only ? "opview only (road + wide road, cabin deferred until livestream)" : "all cameras");
       encoderd_thread(stream_cameras_logged, opview_only);
     } else {
       LOGE("Argument '%s' is not supported", arg1.c_str());

@@ -6,7 +6,6 @@ import re
 import xml.etree.ElementTree as ET
 import openpilot.cereal.messaging as messaging
 from openpilot.common.params import Params
-from openpilot.cereal import log
 from openpilot.tools.lib.url_file import URLFile
 
 
@@ -372,14 +371,16 @@ def main():
   matcher = LocalMapMatcher()
   client = FreewayDataClient()
 
-  # 【修復 v2】主要定位來源改用 liveLocationKalman（GPS+IMU+輪速融合），
-  # gpsLocationExternal（原始GPS）僅作為備案，解決國道高架橋/隧道下 GPS 斷訊或精度暴衝時
-  # 完全停止發佈車速與事件的問題。
-  sm = messaging.SubMaster(['gpsLocationExternal', 'liveLocationKalman'], ignore_alive=['gpsLocationExternal', 'liveLocationKalman'])
+  # 【修復 v3，2026-12-05】sptest2（新版 upstream）已移除 liveLocationKalman 服務：
+  # 訂閱不存在的服務會讓 SubMaster 丟 KeyError，tdx 一啟動就以 exitCode 1 結束。
+  # 改用 gpsLocationExternal（ublox，10 Hz）為主、gpsLocation（qcom，1 Hz）備案，
+  # 並保留最後一次有效定位 GPS_HOLD_SEC 秒（隧道 / 橋下短暫失鎖時繼續發佈，取代原本 LLK 的航位推算）。
+  GPS_SERVICES = ['gpsLocationExternal', 'gpsLocation']
+  sm = messaging.SubMaster(GPS_SERVICES, ignore_alive=GPS_SERVICES, ignore_valid=GPS_SERVICES)
 
   MAX_HORIZONTAL_ACCURACY = 50.0
-  MAX_DEAD_RECKONING_SEC = 20.0  # liveLocationKalman 失去真實GPS校正超過此秒數就不再信任其位置
-  last_gps_ok_time = 0
+  GPS_HOLD_SEC = 10.0
+  last_fix = None  # (lat, lon, bearing, monotonic_time)
   last_shape_attempt = time.monotonic()
   SHAPE_RETRY_INTERVAL = 300.0
   last_api_call = 0
@@ -429,38 +430,20 @@ def main():
       is_gps_ready = True
       lat, lon, bearing = TEST_LAT, TEST_LON, TEST_BEARING
     else:
-      # 【修復 v2】主要來源：liveLocationKalman（融合定位，隧道/橋下短暫失鎖仍可靠航位推算撐住）
-      llk = sm['liveLocationKalman']
-      # 驗證方式對齊 sunnypilot 官方 osm_map_data.py (OsmMapData.update_location)
-      llk_valid = (
-        sm.updated.get('liveLocationKalman', False)
-        and llk.inputsOK
-        and llk.posenetOK
-        and llk.sensorsOK
-        and llk.status == log.LiveLocationKalman.Status.valid
-        and llk.positionGeodetic.valid
-      )
-
-      if llk_valid:
-        if llk.gpsOK:
-          last_gps_ok_time = current_time
-
-        dead_reckoning_time = current_time - last_gps_ok_time
-        if dead_reckoning_time < MAX_DEAD_RECKONING_SEC:
-          lat, lon, _ = llk.positionGeodetic.value
-          bearing = math.degrees(llk.calibratedOrientationNED.value[2]) % 360
-          is_gps_ready = True
-
-      # 備案：liveLocationKalman 不可用，或飄移太久失去真實GPS校正，改用原始 GPS 頂上
-      if not is_gps_ready and sm.updated.get('gpsLocationExternal', False):
-        raw_gps = sm['gpsLocationExternal']
+      for svc in GPS_SERVICES:  # 依序：ublox 優先，沒有才用 qcom
+        if not sm.updated.get(svc, False):
+          continue
+        raw_gps = sm[svc]
         # 兼容不同版本，嘗試抓取 accuracy 或是 horizontalAccuracy
         acc = getattr(raw_gps, 'accuracy', getattr(raw_gps, 'horizontalAccuracy', 0.0))
-        if acc <= 0 or acc <= MAX_HORIZONTAL_ACCURACY:
-          lat = raw_gps.latitude
-          lon = raw_gps.longitude
-          bearing = raw_gps.bearingDeg
-          is_gps_ready = True
+        if getattr(raw_gps, 'hasFix', True) and (acc <= 0 or acc <= MAX_HORIZONTAL_ACCURACY):
+          last_fix = (raw_gps.latitude, raw_gps.longitude, raw_gps.bearingDeg, time.monotonic())
+          break
+
+      # 保留最後一次有效定位：計算每秒一次，不要求那一圈剛好收到新 GPS（gpsLocation 只有 1 Hz）
+      if last_fix is not None and time.monotonic() - last_fix[3] < GPS_HOLD_SEC:
+        lat, lon, bearing = last_fix[:3]
+        is_gps_ready = True
 
     if is_gps_ready and (current_time - last_calc_time >= CALC_INTERVAL):
       last_calc_time = current_time
