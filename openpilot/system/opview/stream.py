@@ -1118,4 +1118,3 @@ class OpviewOutgoing:
     encoded = json.dumps(outgoing_msg).encode()
     self.debug.count_main(out_name, len(encoded))
     return out_name, encoded
-
