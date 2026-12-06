@@ -166,6 +166,11 @@ class HudRendererSP(HudRenderer):
     self.trend_ui.render(rect)
     self.tdx_ui._render(rect)
 
+    long_plan = ui_state.sm['longitudinalPlan']
+    long_planSP = ui_state.sm['longitudinalPlanSP']
+    text = f'{str(long_plan.longitudinalPlanSource)}\n{str(long_planSP.longitudinalPlanSource)}'
+    rl.draw_text_ex(self._font_bold, text, rl.Vector2(rect.x + rect.width / 4, rect.y + rect.height / 4), 100, 0, rl.Color(255, 255, 255, 255))
+
   def set_model_renderer(self, model_renderer):
     self.model_renderer = model_renderer
     self.radar_ui = RadarUiRenderer(model_renderer)
