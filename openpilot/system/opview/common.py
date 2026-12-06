@@ -31,7 +31,7 @@ def opview_enabled(params) -> bool:
   return False
 
 
-# ===== 實驗模式（GET / POST /api/experimental_mode）=====
+# ===== E2E 模式（舊稱實驗模式；GET / POST /api/experimental_mode）=====
 # 條件比照 openpilot 設定頁（selfdrive/ui/layouts/settings/toggles.py）：
 #   - 需要 openpilot 縱向控制（alphaLongitudinalAvailable → AlphaLongitudinalEnabled，否則 CarParams.openpilotLongitudinalControl）
 #   - 需要 ExperimentalModeConfirmed（設定頁的實驗模式說明確認；這裡不代替使用者確認）
@@ -40,9 +40,27 @@ def opview_enabled(params) -> bool:
 #        opview 依此把按鈕變灰、按下只顯示 reason 不送 POST
 # POST → 不能開（縱向不可用 / 尚未取得車輛資訊）回 403；只有「尚未確認實驗模式說明」回 409
 # selfdrived 的 params_thread 每 0.1 秒重讀 ExperimentalMode，寫入後即生效。
-EXP_REASON_NO_CP = "尚未取得車輛資訊，請先發動一次再開啟實驗模式"
-EXP_REASON_NO_LONG = "此車未使用 openpilot 縱向控制，無法開啟實驗模式"
-EXP_REASON_NOT_CONFIRMED = "請先在 comma 設定頁開啟一次實驗模式並確認說明"
+EXP_REASON_NO_CP = "尚未取得車輛資訊，請先發動一次再開啟 E2E 模式"
+EXP_REASON_NO_LONG = "此車未使用 openpilot 縱向控制，無法開啟 E2E 模式"
+EXP_REASON_NOT_CONFIRMED = "請先在 comma 設定頁開啟一次 E2E 模式並確認說明"
+EXP_REASON_REMOVED = "此版本 openpilot 已移除實驗模式開關（使用 openpilot 縱向控制時固定依模型加減速）"
+
+
+def _has_param(params, key: str) -> bool:
+  check = getattr(params, "check_key", None)  # 舊版 cython Params 可能沒有 check_key：改用 get 試讀
+  try:
+    if check is not None:
+      check(key)
+    else:
+      params.get(key)
+    return True
+  except Exception:
+    return False
+
+
+def experimental_toggle_exists(params) -> bool:
+  """新版 upstream 已移除 ExperimentalMode 參數（params_keys.h 沒有這個 key，讀寫都會丟 UnknownKeyName）。"""
+  return _has_param(params, "ExperimentalMode")
 
 
 def _car_params_struct():
@@ -78,7 +96,21 @@ def experimental_unavailable_reason(long_available: bool | None) -> str:
 
 
 def experimental_mode_status(params, long_available: bool | None) -> dict:
+  """long_control：openpilot 縱向控制是否可用（null = 還沒有 CarParamsPersistent），opview 用它決定預測線畫法
+  （2026-12-05 新增；新版 upstream 有縱向控制時一律畫加速度漸層，沒有時畫原廠綠色漸層）。
+  toggle：comma 端有沒有實驗模式開關；沒有時 available 一律 false 並附原因（opview 按鈕變灰）。"""
+  if not experimental_toggle_exists(params):
+    return {
+      "experimental_mode": False,
+      "available": False,
+      "confirmed": False,
+      "reason": EXP_REASON_REMOVED,
+      "long_control": long_available,
+      "toggle": False,
+    }
   return {
+    "long_control": long_available,
+    "toggle": True,
     "experimental_mode": params.get_bool("ExperimentalMode"),
     "available": bool(long_available),
     "confirmed": params.get_bool("ExperimentalModeConfirmed"),
@@ -91,6 +123,8 @@ def handle_experimental_mode(params, payload: Any, long_available: bool | None) 
   if not isinstance(payload, dict) or not isinstance(payload.get("enabled"), bool):
     return 400, {"error": 'body 需為 {"enabled": true | false}'}
   enabled = payload["enabled"]
+  if not experimental_toggle_exists(params):
+    return 403, {"error": EXP_REASON_REMOVED}
   if enabled:
     reason = experimental_unavailable_reason(long_available)
     if reason:
