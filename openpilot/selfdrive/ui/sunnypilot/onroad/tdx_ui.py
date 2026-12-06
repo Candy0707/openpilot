@@ -12,9 +12,9 @@ class TdxUiRenderer(Widget):
 
   def __init__(self):
     super().__init__()
-    # 設定字體大小與字型，補全粗體與半粗體資源宣告避免屬性遺失
+    # 設定字體大小與字型
     self.label_size = 80
-    self._font_bold: rl.Font = gui_app.font(FontWeight.BOLD)
+    self.font: rl.Font = gui_app.font(FontWeight.NORMAL)
 
     # --- TDX 路況預警變數 ---
     self.tdx_speed: int = -1
@@ -65,9 +65,9 @@ class TdxUiRenderer(Widget):
     rl.draw_rectangle_rounded_lines_ex(bg_rect, 0.35, 10, 6, rl.Color(255, 255, 255, 75))
 
     max_text = "前方車速"
-    max_text_width = measure_text_cached(self._font_bold, max_text, self.label_size * 0.5).x
+    max_text_width = measure_text_cached(self.font, max_text, self.label_size * 0.5).x
     rl.draw_text_ex(
-      self._font_bold,
+      self.font,
       max_text,
       rl.Vector2(card_x + (card_width - max_text_width) / 2, card_y + 27),
       self.label_size * 0.5,
@@ -76,9 +76,9 @@ class TdxUiRenderer(Widget):
     )
 
     val_text = f"{self.tdx_next_speed}" if self.tdx_next_speed > 0 else "--"
-    tdx_next_speed = measure_text_cached(self._font_bold, val_text, self.label_size * 1.25).x
+    tdx_next_speed = measure_text_cached(self.font, val_text, self.label_size * 1.25).x
     rl.draw_text_ex(
-      self._font_bold,
+      self.font,
       val_text,
       rl.Vector2(card_x + (card_width - tdx_next_speed) / 2, card_y + 77),
       self.label_size * 1.25,
@@ -97,7 +97,7 @@ class TdxUiRenderer(Widget):
       max_text_width = rect.width - 200
 
       text = self.tdx_event_desc
-      text_size = measure_text_cached(self._font_bold, text, tdx_event_font_size)
+      text_size = measure_text_cached(self.font, text, tdx_event_font_size)
       text_width = text_size.x
       line_height = text_size.y
 
@@ -148,8 +148,8 @@ class TdxUiRenderer(Widget):
           offset = extra_width
 
         draw_x = event_x - offset
-        rl.draw_text_ex(self._font_bold, text, rl.Vector2(draw_x, draw_y), tdx_event_font_size, 0, rl.WHITE)
+        rl.draw_text_ex(self.font, text, rl.Vector2(draw_x, draw_y), tdx_event_font_size, 0, rl.WHITE)
 
         rl.end_scissor_mode()
       else:
-        rl.draw_text_ex(self._font_bold, text, rl.Vector2(event_x, draw_y), tdx_event_font_size, 0, rl.WHITE)
+        rl.draw_text_ex(self.font, text, rl.Vector2(event_x, draw_y), tdx_event_font_size, 0, rl.WHITE)

@@ -81,8 +81,8 @@ class FontWeight(StrEnum):
   MEDIUM = "NotoSansTC-Medium.ttf"
   BOLD = "NotoSansTC-Bold.ttf"
   SEMI_BOLD = "NotoSansTC-SemiBold.ttf"
-  UNIFONT = "NotoSansTC-Regular.ttf"
-  AUDIOWIDE = "NotoSansTC-Regular.ttf"
+  UNIFONT = "unifont.otf"
+  AUDIOWIDE = "Audiowide-Regular.ttf"
 
   # Small UI fonts
   DISPLAY_REGULAR = "NotoSansTC-Regular.ttf"
@@ -90,7 +90,7 @@ class FontWeight(StrEnum):
   DISPLAY = "NotoSansTC-Bold.ttf"
 
 FontDisplay = {
-  FontWeight.SEMI_BOLD,
+  FontWeight.NORMAL,
 }
 
 class TextAlignment(IntEnum):
@@ -680,8 +680,11 @@ class GuiApplication(GuiApplicationExt):
     # --- 新增系統語言 ---
     language_chars = set(unifont_chars)
     for language, code in multilang.languages.items():
+      # --- 語言選單(全部載入) ---
       language_chars.update(language)
-      language_chars.update(TRANSLATIONS_DIR.joinpath(f"app_{code}.po").read_text(encoding="utf-8"))
+      # --- 設定語言(單語言載入) ---
+      if code == multilang._language:
+        language_chars.update(TRANSLATIONS_DIR.joinpath(f"app_{code}.po").read_text(encoding="utf-8"))
     # --- 新增系統語言 ---
 
     self._font_chars = base_chars
