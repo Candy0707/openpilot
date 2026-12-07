@@ -5301,6 +5301,9 @@ msgstr "阻擋變換車道：路緣偵測"
 msgid "Blocks the lane change if the model sees a road edge on your signaled side."
 msgstr "若模型在方向燈所指的一側偵測到路緣，將阻擋變換車道。"
 
+msgid "Lane Change Unavailable: Road Edge"
+msgstr "無法變換車道：道路邊緣"
+
 msgid "Real-Time & Offline"
 msgstr "即時與離線"
 
