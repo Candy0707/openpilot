@@ -81,11 +81,11 @@ msgstr "<br><br>轉向延遲校正已完成 {}%。"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "A driver assistance system is not a self-driving car."
-msgstr ""
+msgstr "駕駛輔助系統並非自動駕駛車輛"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "A green border will appear around the screen whenever openpilot is engaged."
-msgstr ""
+msgstr "當 openpilot 啟用時，螢幕周圍會出現綠色邊框"
 
 #: openpilot/selfdrive/ui/widgets/ssh_key.py
 msgid "ADD"
@@ -120,7 +120,7 @@ msgstr "同意"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Alongside this path, lane lines are displayed in white and road edges are displayed in red."
-msgstr ""
+msgstr "沿著這條路徑，車道線以白色顯示，道路邊緣則以紅色顯示"
 
 #: openpilot/selfdrive/ui/layouts/settings/toggles.py
 msgid "Always-On Driver Monitoring"
@@ -158,7 +158,7 @@ msgstr "確定要解除安裝嗎？"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Avoid construction barriers, cones, or pedestrians."
-msgstr ""
+msgstr "閃避施工護欄、交通錐或行人。"
 
 #: openpilot/selfdrive/ui/layouts/onboarding.py
 #: openpilot/selfdrive/ui/layouts/training_guide.py
@@ -172,11 +172,11 @@ msgstr "前往 connect.comma.ai 成為 comma prime 會員"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Before we continue, please confirm the following:"
-msgstr ""
+msgstr "在繼續之前，請確認以下事項"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Begin Training"
-msgstr ""
+msgstr "開始訓練"
 
 #: openpilot/selfdrive/ui/widgets/pairing_dialog.py
 msgid "Bookmark connect.comma.ai to your home screen to use it like an app"
@@ -184,7 +184,7 @@ msgstr "將 connect.comma.ai 加到主畫面，像 App 一樣使用"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Both steering and distance to the lead car will be managed by openpilot until the brake pedal is pressed to disengage."
-msgstr ""
+msgstr "openpilot 會負責控制轉向及與前車的距離，直到您踩下煞車踏板以解除系統運作"
 
 #: openpilot/selfdrive/ui/layouts/settings/device.py
 msgid "CHANGE"
@@ -224,7 +224,7 @@ msgstr "變更語言"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Change lanes with driver assistance."
-msgstr ""
+msgstr "透過駕駛輔助變換車道"
 
 #: openpilot/selfdrive/ui/layouts/settings/toggles.py
 #, python-format
@@ -244,7 +244,7 @@ msgstr "關閉"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Congratulations! You have completed openpilot training."
-msgstr ""
+msgstr "恭喜！您已完成 openpilot 訓練"
 
 #: openpilot/selfdrive/ui/layouts/settings/software.py
 msgid "Current Version"
@@ -260,18 +260,15 @@ msgstr "拒絕"
 
 #: openpilot/selfdrive/ui/layouts/onboarding.py
 msgid "Decline, uninstall sunnypilot"
-msgstr ""
+msgstr "拒絕並解除安裝 sunnypilot"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Determine a path to drive."
-msgstr ""
+msgstr "規劃行駛路徑"
 
 #: openpilot/selfdrive/ui/layouts/settings/settings.py
 msgid "Developer"
 msgstr "開發人員"
-
-msgid "Decline, uninstall sunnypilot"
-msgstr "拒絕並解除安裝 sunnypilot"
 
 #: openpilot/selfdrive/ui/layouts/settings/settings.py
 #: selfdrive/ui/layouts/settings/settings.py
@@ -345,7 +342,7 @@ msgstr "踩下加速踏板時脫離"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Disengage openpilot"
-msgstr ""
+msgstr "解除 openpilot"
 
 #: openpilot/selfdrive/ui/layouts/settings/device.py
 msgid "Disengage to Power Off"
@@ -365,7 +362,7 @@ msgstr "以 km/h 顯示速度（非 mph）。"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Distracted Driving"
-msgstr ""
+msgstr "分心駕駛"
 
 #: openpilot/selfdrive/ui/layouts/settings/device.py
 msgid "Dongle ID"
@@ -381,11 +378,11 @@ msgstr "車內鏡頭"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Driver Distracted"
-msgstr ""
+msgstr "駕駛分心"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Driver Monitoring"
-msgstr ""
+msgstr "駕駛監控"
 
 #: openpilot/selfdrive/ui/layouts/settings/toggles.py
 msgid "Driving Personality"
@@ -494,7 +491,7 @@ msgstr "完成設定"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Finish Training"
-msgstr ""
+msgstr "完成訓練"
 
 #: openpilot/selfdrive/ui/layouts/settings/settings.py
 msgid "Firehose"
@@ -606,7 +603,7 @@ msgstr "高"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Help improve driver monitoring by including your driving data in the training data set."
-msgstr ""
+msgstr "將您的駕駛資料納入訓練資料集，協助改善駕駛監控功能"
 
 #: openpilot/system/ui/widgets/network.py
 msgid "Hidden Network"
@@ -614,27 +611,23 @@ msgstr "隱藏網路"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "How to change lanes with openpilot"
-msgstr ""
+msgstr "如何使用 openpilot 變換車道"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "How to disengage openpilot"
-msgstr ""
+msgstr "如何解除 openpilot"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "How to engage and control openpilot"
-msgstr ""
+msgstr "如何啟用與控制 openpilot"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "I will be ready to take over at any time!"
-msgstr ""
-
-#: openpilot/selfdrive/ui/layouts/training_guide.py
-msgid "I will be ready to take over at any time."
-msgstr ""
+msgstr "我隨時準備好接手！"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "I will keep my eyes on the road."
-msgstr ""
+msgstr "我會盯著路況"
 
 #: openpilot/selfdrive/ui/layouts/settings/software.py
 msgid "INSTALL"
@@ -646,11 +639,11 @@ msgstr "IP 位址"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "If no triangle is present, your car may be using its stock ACC system, and some openpilot features may not be available."
-msgstr ""
+msgstr "如果未顯示三角形圖示，表示您的車輛可能正在使用原廠 ACC 系統，此時部分 openpilot 功能可能無法使用"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "If openpilot senses that your eyes aren't on the road, the system will go through a series of alerts and actions."
-msgstr ""
+msgstr "如果 openpilot 偵測到您的視線未註視路面，系統將會啟動一系列的警示與動作"
 
 #: openpilot/system/ui/sunnypilot/widgets/sunnylink_pairing_dialog.py
 msgid "If sponsorship status was not updated, please contact a moderator on the community forum at https://community.sunnypilot.ai"
@@ -670,11 +663,11 @@ msgstr "搖桿除錯模式"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Keep in mind that it is not capable of checking if a lane change is safe. This is your job."
-msgstr ""
+msgstr "請記住，它無法判斷變換車道是否安全。這是您的責任"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Keep in mind that openpilot will not recognize certain scenarios including construction zones, close cut-ins, or pedestrians."
-msgstr ""
+msgstr "請注意，openpilot 無法辨識特定情境，包括施工路段、近距離切入，以及行人"
 
 #: openpilot/selfdrive/ui/widgets/ssh_key.py
 msgid "LOADING"
@@ -698,11 +691,11 @@ msgstr "最大"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Maintain a maximum speed."
-msgstr ""
+msgstr "維持最高速度"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Maintain a safe distance from a lead car."
-msgstr ""
+msgstr "與前車保持安全距離"
 
 #: openpilot/selfdrive/ui/widgets/setup.py
 msgid "Maximize your training data uploads to improve openpilot's driving models."
@@ -731,7 +724,7 @@ msgstr "網路"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "No"
-msgstr ""
+msgstr "不"
 
 #: openpilot/selfdrive/ui/widgets/ssh_key.py
 msgid "No SSH keys found for user '{}'"
@@ -756,7 +749,7 @@ msgstr "線上"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Once initiated, openpilot will change lanes regardless if another vehicle is present."
-msgstr ""
+msgstr "一旦啟動，無論是否有其他車輛，openpilot 都會執行變換車道"
 
 #: openpilot/selfdrive/ui/widgets/setup.py
 msgid "Open"
@@ -801,11 +794,11 @@ msgstr "將裝置與 comma connect（connect.comma.ai）配對，領取您的 co
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Pay Attention"
-msgstr ""
+msgstr "請注意"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Perform Lane Change"
-msgstr ""
+msgstr "執行變換車道"
 
 #: openpilot/selfdrive/ui/widgets/setup.py
 msgid "Please connect to Wi-Fi to complete initial pairing"
@@ -817,7 +810,7 @@ msgstr "關機"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Press + or - on your cruise control inputs to adjust the max speed shown in the upper left corner."
-msgstr ""
+msgstr "按下定速巡航控制介面上的「+」或「-」，即可調整顯示於左上角的最高速限"
 
 #: openpilot/system/ui/widgets/network.py
 msgid "Prevent large data uploads when on a metered Wi-Fi connection"
@@ -908,7 +901,7 @@ msgstr "重設校正"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Restart"
-msgstr ""
+msgstr "重新啟動"
 
 #: openpilot/selfdrive/ui/layouts/settings/device.py
 msgid "Review Training Guide"
@@ -978,7 +971,7 @@ msgstr "標準"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Stay engaged while the driver is distracted."
-msgstr ""
+msgstr "在駕駛分心時維持啟用狀態。"
 
 #: openpilot/selfdrive/ui/onroad/alert_renderer.py
 #: openpilot/selfdrive/ui/onroad/alert_renderer.py
@@ -1693,35 +1686,35 @@ msgstr "溫度"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Tap the alert to continue"
-msgstr ""
+msgstr "輕觸警示以繼續"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Tap the brake pedal to continue"
-msgstr ""
+msgstr "輕觸煞車踏板以繼續"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Tap the driver to continue"
-msgstr ""
+msgstr "輕觸駕駛以繼續"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Tap the driving path to continue"
-msgstr ""
+msgstr "輕觸行駛路徑以繼續"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Tap the lead car indicator"
-msgstr ""
+msgstr "輕觸前車指示圖示"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Tap the max speed to continue"
-msgstr ""
+msgstr "輕觸最高車速以繼續"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Tap the steering wheel to continue"
-msgstr ""
+msgstr "輕觸方向盤以繼續"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Tap “SET” in the image to continue"
-msgstr ""
+msgstr "輕觸圖片中的「SET」以繼續"
 
 #: openpilot/selfdrive/ui/layouts/settings/software.py
 msgid "Target Branch"
@@ -1733,39 +1726,39 @@ msgstr "網路共享密碼"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "The Driving Path"
-msgstr ""
+msgstr "行駛路徑"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "The Lead Car Indicator"
-msgstr ""
+msgstr "前車指示圖示"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "The lead car indicator is displayed as a triangle under the lead car."
-msgstr ""
+msgstr "前車指示圖示會以前車下方的三角形呈現。"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "The sequence of turn signal and wheel nudge will prompt openpilot to change lanes."
-msgstr ""
+msgstr "依序開啟方向燈並輕推方向盤，即可指示 openpilot 變換車道。"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "These are usually located on the steering wheel or on a control lever near the steering column."
-msgstr ""
+msgstr "這些控制鍵通常位於方向盤上，或方向盤柱旁的撥桿上。"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "This guide can be replayed at any time from the device settings."
-msgstr ""
+msgstr "您可以隨時在裝置設定中重新觀看本指南。"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "This is only a maximum, not a set speed. openpilot may drive slower for curves, the road scene, red lights, and stop signs."
-msgstr ""
+msgstr "這僅為最高速限，並非固定車速。openpilot 可能會因應彎道、路況、紅燈及停車標誌而降低車速。"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "This means openpilot is designed to work with you, not without you."
-msgstr ""
+msgstr "這代表 openpilot 的設計是為了與您協同駕駛，而非取代您。"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "To read more about openpilot, visit github.com/commaai/openpilot and join the community at discord.comma.ai."
-msgstr ""
+msgstr "想了解更多關於 openpilot 的資訊，請造訪 github.com/commaai/openpilot，並加入 discord.comma.ai 社群。"
 
 #: openpilot/selfdrive/ui/layouts/settings/settings.py
 msgid "Toggles"
@@ -1856,7 +1849,7 @@ msgstr "Wi‑Fi 計量網路"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "With openpilot engaged, turn on your signal and check your surroundings."
-msgstr ""
+msgstr "在 openpilot 啟用狀態下，先開啟方向燈並確認周圍路況。"
 
 #: openpilot/system/ui/widgets/network.py
 msgid "Wrong password"
@@ -1891,19 +1884,19 @@ msgstr ""
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "You must pay attention at all times."
-msgstr ""
+msgstr "你必須隨時保持專注"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "You must stay alert and be ready to retake control of the vehicle at all times."
-msgstr ""
+msgstr "您必須隨時保持警覺，並準備好重新接管車輛的控制權"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Your attention is required at all times to drive with openpilot."
-msgstr ""
+msgstr "使用 openpilot 駕駛時，您必須隨時保持專注"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Your preference can be changed at any time in Settings. Would you like to share your data?"
-msgstr ""
+msgstr "您可以隨時在「設定」中變更您的偏好設定。您是否願意分享您的資料？"
 
 #: openpilot/selfdrive/ui/onroad/cabin_camera_dialog.py
 msgid "camera starting"
@@ -1974,36 +1967,33 @@ msgstr "現在"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "openpilot can detect 2 cars simultaneously. The second triangle will appear when a cut-in is detected."
-msgstr ""
+msgstr "openpilot 可同時偵測 2 輛車。當偵測到車輛切入時，會出現第二個三角形"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "openpilot cannot:"
-msgstr ""
+msgstr "openpilot 無法："
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "openpilot is an advanced driver assistance system."
-msgstr ""
+msgstr "openpilot 是一套先進駕駛輔助系統。"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "openpilot is controlled using your car's cruise control inputs."
-msgstr ""
+msgstr "openpilot 是透過您車輛的定速巡航按鍵進行控制。"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "openpilot monitors your awareness through the device's driver-facing camera."
-msgstr ""
+msgstr "openpilot 透過裝置上朝向駕駛的鏡頭，監控您的注意力狀態"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "openpilot uses the road-facing camera to plan the best path to drive."
-msgstr ""
+msgstr "openpilot 利用面向道路的攝影機來規劃最佳行駛路徑"
 
 #: openpilot/selfdrive/ui/layouts/settings/device.py
 msgid "right"
 msgstr "右"
 
 #: openpilot/selfdrive/ui/layouts/settings/developer.py
-msgid "sunnypilot Longitudinal Control (Alpha)"
-msgstr ""
-
 #: openpilot/selfdrive/ui/onroad/alert_renderer.py
 #: selfdrive/ui/layouts/settings/developer.py
 #, python-format
