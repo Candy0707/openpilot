@@ -65,6 +65,10 @@ sections:
     widget: toggle
     title: Neural Network Lateral Control (NNLC)
     description: Use a neural network for lateral control instead of the default torque controller.
+    visibility:
+    - type: capability
+      field: torque_allowed
+      equals: true
     enablement:
     - $ref: '#/macros/offroad'
     - type: param

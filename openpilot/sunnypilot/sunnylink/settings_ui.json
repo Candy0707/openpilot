@@ -318,6 +318,13 @@
               "widget": "toggle",
               "title": "Enforce Torque Lateral Control",
               "description": "Enable this to enforce sunnypilot to steer with Torque lateral control.",
+              "visibility": [
+                {
+                  "type": "capability",
+                  "field": "torque_allowed",
+                  "equals": true
+                }
+              ],
               "enablement": [
                 {
                   "type": "offroad_only"
@@ -346,6 +353,13 @@
                   "widget": "toggle",
                   "title": "Lateral Jerk Torque Controller",
                   "description": "Looks ahead at planned steering to reduce sudden corrections, so the wheel moves more smoothly through turns. Works with Self-Tune and custom tuning. Thanks to @twilsonco for the implementation.",
+                  "visibility": [
+                    {
+                      "type": "capability",
+                      "field": "torque_allowed",
+                      "equals": true
+                    }
+                  ],
                   "enablement": [
                     {
                       "type": "offroad_only"
@@ -2053,6 +2067,13 @@
               "widget": "toggle",
               "title": "Neural Network Lateral Control (NNLC)",
               "description": "Use a neural network for lateral control instead of the default torque controller.",
+              "visibility": [
+                {
+                  "type": "capability",
+                  "field": "torque_allowed",
+                  "equals": true
+                }
+              ],
               "enablement": [
                 {
                   "type": "offroad_only"
