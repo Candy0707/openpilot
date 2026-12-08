@@ -274,3 +274,36 @@ def test_experimental_toggle_exists_with_check_key():
       self._check(key)
   assert common.experimental_toggle_exists(CheckKeyParams(ExperimentalMode=False)) is True
   assert common.experimental_toggle_exists(CheckKeyParams()) is False
+
+
+def test_exp_command_roundtrip(tmp_path):
+  # 2026-12-08：opview 動態實驗模式指令（手機判斷，comma 照做）
+  from openpilot.system.opview.common import ExpCommandReader, handle_exp_command
+  p = str(tmp_path / "cmd.json")
+  assert handle_exp_command("x", p)[0] == 400
+  assert handle_exp_command({"mode": "e2e"}, p)[0] == 400                 # 只接受 blended / acc / null
+  assert handle_exp_command({"mode": "blended", "ttl_ms": "1"}, p)[0] == 400
+  assert handle_exp_command({"seq": 1, "mode": "blended", "ttl_ms": 1500, "reason": "on", "sig_m": 80.2,
+                             "center_m": 95.0, "kind": "signal", "road": "中山路", "src": "road"}, p, now=10.0) == \
+    (200, {"ok": True})
+  r = ExpCommandReader(p)
+  assert r.mode(now=10.4) == "blended"
+  assert r.last["road"] == "中山路" and r.last["sig_m"] == 80.2
+  assert ExpCommandReader(p).mode(now=11.6) is None                       # 超過 1.5 s：失效
+  handle_exp_command({"seq": 2, "mode": None}, p, now=20.0)
+  assert ExpCommandReader(p).mode(now=20.1) is None                       # 手機不介入
+  handle_exp_command({"seq": 2, "mode": "acc"}, p, now=25.0)
+  assert ExpCommandReader(p).mode(now=25.1) == "acc"                      # 遠離路口：切回 ACC
+  handle_exp_command({"seq": 3, "mode": "blended", "ttl_ms": 99999}, p, now=30.0)
+  assert ExpCommandReader(p).mode(now=34.9) == "blended"                  # ttl 上限 5 s
+  assert ExpCommandReader(p).mode(now=35.1) is None
+  handle_exp_command({"seq": 4, "mode": "blended"}, p, now=40.0)          # 沒給 ttl：1.5 s
+  assert ExpCommandReader(p).mode(now=41.4) == "blended"
+  assert ExpCommandReader(p).mode(now=41.6) is None
+  assert ExpCommandReader(str(tmp_path / "none.json")).mode() is None
+  # 讀檔節流：0.1 s 內不重讀
+  r3 = ExpCommandReader(p)
+  assert r3.mode(now=40.5) == "blended"
+  handle_exp_command({"seq": 5, "mode": None}, p, now=40.55)
+  assert r3.mode(now=40.56) == "blended"
+  assert r3.mode(now=40.61) is None

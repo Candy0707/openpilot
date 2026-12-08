@@ -11,6 +11,9 @@
 
 **不要在各分支各自修改這個檔案**：要改就改 opview repo 的 docs/comma_reference/shared/，再複製到每個分支。
 """
+import json
+import os
+import time
 from typing import Any
 
 # ===== opview 開關 =====
@@ -36,13 +39,30 @@ def opview_enabled(params) -> bool:
 #   - 需要 openpilot 縱向控制（alphaLongitudinalAvailable → AlphaLongitudinalEnabled，否則 CarParams.openpilotLongitudinalControl）
 #   - 需要 ExperimentalModeConfirmed（設定頁的實驗模式說明確認；這裡不代替使用者確認）
 #   - 關閉一律允許
-# GET  → {"experimental_mode", "available", "confirmed", "reason"}；available=false 時 reason 是不能開的原因，
+# GET  → {"experimental_mode", "available", "confirmed", "reason", "long_control", "toggle"}；available=false 時 reason 是不能開的原因，
 #        opview 依此把按鈕變灰、按下只顯示 reason 不送 POST
 # POST → 不能開（縱向不可用 / 尚未取得車輛資訊）回 403；只有「尚未確認實驗模式說明」回 409
 # selfdrived 的 params_thread 每 0.1 秒重讀 ExperimentalMode，寫入後即生效。
 EXP_REASON_NO_CP = "尚未取得車輛資訊，請先發動一次再開啟實驗模式"
 EXP_REASON_NO_LONG = "此車未使用 openpilot 縱向控制，無法開啟實驗模式"
 EXP_REASON_NOT_CONFIRMED = "請先在 comma 設定頁開啟一次實驗模式並確認說明"
+# 2026-12-05：新版上游（sunnypilot sptest2 / openpilot-update）已移除 ExperimentalMode / ExperimentalModeConfirmed，
+# E2E 改為預設；讀這兩個參數會丟 UnknownKeyName（opviewd 原本因此回 500）。沒有這個參數時：
+#   GET 200（experimental_mode=false、available=false、reason=EXP_REASON_REMOVED、toggle=false）；POST 403（格式錯誤仍先回 400）
+# 另外回傳 long_control（openpilot 縱向控制是否可用；None = 從未發動）與 toggle（comma 端有沒有實驗模式開關）。
+EXP_REASON_REMOVED = "此版本 openpilot 已移除實驗模式開關（E2E 為預設），不需要也無法從 opview 切換"
+
+
+def experimental_toggle_exists(params) -> bool:
+  """comma 端有沒有 ExperimentalMode 參數（新版上游已移除）。有 check_key 用它；舊版 cython Params 沒有就用 get 試讀。"""
+  try:
+    if hasattr(params, "check_key"):
+      params.check_key("ExperimentalMode")
+    else:
+      params.get("ExperimentalMode")
+    return True
+  except Exception:
+    return False
 
 
 def _car_params_struct():
@@ -78,11 +98,16 @@ def experimental_unavailable_reason(long_available: bool | None) -> str:
 
 
 def experimental_mode_status(params, long_available: bool | None) -> dict:
+  if not experimental_toggle_exists(params):
+    return {"experimental_mode": False, "available": False, "confirmed": False, "reason": EXP_REASON_REMOVED,
+            "long_control": long_available, "toggle": False}
   return {
     "experimental_mode": params.get_bool("ExperimentalMode"),
     "available": bool(long_available),
     "confirmed": params.get_bool("ExperimentalModeConfirmed"),
     "reason": experimental_unavailable_reason(long_available),
+    "long_control": long_available,
+    "toggle": True,
   }
 
 
@@ -90,6 +115,8 @@ def handle_experimental_mode(params, payload: Any, long_available: bool | None) 
   """POST：回傳 (HTTP 狀態, JSON)。200 時帶寫入後的實際值。"""
   if not isinstance(payload, dict) or not isinstance(payload.get("enabled"), bool):
     return 400, {"error": 'body 需為 {"enabled": true | false}'}
+  if not experimental_toggle_exists(params):
+    return 403, {"error": EXP_REASON_REMOVED}  # 新版上游已移除實驗模式開關：不寫入任何參數
   enabled = payload["enabled"]
   if enabled:
     reason = experimental_unavailable_reason(long_available)
@@ -132,3 +159,95 @@ def handle_auto_hold(params, payload: Any) -> tuple[int, dict]:
     return 409, {"error": AUTO_HOLD_NOT_AVAILABLE}
   params.put_bool("OpviewAutoHoldPaused", paused)
   return 200, auto_hold_status(params)
+
+
+
+# ===== opview 動態實驗模式指令（POST /api/opview/exp_command，2026-12-08）=====
+# 判斷全部在手機（opview）：手機 GPS＋OSM 道路資料比對在哪一條路、沿路找前方號誌、依車速算進入距離，
+# 決定後約每 0.5 秒送指令（改變時立即送）：
+#   {"seq": int, "mode": "blended" | "acc" | null, "ttl_ms": 指令有效時間（預設 1500，限 200～5000）,
+#    "reason", "sig_m", "center_m", "kind", "road", "src"（後面這些只記錄，comma 不拿來判斷）}
+# comma 只照做（有效時間內）：mode = "blended" → 實驗模式（E2E）；"acc" → ACC（MPC），兩者都蓋過實驗模式開關與 AEM；
+#   mode = null（手機不確定在哪一條路）、過期（手機斷線 / 關閉功能 / 停止送）→ 不介入，照 comma 自己的設定。
+# 這裡只驗證格式、記下 comma 收到的時間（time.monotonic），原子寫入 /dev/shm；規劃器用 ExpCommandReader 讀。
+EXP_CMD_FILE = "/dev/shm/opview_exp_cmd.json"
+EXP_CMD_TTL_DEFAULT_S = 1.5
+EXP_CMD_TTL_MIN_S = 0.2
+EXP_CMD_TTL_MAX_S = 5.0
+EXP_CMD_MODES = (None, "blended", "acc")
+
+
+def handle_exp_command(payload: Any, path: str = EXP_CMD_FILE, now: float | None = None) -> tuple[int, dict]:
+  """POST：驗證後寫入 path。回傳 (HTTP 狀態, JSON)。"""
+  if not isinstance(payload, dict):
+    return 400, {"error": "body 需為 JSON 物件"}
+  mode = payload.get("mode")
+  if mode not in EXP_CMD_MODES:
+    return 400, {"error": f"mode 需為 {EXP_CMD_MODES}"}
+  ttl = payload.get("ttl_ms")
+  if ttl is None:
+    ttl_s = EXP_CMD_TTL_DEFAULT_S
+  elif isinstance(ttl, (int, float)) and not isinstance(ttl, bool):
+    ttl_s = min(max(float(ttl) / 1000.0, EXP_CMD_TTL_MIN_S), EXP_CMD_TTL_MAX_S)
+  else:
+    return 400, {"error": "ttl_ms 需為數字"}
+
+  def num(key):
+    v = payload.get(key)
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and -1e5 < v < 1e5 else None
+
+  def text(key, n=64):
+    v = payload.get(key)
+    return v[:n] if isinstance(v, str) else None
+  seq = payload.get("seq")
+  rec = {
+    "t": time.monotonic() if now is None else now,
+    "mode": mode,
+    "ttl_s": ttl_s,
+    "seq": seq if isinstance(seq, int) and not isinstance(seq, bool) else None,
+    "reason": text("reason", 16),
+    "sig_m": num("sig_m"),
+    "center_m": num("center_m"),
+    "kind": text("kind", 16),
+    "road": text("road"),
+    "src": text("src", 8),
+  }
+  tmp = f"{path}.{os.getpid()}.tmp"
+  with open(tmp, "w") as f:
+    json.dump(rec, f, ensure_ascii=False)
+  os.replace(tmp, path)
+  return 200, {"ok": True}
+
+
+class ExpCommandReader:
+  """規劃器用（每幀呼叫，實際讀檔最多每 READ_EVERY_S 一次）：opview 目前有效的指令，'blended' / 'acc' / None（不介入）。"""
+  READ_EVERY_S = 0.1
+
+  def __init__(self, path: str = EXP_CMD_FILE):
+    self.path = path
+    self._rec: dict | None = None
+    self._read_t = -1e9
+
+  def mode(self, now: float | None = None) -> str | None:
+    now = time.monotonic() if now is None else now
+    if now - self._read_t >= self.READ_EVERY_S:
+      self._read_t = now
+      try:
+        with open(self.path) as f:
+          self._rec = json.load(f)
+      except (OSError, ValueError):
+        self._rec = None
+    r = self._rec
+    if not isinstance(r, dict) or r.get("mode") not in EXP_CMD_MODES or not isinstance(r.get("t"), (int, float)):
+      return None
+    ttl = r.get("ttl_s")
+    ttl = float(ttl) if isinstance(ttl, (int, float)) and not isinstance(ttl, bool) else EXP_CMD_TTL_DEFAULT_S
+    age = now - float(r["t"])
+    if age < -1.0 or age > min(ttl, EXP_CMD_TTL_MAX_S):
+      return None
+    return r["mode"]
+
+  @property
+  def last(self) -> dict | None:
+    """最近一次讀到的指令（log / 除錯用）"""
+    return self._rec if isinstance(self._rec, dict) else None

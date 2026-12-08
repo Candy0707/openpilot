@@ -38,7 +38,8 @@ from urllib.parse import urlparse
 from openpilot.common.basedir import BASEDIR
 from openpilot.common.params import Params
 from openpilot.system.opview.common import (
-  auto_hold_status, experimental_long_available, experimental_mode_status, handle_auto_hold, handle_experimental_mode,
+  auto_hold_status, experimental_long_available, experimental_mode_status, handle_auto_hold, handle_exp_command,
+  handle_experimental_mode,
 )
 
 OPVIEWD_PORT = 5088
@@ -188,7 +189,15 @@ class OpviewdHandler(BaseHTTPRequestHandler):
         except ValueError:
           payload = None
         result = handle_auto_hold(params, payload)
-      elif path in ("/api/init", "/api/models", "/api/models/select", "/api/experimental_mode", "/api/auto_hold"):
+      elif self.command == "POST" and path == "/api/opview/exp_command":
+        # 動態E2E模式-OSM判定（2026-12-08）：手機判斷路口 / 號誌前送 E2E 指令；寫到 /dev/shm，longitudinal_planner 照做
+        try:
+          payload = self._read_json()
+        except ValueError:
+          payload = None
+        result = handle_exp_command(payload)
+      elif path in ("/api/init", "/api/models", "/api/models/select", "/api/experimental_mode", "/api/auto_hold",
+                    "/api/opview/exp_command"):
         result = (405, {"error": "method not allowed"})
       else:
         result = (404, {"error": "not found"})

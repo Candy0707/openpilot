@@ -1,4 +1,5 @@
 import json
+import os
 import socket
 import threading
 import urllib.request
@@ -86,6 +87,23 @@ class TestOpviewd(OpenpilotTestCase):
 
   def test_not_found(self):
     assert self._req("/api/settings")[0] == 404
+
+  def test_exp_command(self):
+    # 動態E2E模式-OSM判定（2026-12-08）：寫到 /dev/shm 的檔案改到暫存目錄
+    import tempfile
+    import openpilot.sunnypilot.opview.opviewd as opviewd
+    import openpilot.system.opview.common as common
+    path = os.path.join(tempfile.mkdtemp(), "cmd.json")
+    real = common.handle_exp_command
+    opviewd.handle_exp_command = lambda p: real(p, path)
+    try:
+      status, j = self._req("/api/opview/exp_command", {"seq": 1, "mode": "blended", "ttl_ms": 1500, "sig_m": 80})
+      assert status == 200 and j == {"ok": True}
+      assert common.ExpCommandReader(path).mode() == "blended"
+      assert self._req("/api/opview/exp_command", {"mode": "e2e"})[0] == 400
+      assert self._req("/api/opview/exp_command")[0] == 405
+    finally:
+      opviewd.handle_exp_command = real
 
   def test_experimental_mode_requires_long_and_confirmation(self):
     self.server.long_available = lambda p: None  # 從未發動
