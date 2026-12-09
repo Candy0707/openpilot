@@ -124,7 +124,7 @@ def handle_experimental_mode(params, payload: Any, long_available: bool | None) 
       return 403, {"error": reason}  # 不能開：403；409 只留給「尚未確認實驗模式說明」
     if not params.get_bool("ExperimentalModeConfirmed"):
       return 409, {"error": EXP_REASON_NOT_CONFIRMED}
-  params.put_bool("ExperimentalMode", enabled)
+  params.put_bool("ExperimentalMode", enabled, block=True)
   return 200, {"experimental_mode": params.get_bool("ExperimentalMode")}
 
 
@@ -157,7 +157,7 @@ def handle_auto_hold(params, payload: Any) -> tuple[int, dict]:
   paused = payload["paused"]
   if paused and not auto_hold_status(params)["available"]:
     return 409, {"error": AUTO_HOLD_NOT_AVAILABLE}
-  params.put_bool("OpviewAutoHoldPaused", paused)
+  params.put_bool("OpviewAutoHoldPaused", paused, block=True)
   return 200, auto_hold_status(params)
 
 
