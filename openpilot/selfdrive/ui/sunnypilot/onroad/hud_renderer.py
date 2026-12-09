@@ -18,7 +18,7 @@ from openpilot.selfdrive.ui.sunnypilot.onroad.circular_alerts import CircularAle
 from openpilot.selfdrive.ui.sunnypilot.onroad.speed_renderer import SpeedRenderer
 from openpilot.selfdrive.ui.sunnypilot.onroad.steering_wheel import SteeringWheelRenderer
 from openpilot.selfdrive.ui.sunnypilot.onroad.radar_ui import RadarUiRenderer
-from openpilot.selfdrive.ui.sunnypilot.onroad.visual_ui import VisualUiRenderer
+# from openpilot.selfdrive.ui.sunnypilot.onroad.visual_ui import VisualUiRenderer
 from openpilot.selfdrive.ui.sunnypilot.onroad.trend_ui import TrendRenderer
 from openpilot.selfdrive.ui.sunnypilot.onroad.tdx_ui import TdxUiRenderer
 
@@ -71,7 +71,7 @@ class HudRendererSP(HudRenderer):
     self.turn_signal_controller.update()
     self.circular_alerts_renderer.update()
     self.speed_renderer.update()
-    self.visual_ui._update_state()
+    # self.visual_ui._update_state()
     self.tdx_ui._update_state()
     self.steering_wheel_renderer._update_state()
     self.rocket_fuel._update_state()
@@ -154,7 +154,7 @@ class HudRendererSP(HudRenderer):
 
     self.developer_ui.render(rect)
     self.radar_ui.render(rect)
-    self.visual_ui._render(rect)
+    # self.visual_ui._render(rect)
     self.road_name_renderer.render(rect)
     self.speed_limit_renderer.render(rect)
     self._draw_set_speed(rect)
@@ -174,4 +174,4 @@ class HudRendererSP(HudRenderer):
   def set_model_renderer(self, model_renderer):
     self.model_renderer = model_renderer
     self.radar_ui = RadarUiRenderer(model_renderer)
-    self.visual_ui = VisualUiRenderer(self.model_renderer)
+    # self.visual_ui = VisualUiRenderer(self.model_renderer)
