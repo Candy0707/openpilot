@@ -546,7 +546,24 @@ struct GpsLocationSP @0xcb9fd56c7057593a {
   fused @8 :Bool;  # false while passing the raw fix through
 }
 
-struct CustomReserved11 @0xc2243c65e0340384 {
+struct OpviewIntersection @0xc2243c65e0340384 {
+  # 動態E2E模式-OSM判定（2026-12-09，原 CustomReserved11）：opview 手機判斷 → opviewd 收 HTTP POST 後發這個訊息 → plannerd 收。
+  # 手機約每 0.5 秒送一次（改變時立即送）；超過 ttlMs 沒有新訊息 = 不介入。distance 等欄位只記錄，comma 不拿來判斷。
+  seq @0 :UInt32;
+  mode @1 :Mode;
+  ttlMs @2 :UInt16;
+  distance @3 :Float32;        # 到號誌 / 停止線（m，通過後為負；NaN = 沒有）
+  centerDistance @4 :Float32;  # 到路口中心（m；NaN = 沒有）
+  kind @5 :Text;               # signal / crossing / rail / junction（相機確認看到號誌的路口）
+  road @6 :Text;
+  src @7 :Text;                # road / stacked / adjacent / junction / geo
+  reason @8 :Text;
+
+  enum Mode {
+    none @0;      # 不介入：照 comma 自己的判斷（long_blend.py）
+    blended @1;   # 切到 E2E
+    acc @2;       # 保留（這個分支不做事）
+  }
 }
 
 struct CustomReserved12 @0x9ccdc8676701b412 {

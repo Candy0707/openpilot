@@ -2666,7 +2666,7 @@ struct Event {
     liveMapDataSP @115 :Custom.LiveMapDataSP;
     modelDataV2SP @116 :Custom.ModelDataV2SP;
     gpsLocationSP @136 :Custom.GpsLocationSP;
-    customReserved11 @137 :Custom.CustomReserved11;
+    opviewIntersection @137 :Custom.OpviewIntersection;  # 動態E2E模式-OSM判定（opviewd → plannerd，2026-12-09）
     customReserved12 @138 :Custom.CustomReserved12;
     customReserved13 @139 :Custom.CustomReserved13;
     customReserved14 @140 :Custom.CustomReserved14;

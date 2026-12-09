@@ -89,21 +89,37 @@ class TestOpviewd(OpenpilotTestCase):
     assert self._req("/api/settings")[0] == 404
 
   def test_exp_command(self):
-    # 動態E2E模式-OSM判定（2026-12-08）：寫到 /dev/shm 的檔案改到暫存目錄
-    import tempfile
-    import openpilot.sunnypilot.opview.opviewd as opviewd
-    import openpilot.system.opview.common as common
-    path = os.path.join(tempfile.mkdtemp(), "cmd.json")
-    real = common.handle_exp_command
-    opviewd.handle_exp_command = lambda p: real(p, path)
+    # 動態E2E模式-OSM判定（2026-12-09）：驗證後發 cereal 訊息 opviewIntersection（這裡換成記錄發了什麼）
+    sent = []
+    real = self.server.publish_exp
+    self.server.publish_exp = sent.append
     try:
       status, j = self._req("/api/opview/exp_command", {"seq": 1, "mode": "blended", "ttl_ms": 1500, "sig_m": 80})
       assert status == 200 and j == {"ok": True}
-      assert common.ExpCommandReader(path).mode() == "blended"
+      assert len(sent) == 1 and sent[0]["mode"] == "blended" and sent[0]["ttl_s"] == 1.5 and sent[0]["sig_m"] == 80.0
       assert self._req("/api/opview/exp_command", {"mode": "e2e"})[0] == 400
+      assert len(sent) == 1  # 格式錯誤不發
       assert self._req("/api/opview/exp_command")[0] == 405
     finally:
-      opviewd.handle_exp_command = real
+      self.server.publish_exp = real
+
+  def test_exp_command_message(self):
+    # 真的發一次 cereal 訊息，用 SubMaster 收回來，再用規劃器的同一個函式判斷
+    import openpilot.cereal.messaging as messaging
+    from openpilot.sunnypilot.opview.opviewd import ExpCommandPublisher
+    from openpilot.system.opview.common import exp_command_mode_from_sm, parse_exp_command
+    sm = messaging.SubMaster(['opviewIntersection'])
+    pub = ExpCommandPublisher()
+    rec = parse_exp_command({"seq": 2, "mode": "blended", "ttl_ms": 1500, "sig_m": 42.5, "kind": "signal", "road": "中山路"})[1]
+    for _ in range(50):
+      pub(rec)
+      sm.update(20)
+      if sm.updated['opviewIntersection']:
+        break
+    assert sm.updated['opviewIntersection']
+    o = sm['opviewIntersection']
+    assert str(o.mode) == "blended" and o.ttlMs == 1500 and abs(o.distance - 42.5) < 1e-3 and o.road == "中山路"
+    assert exp_command_mode_from_sm(sm) == "blended"
 
   def test_experimental_mode_requires_long_and_confirmation(self):
     self.server.long_available = lambda p: None  # 從未發動

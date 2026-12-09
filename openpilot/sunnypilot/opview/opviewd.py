@@ -38,8 +38,8 @@ from urllib.parse import urlparse
 from openpilot.common.basedir import BASEDIR
 from openpilot.common.params import Params
 from openpilot.system.opview.common import (
-  auto_hold_status, experimental_long_available, experimental_mode_status, handle_auto_hold, handle_exp_command,
-  handle_experimental_mode,
+  auto_hold_status, experimental_long_available, experimental_mode_status, handle_auto_hold,
+  handle_experimental_mode, parse_exp_command,
 )
 
 OPVIEWD_PORT = 5088
@@ -130,6 +130,44 @@ def handle_select(params: Params, cars: CarList, payload: Any) -> tuple[int, dic
 # --- opview：實驗模式、Auto Hold ---
 # 判斷與回應格式在共用模組 openpilot/system/opview/common.py（dplcc、dp0111pre、Candy0707 test 同一份），
 # 這裡只接 HTTP（ThreadingHTTPServer）。
+class ExpCommandPublisher:
+  """動態E2E模式-OSM判定（2026-12-09）：把 opview 手機的指令發成 cereal 訊息 opviewIntersection，plannerd 用 SubMaster 收。
+  原本寫 /dev/shm/opview_exp_cmd.json、規劃器每 0.1 秒讀檔；改用訊息後不碰檔案，也會記進 rlog。
+  ThreadingHTTPServer 每個請求一條執行緒 → PubMaster 用鎖保護；第一次收到指令才建立。"""
+  def __init__(self):
+    self._lock = threading.Lock()
+    self._pm = None
+
+  def __call__(self, rec: dict) -> None:
+    import openpilot.cereal.messaging as messaging
+    nan = float("nan")
+    msg = messaging.new_message('opviewIntersection')
+    msg.valid = True
+    o = msg.opviewIntersection
+    o.seq = max(0, min(int(rec.get("seq") or 0), 0xFFFFFFFF))
+    o.mode = rec.get("mode") or "none"
+    o.ttlMs = int(round(float(rec["ttl_s"]) * 1000))
+    o.distance = rec["sig_m"] if rec.get("sig_m") is not None else nan
+    o.centerDistance = rec["center_m"] if rec.get("center_m") is not None else nan
+    o.kind = rec.get("kind") or ""
+    o.road = rec.get("road") or ""
+    o.src = rec.get("src") or ""
+    o.reason = rec.get("reason") or ""
+    with self._lock:
+      if self._pm is None:
+        self._pm = messaging.PubMaster(['opviewIntersection'])
+      self._pm.send('opviewIntersection', msg)
+
+
+def handle_exp_command_msg(payload: Any, publish: Callable[[dict], None]) -> tuple[int, dict]:
+  """POST /api/opview/exp_command：驗證（共用 parse_exp_command）後發訊息。"""
+  status, rec = parse_exp_command(payload)
+  if status != 200:
+    return status, rec
+  publish(rec)
+  return 200, {"ok": True}
+
+
 def handle_experimental_status(params: Params, long_available: bool | None) -> tuple[int, dict]:
   return 200, experimental_mode_status(params, long_available)
 
@@ -190,12 +228,13 @@ class OpviewdHandler(BaseHTTPRequestHandler):
           payload = None
         result = handle_auto_hold(params, payload)
       elif self.command == "POST" and path == "/api/opview/exp_command":
-        # 動態E2E模式-OSM判定（2026-12-08）：手機判斷路口 / 號誌前送 E2E 指令；寫到 /dev/shm，longitudinal_planner 照做
+        # 動態E2E模式-OSM判定：手機判斷路口 / 號誌前送 E2E 指令；2026-12-09 起發 cereal 訊息 opviewIntersection，
+        # plannerd（sunnypilot longitudinal_planner）用 SubMaster 收、照做
         try:
           payload = self._read_json()
         except ValueError:
           payload = None
-        result = handle_exp_command(payload)
+        result = handle_exp_command_msg(payload, self.server.publish_exp)
       elif path in ("/api/init", "/api/models", "/api/models/select", "/api/experimental_mode", "/api/auto_hold",
                     "/api/opview/exp_command"):
         result = (405, {"error": "method not allowed"})
@@ -234,6 +273,7 @@ class OpviewdHTTPServer(ThreadingHTTPServer):
   params: Params
   cars: CarList
   long_available: Callable[[Params], bool | None]
+  publish_exp: Callable[[dict], None]
 
 
 def make_server(host: str, port: int, params: Params | None = None, cars: CarList | None = None) -> OpviewdHTTPServer:
@@ -245,6 +285,7 @@ def make_server(host: str, port: int, params: Params | None = None, cars: CarLis
   server.params = params or Params()
   server.cars = cars or CarList(server.params)
   server.long_available = experimental_long_available
+  server.publish_exp = ExpCommandPublisher()
   return server
 
 

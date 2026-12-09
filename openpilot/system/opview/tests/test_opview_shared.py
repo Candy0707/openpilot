@@ -25,7 +25,7 @@ class FakeParams:
     self._check(key)
     return bool(self.store.get(key, False))
 
-  def put_bool(self, key, value):
+  def put_bool(self, key, value, block=False):  # 新版 Params（2026-12-09 分支改成 block=True 寫入）
     self._check(key)
     self.store[key] = bool(value)
 
@@ -307,3 +307,50 @@ def test_exp_command_roundtrip(tmp_path):
   handle_exp_command({"seq": 5, "mode": None}, p, now=40.55)
   assert r3.mode(now=40.56) == "blended"
   assert r3.mode(now=40.61) is None
+
+
+# ----- common：動態E2E模式-OSM判定 指令驗證 / 有效時間（2026-12-09：sunnypilot 系改發 cereal 訊息，共用這兩個函式）-----
+def test_parse_exp_command():
+  assert common.parse_exp_command(None)[0] == 400
+  assert common.parse_exp_command({"mode": "e2e"})[0] == 400
+  assert common.parse_exp_command({"mode": "blended", "ttl_ms": "x"})[0] == 400
+  status, rec = common.parse_exp_command({"seq": 7, "mode": "blended", "ttl_ms": 99999, "sig_m": 80, "kind": "signal",
+                                          "road": "中山路", "src": "road", "reason": "enter", "center_m": True})
+  assert status == 200
+  assert rec == {"mode": "blended", "ttl_s": common.EXP_CMD_TTL_MAX_S, "seq": 7, "reason": "enter", "sig_m": 80.0,
+                 "center_m": None, "kind": "signal", "road": "中山路", "src": "road"}
+  assert "t" not in rec  # 收到時間由各分支自己記（dp：寫檔；sp：cereal logMonoTime）
+  assert common.parse_exp_command({"mode": None})[1]["ttl_s"] == common.EXP_CMD_TTL_DEFAULT_S
+
+
+def test_exp_command_mode():
+  assert common.exp_command_mode("blended", 0.5, 1.5) == "blended"
+  assert common.exp_command_mode("blended", 1.6, 1.5) is None          # 過期
+  assert common.exp_command_mode("blended", 6.0, 99.0) is None         # 有效時間上限 5 秒
+  assert common.exp_command_mode("blended", 1.0, None) == "blended"    # 沒給 → 預設 1.5 秒
+  assert common.exp_command_mode("none", 0.1, 1.5) is None             # cereal enum 'none' = 不介入
+  assert common.exp_command_mode(None, 0.1, 1.5) is None
+  assert common.exp_command_mode("acc", 0.1, 1.5) == "acc"
+  assert common.exp_command_mode("blended", -2.0, 1.5) is None         # 時間倒退
+
+
+def test_exp_command_mode_from_sm():
+  class Msg:
+    def __init__(self, mode, ttl_ms):
+      self.mode, self.ttlMs = mode, ttl_ms
+
+  class SM:
+    def __init__(self, mono, msg):
+      self.logMonoTime = {"opviewIntersection": mono}
+      self._msg = msg
+
+    def __getitem__(self, k):
+      return self._msg
+  assert common.exp_command_mode_from_sm(SM(0, Msg("blended", 1500)), now=10.0) is None        # 從沒收過
+  assert common.exp_command_mode_from_sm(SM(9_000_000_000, Msg("blended", 1500)), now=10.0) == "blended"
+  assert common.exp_command_mode_from_sm(SM(8_000_000_000, Msg("blended", 1500)), now=10.0) is None  # 過期
+  assert common.exp_command_mode_from_sm(SM(9_500_000_000, Msg("none", 1500)), now=10.0) is None
+  assert common.exp_command_mode_from_sm(object(), now=10.0) is None                           # 沒有 logMonoTime
+  sm = type("SM2", (), {"logMonoTime": {}})()
+  assert common.exp_command_mode_from_sm(sm, now=10.0) is None                                 # 沒訂這個服務
+
