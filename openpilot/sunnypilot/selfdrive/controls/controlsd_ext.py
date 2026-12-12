@@ -39,17 +39,11 @@ class ControlsExt(ModelStateBase):
     self.pm_services_ext = ['carControlSP']
 
   def initialize_lateral_control(self, lac, CI, dt):
-    enforce_torque_control = self.params.get_bool("EnforceTorqueControl")
-    torque_versions = self.params.get("TorqueControlTune")
-    if not enforce_torque_control:
-      if self.CP.lateralTuning.which() == 'torque':
-        lac = LatControlTorqueV0(self.CP, self.CP_SP, CI, dt)  # FIXME-SP: revert when upstream fixes tuning issues with v1
-    elif torque_versions == 0.0:  # v0
+    if self.CP.lateralTuning.which() == 'torque' and self.params.get("TorqueControlTune") == 0.0:
       lac = LatControlTorqueV0(self.CP, self.CP_SP, CI, dt)
 
     if self.CP.brand == 'toyota' and self.CP_SP.flags & ToyotaFlagsSP.USING_ANGLE_CONTROL:
       lac = LatControlDynamic(self.CP, self.CP_SP, CI, dt, lac)
-
     return lac
 
   def get_params_sp(self, sm: messaging.SubMaster) -> None:
