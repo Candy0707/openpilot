@@ -1296,6 +1296,30 @@ msgstr ""
 msgid "kph"
 msgstr ""
 
+#: openpilot/selfdrive/ui/mici/layouts/settings/settings.py
+msgid "driving"
+msgstr ""
+
+#: openpilot/selfdrive/ui/mici/layouts/settings/settings.py
+msgid "network"
+msgstr ""
+
+#: openpilot/selfdrive/ui/mici/layouts/settings/settings.py
+msgid "device"
+msgstr ""
+
+#: openpilot/selfdrive/ui/mici/layouts/settings/settings.py
+msgid "software"
+msgstr ""
+
+#: openpilot/selfdrive/ui/mici/layouts/settings/settings.py
+msgid "developer"
+msgstr ""
+
+#: openpilot/selfdrive/ui/mici/layouts/settings/settings.py
+msgid "firehose"
+msgstr ""
+
 #: openpilot/selfdrive/ui/mici/layouts/settings/firehose.py
 msgid "sunnypilot learns to drive by watching humans, like you, drive."
 msgstr ""
@@ -2536,6 +2560,14 @@ msgid "sunnypilot Longitudinal Control must be available and enabled for your ve
 msgstr ""
 
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/vehicle/brands/toyota.py
+msgid "Blind spot status was not detected on this vehicle. If it has blind spot monitors, turn this on to use them."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/vehicle/brands/toyota.py
+msgid "This vehicle already reports blind spot status. Not needed."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/vehicle/brands/toyota.py
 msgid "sunnypilot will not take over control of gas and brakes. Factory Toyota longitudinal control will be used."
 msgstr ""
 
@@ -2545,6 +2577,10 @@ msgstr ""
 
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/vehicle/brands/toyota.py
 msgid "Stop and Go Hack (Alpha)"
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/vehicle/brands/toyota.py
+msgid "Enhanced Blind Spot Monitoring (Alpha)"
 msgstr ""
 
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/vehicle/brands/toyota.py

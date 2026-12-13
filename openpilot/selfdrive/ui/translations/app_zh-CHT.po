@@ -340,6 +340,10 @@ msgstr "大模型無法使用，下次行駛前由 {} 駕駛。"
 msgid "Blendful (Alpha)"
 msgstr "Blendful（Alpha）"
 
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/vehicle/brands/toyota.py
+msgid "Blind spot status was not detected on this vehicle. If it has blind spot monitors, turn this on to use them."
+msgstr "此車輛未偵測到盲點狀態。若車輛配備盲點監測系統，請將其開啟以使用此功能。"
+
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/steering_sub_layouts/lane_change_settings.py
 msgid "Block Lane Change: Road Edge Detection"
 msgstr "阻擋變換車道：路緣偵測"
@@ -1020,6 +1024,10 @@ msgstr "啟用巡航控制時，一併啟用橫向與縱向控制。"
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Engage openpilot"
 msgstr "啟用 openpilot"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/vehicle/brands/toyota.py
+msgid "Enhanced Blind Spot Monitoring (Alpha)"
+msgstr "增強型盲點監測（Alpha 版）"
 
 #: selfdrive/selfdrived/events.py
 msgid "Ensure road ahead is clear"
@@ -2612,6 +2620,10 @@ msgstr "此設定將立即生效。"
 msgid "This setting will take effect once the device enters offroad state."
 msgstr "裝置進入離車狀態後，此設定將會生效。"
 
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/vehicle/brands/toyota.py
+msgid "This vehicle already reports blind spot status. Not needed."
+msgstr "此車輛已提供盲點狀態資訊，無需此功能。"
+
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/osm.py
 msgid ""
 "This will delete ALL downloaded maps\n"
@@ -3028,6 +3040,14 @@ msgstr "僅限自訂模型"
 msgid "default"
 msgstr "預設"
 
+#: openpilot/selfdrive/ui/mici/layouts/settings/settings.py
+msgid "developer"
+msgstr "開發人員"
+
+#: openpilot/selfdrive/ui/mici/layouts/settings/settings.py
+msgid "device"
+msgstr "裝置"
+
 #: openpilot/selfdrive/ui/sunnypilot/mici/layouts/sunnylink.py
 msgid "device id"
 msgstr "裝置 ID"
@@ -3069,6 +3089,10 @@ msgstr "下載中…"
 msgid "driver detected"
 msgstr "已偵測到駕駛"
 
+#: openpilot/selfdrive/ui/mici/layouts/settings/settings.py
+msgid "driving"
+msgstr "駕駛"
+
 #: openpilot/selfdrive/ui/mici/onroad/hud_renderer.py
 msgid "driving personality"
 msgstr "駕駛風格"
@@ -3108,6 +3132,10 @@ msgstr "取得中..."
 #: openpilot/selfdrive/ui/layouts/settings/software.py
 msgid "finalizing update..."
 msgstr "正在完成更新..."
+
+#: openpilot/selfdrive/ui/mici/layouts/settings/settings.py
+msgid "firehose"
+msgstr "firehose"
 
 #: openpilot/system/ui/widgets/network.py
 msgid "for \"{}\""
@@ -3176,6 +3204,10 @@ msgstr "模型"
 #: openpilot/selfdrive/ui/sunnypilot/onroad/speed_renderer.py
 msgid "mph"
 msgstr "mph"
+
+#: openpilot/selfdrive/ui/mici/layouts/settings/settings.py
+msgid "network"
+msgstr "網路"
 
 #: openpilot/selfdrive/ui/layouts/settings/software.py
 msgid "never"
@@ -3351,6 +3383,10 @@ msgstr "小模型"
 #: openpilot/selfdrive/ui/sunnypilot/mici/layouts/models.py
 msgid "small models"
 msgstr "小模型"
+
+#: openpilot/selfdrive/ui/mici/layouts/settings/settings.py
+msgid "software"
+msgstr "軟體"
 
 #: openpilot/selfdrive/ui/sunnypilot/mici/layouts/sunnylink.py
 msgid "sponsor"
