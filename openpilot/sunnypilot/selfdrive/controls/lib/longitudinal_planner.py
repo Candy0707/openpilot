@@ -122,7 +122,7 @@ class LongitudinalPlannerSP:
 
   def update(self, sm: messaging.SubMaster) -> None:
     self.opview_mode = exp_command_mode_from_sm(sm)
-    self.longblend.update()
+    self.longblend.update(sm)
     self._update_curve_speed()
     self.events_sp.clear()
     self.e2e_alerts_helper.update(sm, self.events_sp)
