@@ -133,7 +133,6 @@ class TargetsBase(ABC):
     # ==========================================
     # 比對當前狀態與上一幀的歷史狀態，只要有任何一個發生改變，就觸發記錄
     if self.available != self._prev_available or self.enable != self._prev_enable or self.action != self._prev_action:
-      # 動態取得當前正在執行的子類別名稱 (例如: "DTSC" 或 "PathDeviationMonitor")
       # 這使得所有繼承 TargetsBase 的子類別都能自動擁有正確名稱的 Log，無須重複撰寫
       child_class_name = self.__class__.__name__
 

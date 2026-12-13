@@ -949,10 +949,6 @@ msgstr "啟用手動轉彎偵測"
 msgid "Enable Lane Departure Warnings"
 msgstr "啟用偏離車道警示"
 
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/cruise.py
-msgid "Enable Path Deviation Monitor"
-msgstr "啟用路徑偏移監控(PDM)"
-
 #: openpilot/system/ui/widgets/network.py
 msgid "Enable Roaming"
 msgstr "啟用漫遊"
@@ -1399,10 +1395,6 @@ msgstr "橫向操控測試模式"
 msgid "Lead Departure Alert (Beta)"
 msgstr "前車起步警示 (Beta)"
 
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/cruise.py
-msgid "LeadDepartureSmoother Control"
-msgstr "前車起步平滑控制（LeadDepartureSmoother）"
-
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/steering_sub_layouts/torque_settings.py
 msgid "Less Restrict Settings for Self-Tune (Beta)"
 msgstr "較寬鬆的自動調校設定 (Beta)"
@@ -1447,10 +1439,6 @@ msgstr "程式間通訊速率過低"
 #: selfdrive/selfdrived/events.py
 msgid "Low Memory: Reboot Your Device"
 msgstr "記憶體不足：請重新啟動設備"
-
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/cruise.py
-msgid "Low Speed"
-msgstr "低速用"
 
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/vehicle/brands/tesla.py
 msgid "MADS Screen Activation"
@@ -1677,7 +1665,6 @@ msgstr "線上"
 msgid "OSM"
 msgstr "圖資"
 
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/cruise.py
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/cruise_sub_layouts/speed_limit_settings.py
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/steering_sub_layouts/lane_change_settings.py
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/vehicle/brands/hyundai.py
@@ -1690,10 +1677,6 @@ msgstr "關閉"
 msgid "Off: Disables the Speed Limit functions."
 msgstr "關閉：停用速限相關功能。"
 
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/cruise.py
-msgid "Off: disabled. On: always active. Low Speed: active below 50 km/h, released above 60 km/h."
-msgstr "關閉：停用。開啟：全速域作用。低速用：車速低於 50 km/h 啟用，高於 60 km/h 解除。"
-
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/steering_sub_layouts/torque_settings.py
 msgid "Offline Only"
 msgstr "僅離線"
@@ -1705,10 +1688,6 @@ msgstr "Offroad"
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/device.py
 msgid "Offroad: Device will be in Always Offroad mode after boot/wake-up."
 msgstr "Offroad模式：設備啟動/喚醒後將保持處於Offroad模式。"
-
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/cruise.py
-msgid "On"
-msgstr "開啟"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Once initiated, openpilot will change lanes regardless if another vehicle is present."

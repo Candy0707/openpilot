@@ -100,23 +100,10 @@ class CruiseLayout(Widget):
       button_width=380,
     )
 
-    self.leaddeparturesmoother_toggle = multiple_button_item_sp(
-      title=lambda: tr("LeadDepartureSmoother Control"),
-      description=tr("Off: disabled. On: always active. Low Speed: active below 50 km/h, released above 60 km/h."),
-      buttons=[lambda: tr("Off"), lambda: tr("On"), lambda: tr("Low Speed")],
-      param="LeadDepartureSmoother",
-      button_width=300,
-    )
-
     self.dynamicturnspeedcontroller_toggle = toggle_item_sp(
       title=tr("Enable Dynamic Turn Speed Controller"),
       description=tr(""),
       param="DynamicTurnSpeedController")
-
-    self.pathdeviationmonitor_toggle = toggle_item_sp(
-      title=tr("Enable Path Deviation Monitor"),
-      description=tr(""),
-      param="PathDeviationMonitor")
 
 
     items = [
@@ -130,9 +117,7 @@ class CruiseLayout(Widget):
       self.sla_settings_button,
       self.accelpersonality_toggle,
       self.accelpersonality_mode,
-      self.leaddeparturesmoother_toggle,
       self.dynamicturnspeedcontroller_toggle,
-      self.pathdeviationmonitor_toggle,
     ]
     return items
 

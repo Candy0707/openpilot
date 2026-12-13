@@ -8,6 +8,7 @@ import numpy as np
 
 from openpilot.cereal import messaging, custom
 from opendbc.car import structs
+from opendbc.car.interfaces import ACCEL_MIN, ACCEL_MAX
 from openpilot.common.constants import CV
 from openpilot.selfdrive.car.cruise import V_CRUISE_MAX
 from openpilot.selfdrive.controls.lib.curve_speed import CurveSpeed
@@ -21,8 +22,6 @@ from openpilot.sunnypilot.models.helpers import get_active_bundle
 
 from openpilot.sunnypilot.selfdrive.controls.lib.accel_personality.accel_controller import AccelPersonalityController
 from openpilot.sunnypilot.selfdrive.controls.lib.dynamic_turn_speed_controller.dynamic_turn_speed_controller import DynamicTurnSpeedController
-from openpilot.sunnypilot.selfdrive.controls.lib.path_deviation_monitor.path_deviation_monitor import PathDeviationMonitor
-from openpilot.sunnypilot.selfdrive.controls.lib.lead_departure_smoother.lead_departure_smoother import LeadDepartureSmoother
 from openpilot.sunnypilot.selfdrive.controls.lib.long_blend import LongBlend
 from openpilot.system.opview.common import exp_command_mode_from_sm
 
@@ -49,8 +48,6 @@ class LongitudinalPlannerSP:
     self.source = LongitudinalPlanSource.cruise
     self.e2e_alerts_helper = E2EAlertsHelper()
     self.dtsc = DynamicTurnSpeedController(CP, mpc)
-    self.pdm = PathDeviationMonitor(CP, mpc)
-    self.lds = LeadDepartureSmoother(CP, mpc)
     self.openpilot_longitudinal = CP.openpilotLongitudinalControl
     self.longblend = LongBlend()
     self.opview_mode: str | None = None   # 動態E2E模式-OSM判定：opview 手機的 E2E 指令（cereal opviewIntersection，update() 更新）
@@ -79,10 +76,11 @@ class LongitudinalPlannerSP:
       return self.longblend.get_blend(v_ego, a_target_cruise, a_target_e2e)
     return None
 
-  def get_accel(self, v_ego: float) -> float | None:
+  def get_accel(self, v_ego: float) -> float:
     if self.accel_controller.is_enabled():
       return self.accel_controller.get_max_accel(v_ego)
-    return None
+    else:
+      return ACCEL_MAX
 
   def update_targets(self, sm: messaging.SubMaster, v_ego: float, a_ego: float, v_cruise: float) -> tuple[float, float]:
     CS = sm['carState']
@@ -103,8 +101,6 @@ class LongitudinalPlannerSP:
     self.sla.update(long_enabled, long_override, v_ego, a_ego, v_cruise_cluster, self.resolver.speed_limit,
                     self.resolver.speed_limit_final_last, has_speed_limit, self.resolver.distance, self.events_sp)
     self.dtsc.update_target(sm, v_ego, a_ego, v_cruise)
-    self.pdm.update_target(sm, v_ego, a_ego, v_cruise)
-    self.lds.update_target(sm, v_ego, a_ego, v_cruise)
 
     targets = {
       LongitudinalPlanSource.cruise: (v_cruise, a_ego),
@@ -112,8 +108,7 @@ class LongitudinalPlannerSP:
       LongitudinalPlanSource.sccMap: (self.scc.map.output_v_target, self.scc.map.output_a_target),
       LongitudinalPlanSource.speedLimitAssist: (self.sla.output_v_target, self.sla.output_a_target),
       LongitudinalPlanSource.dtsc: (self.dtsc.output_v_target, self.dtsc.output_a_target),
-      LongitudinalPlanSource.pdm: (self.pdm.output_v_target, self.pdm.output_a_target),
-      LongitudinalPlanSource.lds: (self.lds.output_v_target, self.lds.output_a_target),    }
+      }
 
     self.source = min(targets, key=lambda k: targets[k][0])
     self.output_v_target, self.output_a_target = targets[self.source]
@@ -133,8 +128,6 @@ class LongitudinalPlannerSP:
     self.e2e_alerts_helper.update(sm, self.events_sp)
     self.accel_controller.update(sm)
     self.dtsc.update(sm)
-    self.pdm.update(sm)
-    self.lds.update(sm)
 
   def publish_longitudinal_plan_sp(self, sm: messaging.SubMaster, pm: messaging.PubMaster) -> None:
     plan_sp_send = messaging.new_message('longitudinalPlanSP')

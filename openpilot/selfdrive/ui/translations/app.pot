@@ -1789,7 +1789,6 @@ msgstr ""
 msgid "Display Radar Points and Info."
 msgstr ""
 
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/cruise.py
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/cruise_sub_layouts/speed_limit_settings.py
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/steering_sub_layouts/lane_change_settings.py
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/vehicle/brands/hyundai.py
@@ -2250,15 +2249,7 @@ msgid ""
 msgstr ""
 
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/cruise.py
-msgid "Off: disabled. On: always active. Low Speed: active below 50 km/h, released above 60 km/h."
-msgstr ""
-
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/cruise.py
 msgid "Enable Dynamic Turn Speed Controller"
-msgstr ""
-
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/cruise.py
-msgid "Enable Path Deviation Monitor"
 msgstr ""
 
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/cruise.py
@@ -2280,18 +2271,6 @@ msgstr ""
 
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/cruise.py
 msgid "ECO"
-msgstr ""
-
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/cruise.py
-msgid "LeadDepartureSmoother Control"
-msgstr ""
-
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/cruise.py
-msgid "On"
-msgstr ""
-
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/cruise.py
-msgid "Low Speed"
 msgstr ""
 
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/display.py

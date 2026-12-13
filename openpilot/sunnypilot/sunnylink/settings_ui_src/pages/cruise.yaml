@@ -71,29 +71,11 @@ sections:
       - type: param
         key: AccelPersonalityEnabled
         equals: true
-  - key: LeadDepartureSmoother
-    widget: multiple_button
-    title: LeadDepartureSmoother Control
-    description: Rate-limits the cruise target speed with a constant-acceleration profile when the lead car pulls away or
-      you close in, so speed rises and falls smoothly. Off disables it, On keeps it active at all speeds, Low Speed
-      activates it below 50 km/h and releases it above 60 km/h.
-    options:
-    - value: 0
-      label: 'Off'
-    - value: 1
-      label: 'On'
-    - value: 2
-      label: Low Speed
   - key: DynamicTurnSpeedController
     widget: toggle
     title: Enable Dynamic Turn Speed Controller (DTSC)
     description: Slows down before curves using the driving model's predicted path (curvature and lateral G at the apex),
       without relying on map data.
-  - key: PathDeviationMonitor
-    widget: toggle
-    title: Enable Path Deviation Monitor (PDM)
-    description: Monitors whether the car's actual heading follows the model's planned path and smoothly slows down on understeer,
-      slip or an unsignalled swerve. A turn signal is treated as intentional.
 - id: custom_acc_increments
   title: Custom ACC Speed Intervals
   description: ''
