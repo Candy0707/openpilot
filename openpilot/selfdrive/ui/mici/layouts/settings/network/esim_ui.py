@@ -140,7 +140,7 @@ class InstallingProfileDialog(BigDialog):
   DOT_STEP = 0.6
 
   def __init__(self):
-    super().__init__("installing profile", "please wait...")
+    super().__init__(tr("installing profile"), tr("please wait..."))
     self._show_time = 0.0
 
   def show_event(self):
@@ -319,7 +319,7 @@ class EsimUI(NavScroller):
     self._cellular_manager = cellular_manager
     self._profiles_enabled = profiles_enabled
 
-    self._add_profile_btn = BigButton("add profile", "scan QR code")
+    self._add_profile_btn = BigButton(tr("add profile"), tr("scan QR code"))
     self._add_profile_btn.set_click_callback(self._on_add_profile)
     self._scroller.add_widget(self._add_profile_btn)
     self._installing_dialog: InstallingProfileDialog | None = None
@@ -388,7 +388,7 @@ class EsimUI(NavScroller):
     gui_app.push_widget(QRScannerDialog(on_qr_detected=self._on_qr_scanned))
 
   def _on_qr_scanned(self, lpa_code: str):
-    dlg = BigInputDialog("enter a nickname...", text_validator=lambda text: bool(text.strip()),
+    dlg = BigInputDialog(tr("enter a nickname..."), text_validator=lambda text: bool(text.strip()),
                          confirm_callback=lambda nickname: self._download_profile(lpa_code, nickname))
     gui_app.push_widget(dlg)
 

@@ -78,13 +78,13 @@ class DMBadFaceDetected(NavScroller):
   def __init__(self):
     super().__init__()
 
-    back_button = BigPillButton("back")
+    back_button = BigPillButton(tr("back"))
     back_button.set_click_callback(self.dismiss)
 
     self._scroller.add_widgets([
-      GreyBigButton("looking for driver", "make sure comma\nfour can see your face",
+      GreyBigButton(tr("looking for driver"), tr("make sure comma\nfour can see your face"),
                     gui_app.texture("icons_mici/setup/orange_dm.png", 64, 64)),
-      GreyBigButton("", "Remount if your face is blocked, or driver monitoring has difficulty tracking your face."),
+      GreyBigButton(tr(""), tr("Remount if your face is blocked, or driver monitoring has difficulty tracking your face.")),
       back_button,
     ])
 
@@ -225,16 +225,16 @@ class TrainingGuideRecordFront(NavScroller):
       ui_state.params.put_bool("RecordFront", False)
       continue_callback()
 
-    self._accept_button = BigConfirmationCircleButton("allow data uploading", gui_app.texture("icons_mici/setup/driver_monitoring/dm_check.png", 64, 64),
+    self._accept_button = BigConfirmationCircleButton(tr("allow data uploading"), gui_app.texture("icons_mici/setup/driver_monitoring/dm_check.png", 64, 64),
                                                       on_accept, exit_on_confirm=False)
 
-    self._decline_button = BigConfirmationCircleButton("no, don't upload", gui_app.texture("icons_mici/setup/cancel.png", 64, 64), on_decline,
+    self._decline_button = BigConfirmationCircleButton(tr("no, don't upload"), gui_app.texture("icons_mici/setup/cancel.png", 64, 64), on_decline,
                                                        exit_on_confirm=False)
 
     self._scroller.add_widgets([
-      GreyBigButton("driver camera data", "do you want to share video data for training?",
+      GreyBigButton(tr("driver camera data"), tr("do you want to share video data for training?"),
                     gui_app.texture("icons_mici/setup/green_dm.png", 64, 64)),
-      GreyBigButton("", "Sharing your data with comma helps improve openpilot and sunnypilot for everyone."),
+      GreyBigButton(tr(""), tr("Sharing your data with comma helps improve openpilot and sunnypilot for everyone.")),
       self._accept_button,
       self._decline_button,
     ])
@@ -244,17 +244,17 @@ class TrainingGuideAttentionNotice(Scroller):
   def __init__(self, continue_callback: Callable[[], None]):
     super().__init__()
 
-    continue_button = BigPillButton("next")
+    continue_button = BigPillButton(tr("next"))
     continue_button.set_click_callback(continue_callback)
 
     self._scroller.add_widgets([
-      GreyBigButton("welcome to sunnypilot", "scroll to continue",
+      GreyBigButton(tr("welcome to sunnypilot"), tr("scroll to continue"),
                     gui_app.texture("icons_mici/setup/green_info.png", 64, 64)),
-      GreyBigButton("", "sunnypilot is a driver assistance system."),
-      GreyBigButton("", "It can assist with steering, accelerating, and braking."),
-      GreyBigButton("", "It works with an attentive driver, not without one. You must be ready to take over at all times."),
-      GreyBigButton("", "sunnypilot is not a self-driving car. You are fully responsible for driving the car.",
-                    underline="not a self-driving car"),
+      GreyBigButton(tr(""), tr("sunnypilot is a driver assistance system.")),
+      GreyBigButton(tr(""), tr("It can assist with steering, accelerating, and braking.")),
+      GreyBigButton(tr(""), tr("It works with an attentive driver, not without one. You must be ready to take over at all times.")),
+      GreyBigButton(tr(""), tr("sunnypilot is not a self-driving car. You are fully responsible for driving the car."),
+                    underline=tr("not a self-driving car")),
       continue_button,
     ])
 
@@ -263,18 +263,18 @@ class TrainingGuideEngage(NavScroller):
   def __init__(self, continue_callback: Callable[[], None]):
     super().__init__()
 
-    continue_button = BigPillButton("next")
+    continue_button = BigPillButton(tr("next"))
     continue_button.set_click_callback(continue_callback)
 
     self._scroller.add_widgets([
-      GreyBigButton("engaging\nsunnypilot", "scroll to continue",
+      GreyBigButton(tr("engaging\nsunnypilot"), tr("scroll to continue"),
                     gui_app.texture("icons_mici/wheel.png", 64, 64)),
-      GreyBigButton("", "Engage sunnypilot with your cruise control buttons.",
+      GreyBigButton(tr(""), tr("Engage sunnypilot with your cruise control buttons."),
                     gui_app.texture("icons_mici/offroad_alerts/green_wheel.png", 64, 64)),
-      GreyBigButton("", "While engaged, you can override the accelerator and steering at any time."),
-      GreyBigButton("", "Disengage at any time by pressing the brake or your car's cancel button."),
-      GreyBigButton("", "See your car's manual for info and limits that may apply."),
-      GreyBigButton("read more about openpilot limitations", "swipe for QR code",
+      GreyBigButton(tr(""), tr("While engaged, you can override the accelerator and steering at any time.")),
+      GreyBigButton(tr(""), tr("Disengage at any time by pressing the brake or your car's cancel button.")),
+      GreyBigButton(tr(""), tr("See your car's manual for info and limits that may apply.")),
+      GreyBigButton(tr("read more about openpilot limitations"), tr("swipe for QR code"),
                     gui_app.texture("icons_mici/setup/small_slider/slider_arrow.png", 64, 56, flip_x=True)),
       QRCodeWidget("https://docs.comma.ai/limitations"),
       continue_button,
@@ -285,15 +285,15 @@ class TrainingGuideLaneChange(NavScroller):
   def __init__(self, continue_callback: Callable[[], None]):
     super().__init__()
 
-    continue_button = BigPillButton("next")
+    continue_button = BigPillButton(tr("next"))
     continue_button.set_click_callback(continue_callback)
 
     self._scroller.add_widgets([
-      GreyBigButton("changing\nlanes", "scroll to continue",
+      GreyBigButton(tr("changing\nlanes"), tr("scroll to continue"),
                     gui_app.texture("icons_mici/onroad/turn_signal_left.png", 69, 64, flip_x=True)),
-      GreyBigButton("", "sunnypilot can perform assisted lane changes."),
-      GreyBigButton("", "Above 20 mph (32 km/h), signal and nudge the wheel to initiate."),
-      GreyBigButton("", "Check the lane is clear. Once started, sunnypilot won't stop for other cars.",
+      GreyBigButton(tr(""), tr("sunnypilot can perform assisted lane changes.")),
+      GreyBigButton(tr(""), tr("Above 20 mph (32 km/h), signal and nudge the wheel to initiate.")),
+      GreyBigButton(tr(""), tr("Check the lane is clear. Once started, sunnypilot won't stop for other cars."),
                     gui_app.texture("icons_mici/onroad/blind_spot_left.png", 64, 64)),
       continue_button,
     ])
@@ -303,16 +303,16 @@ class TrainingGuideMaxSpeed(NavScroller):
   def __init__(self, continue_callback: Callable[[], None]):
     super().__init__()
 
-    continue_button = BigPillButton("next")
+    continue_button = BigPillButton(tr("next"))
     continue_button.set_click_callback(continue_callback)
 
     self._scroller.add_widgets([
-      GreyBigButton("sunnypilot adaptive cruise control", "scroll to continue",
+      GreyBigButton(tr("sunnypilot adaptive cruise control"), tr("scroll to continue"),
                     gui_app.texture("icons_mici/longitudinal/speed_dial.png", 75, 64)),
-      GreyBigButton("", "On certain supported cars, sunnypilot controls your speed."),
-      GreyBigButton("", "sunnypilot uses your set speed as a maximum, not a target speed to drive."),
-      GreyBigButton("", "It can slow for curves, stop for stop signs, stop for red lights, and more."),
-      GreyBigButton("", "Adjust the max speed using your cruise control buttons."),
+      GreyBigButton(tr(""), tr("On certain supported cars, sunnypilot controls your speed.")),
+      GreyBigButton(tr(""), tr("sunnypilot uses your set speed as a maximum, not a target speed to drive.")),
+      GreyBigButton(tr(""), tr("It can slow for curves, stop for stop signs, stop for red lights, and more.")),
+      GreyBigButton(tr(""), tr("Adjust the max speed using your cruise control buttons.")),
       continue_button,
     ])
 
@@ -361,17 +361,17 @@ class TermsPage(Scroller):
   def __init__(self, on_accept, on_decline):
     super().__init__()
 
-    self._accept_button = BigConfirmationCircleButton("accept\nterms", gui_app.texture("icons_mici/setup/driver_monitoring/dm_check.png", 64, 64), on_accept)
-    self._decline_button = BigConfirmationCircleButton("decline &\nuninstall", gui_app.texture("icons_mici/setup/cancel.png", 64, 64), on_decline,
+    self._accept_button = BigConfirmationCircleButton(tr("accept\nterms"), gui_app.texture("icons_mici/setup/driver_monitoring/dm_check.png", 64, 64), on_accept)
+    self._decline_button = BigConfirmationCircleButton(tr("decline &\nuninstall"), gui_app.texture("icons_mici/setup/cancel.png", 64, 64), on_decline,
                                                        red=True, exit_on_confirm=False)
 
-    self._terms_header = GreyBigButton("terms of\nservice", "scroll to continue",
+    self._terms_header = GreyBigButton(tr("terms of\nservice"), tr("scroll to continue"),
                                        gui_app.texture("icons_mici/setup/green_info.png", 64, 64))
-    self._must_accept_card = GreyBigButton("", "You must accept the Terms of Service to use sunnypilot.")
+    self._must_accept_card = GreyBigButton(tr(""), tr("You must accept the Terms of Service to use sunnypilot."))
 
     self._scroller.add_widgets([
       self._terms_header,
-      GreyBigButton("swipe for QR code", "or go to https://sunnypilot.ai/terms",
+      GreyBigButton(tr("swipe for QR code"), tr("or go to https://sunnypilot.ai/terms"),
                     gui_app.texture("icons_mici/setup/small_slider/slider_arrow.png", 64, 56, flip_x=True)),
       QRCodeWidget("https://sunnypilot.ai/terms"),
       self._must_accept_card,
