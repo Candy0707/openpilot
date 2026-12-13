@@ -312,6 +312,13 @@
           "id": "torque",
           "title": "Torque Control",
           "description": "Steering torque tuning and lateral control method",
+          "enablement": [
+            {
+              "type": "capability",
+              "field": "torque_allowed",
+              "equals": true
+            }
+          ],
           "items": [
             {
               "key": "EnforceTorqueControl",
@@ -328,6 +335,11 @@
               "enablement": [
                 {
                   "type": "offroad_only"
+                },
+                {
+                  "type": "capability",
+                  "field": "torque_allowed",
+                  "equals": true
                 },
                 {
                   "type": "param",
@@ -613,7 +625,14 @@
               "key": "LongBlend",
               "widget": "toggle",
               "title": "LongBlend (Alpha)",
-              "description": "LongBlend (Alpha)"
+              "description": "LongBlend (Alpha)",
+              "enablement": [
+                {
+                  "type": "capability",
+                  "field": "has_longitudinal_control",
+                  "equals": true
+                }
+              ]
             },
             {
               "key": "DisengageOnAccelerator",
@@ -638,6 +657,13 @@
                 {
                   "value": 2,
                   "label": "Relaxed"
+                }
+              ],
+              "enablement": [
+                {
+                  "type": "capability",
+                  "field": "has_longitudinal_control",
+                  "equals": true
                 }
               ]
             },
@@ -669,7 +695,7 @@
           ]
         },
         {
-          "id": "fork_longitudinal",
+          "id": "custom_longitudinal_controls",
           "title": "Custom Longitudinal Controls",
           "description": "Fork longitudinal features. Re-read about once per second, so changes apply while driving.",
           "items": [
@@ -723,6 +749,34 @@
           "enablement": [
             {
               "type": "offroad_only"
+            },
+            {
+              "type": "any",
+              "conditions": [
+                {
+                  "type": "all",
+                  "conditions": [
+                    {
+                      "type": "capability",
+                      "field": "has_longitudinal_control",
+                      "equals": true
+                    },
+                    {
+                      "type": "not",
+                      "condition": {
+                        "type": "capability",
+                        "field": "pcm_cruise",
+                        "equals": true
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "capability",
+                  "field": "has_icbm",
+                  "equals": true
+                }
+              ]
             }
           ],
           "items": [
@@ -733,6 +787,34 @@
               "enablement": [
                 {
                   "type": "offroad_only"
+                },
+                {
+                  "type": "any",
+                  "conditions": [
+                    {
+                      "type": "all",
+                      "conditions": [
+                        {
+                          "type": "capability",
+                          "field": "has_longitudinal_control",
+                          "equals": true
+                        },
+                        {
+                          "type": "not",
+                          "condition": {
+                            "type": "capability",
+                            "field": "pcm_cruise",
+                            "equals": true
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "capability",
+                      "field": "has_icbm",
+                      "equals": true
+                    }
+                  ]
                 }
               ]
             }
@@ -814,6 +896,21 @@
                       "value": 3,
                       "label": "Assist",
                       "enablement": [
+                        {
+                          "type": "any",
+                          "conditions": [
+                            {
+                              "type": "capability",
+                              "field": "has_longitudinal_control",
+                              "equals": true
+                            },
+                            {
+                              "type": "capability",
+                              "field": "has_icbm",
+                              "equals": true
+                            }
+                          ]
+                        },
                         {
                           "type": "not",
                           "condition": {
@@ -918,18 +1015,103 @@
           "id": "smart_cruise",
           "title": "Smart Cruise Control",
           "description": "",
+          "enablement": [
+            {
+              "type": "any",
+              "conditions": [
+                {
+                  "type": "capability",
+                  "field": "has_longitudinal_control",
+                  "equals": true
+                },
+                {
+                  "type": "capability",
+                  "field": "has_icbm",
+                  "equals": true
+                }
+              ]
+            }
+          ],
           "items": [
             {
               "key": "SmartCruiseControlVision",
               "widget": "toggle",
               "title": "Vision",
-              "description": "Use vision path predictions to estimate the appropriate speed to drive through turns ahead."
+              "description": "Use vision path predictions to estimate the appropriate speed to drive through turns ahead.",
+              "visibility": [
+                {
+                  "type": "any",
+                  "conditions": [
+                    {
+                      "type": "capability",
+                      "field": "has_longitudinal_control",
+                      "equals": true
+                    },
+                    {
+                      "type": "capability",
+                      "field": "has_icbm",
+                      "equals": true
+                    }
+                  ]
+                }
+              ],
+              "enablement": [
+                {
+                  "type": "any",
+                  "conditions": [
+                    {
+                      "type": "capability",
+                      "field": "has_longitudinal_control",
+                      "equals": true
+                    },
+                    {
+                      "type": "capability",
+                      "field": "has_icbm",
+                      "equals": true
+                    }
+                  ]
+                }
+              ]
             },
             {
               "key": "SmartCruiseControlMap",
               "widget": "toggle",
               "title": "Map",
-              "description": "Use map data to estimate the appropriate speed to drive through turns ahead."
+              "description": "Use map data to estimate the appropriate speed to drive through turns ahead.",
+              "visibility": [
+                {
+                  "type": "any",
+                  "conditions": [
+                    {
+                      "type": "capability",
+                      "field": "has_longitudinal_control",
+                      "equals": true
+                    },
+                    {
+                      "type": "capability",
+                      "field": "has_icbm",
+                      "equals": true
+                    }
+                  ]
+                }
+              ],
+              "enablement": [
+                {
+                  "type": "any",
+                  "conditions": [
+                    {
+                      "type": "capability",
+                      "field": "has_longitudinal_control",
+                      "equals": true
+                    },
+                    {
+                      "type": "capability",
+                      "field": "has_icbm",
+                      "equals": true
+                    }
+                  ]
+                }
+              ]
             }
           ]
         }
@@ -1362,6 +1544,13 @@
                     "field": "device_type",
                     "equals": "mici"
                   }
+                }
+              ],
+              "enablement": [
+                {
+                  "type": "capability",
+                  "field": "has_longitudinal_control",
+                  "equals": true
                 }
               ]
             }
@@ -1843,6 +2032,11 @@
               "enablement": [
                 {
                   "type": "not_engaged"
+                },
+                {
+                  "type": "capability",
+                  "field": "has_longitudinal_control",
+                  "equals": true
                 }
               ]
             }
@@ -2053,6 +2247,11 @@
                   "type": "offroad_only"
                 },
                 {
+                  "type": "capability",
+                  "field": "torque_allowed",
+                  "equals": true
+                },
+                {
                   "type": "param",
                   "key": "EnforceTorqueControl",
                   "equals": false
@@ -2126,6 +2325,11 @@
           "enablement": [
             {
               "type": "offroad_only"
+            },
+            {
+              "type": "capability",
+              "field": "has_longitudinal_control",
+              "equals": true
             }
           ]
         }
@@ -2246,9 +2450,58 @@
               "type": "not_engaged"
             },
             {
+              "type": "capability",
+              "field": "has_longitudinal_control",
+              "equals": true
+            },
+            {
               "type": "param",
               "key": "ToyotaEnforceStockLongitudinal",
               "equals": false
+            }
+          ]
+        },
+        {
+          "key": "ToyotaEnhancedBsm",
+          "widget": "toggle",
+          "needs_onroad_cycle": true,
+          "title": "Enhanced Blind Spot Monitoring (Alpha)",
+          "description": "sunnypilot will read blind spot status directly from the blind spot sensors, for vehicles that don't report it otherwise. Works above 7 mph (11 km/h). This is an alpha feature. Use at your own risk.",
+          "enablement": [
+            {
+              "type": "not_engaged"
+            },
+            {
+              "type": "capability",
+              "field": "toyota_enhanced_bsm_available",
+              "equals": true
+            }
+          ]
+        },
+        {
+          "key": "ToyotaTSS2Smooth",
+          "widget": "toggle",
+          "needs_onroad_cycle": true,
+          "title": "TSS2 Smooth Longitudinal (Alpha)",
+          "description": "Enable smoother longitudinal control for TSS2 vehicles. Uses a custom speed-dependent integral gain curve for smoother traffic driving.",
+          "enablement": [
+            {
+              "type": "not_engaged"
+            },
+            {
+              "type": "capability",
+              "field": "has_longitudinal_control",
+              "equals": true
+            },
+            {
+              "type": "param",
+              "key": "ToyotaEnforceStockLongitudinal",
+              "equals": false
+            },
+            {
+              "type": "capability",
+              "field": "toyota_tss2",
+              "equals": true
             }
           ]
         },
@@ -2275,33 +2528,6 @@
           "enablement": [
             {
               "type": "not_engaged"
-            },
-            {
-              "type": "capability",
-              "field": "toyota_tss2",
-              "equals": true
-            }
-          ]
-        },
-        {
-          "key": "ToyotaTSS2Smooth",
-          "widget": "toggle",
-          "needs_onroad_cycle": true,
-          "title": "TSS2 Smooth Longitudinal (Alpha)",
-          "description": "Enable smoother longitudinal control for TSS2 vehicles. Uses a custom speed-dependent integral gain curve for smoother traffic driving.",
-          "enablement": [
-            {
-              "type": "not_engaged"
-            },
-            {
-              "type": "capability",
-              "field": "has_longitudinal_control",
-              "equals": true
-            },
-            {
-              "type": "param",
-              "key": "ToyotaEnforceStockLongitudinal",
-              "equals": false
             },
             {
               "type": "capability",

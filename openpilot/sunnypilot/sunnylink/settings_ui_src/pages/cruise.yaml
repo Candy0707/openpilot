@@ -46,7 +46,7 @@ sections:
         type: capability
         field: has_longitudinal_control
         equals: true
-- id: fork_longitudinal
+- id: custom_longitudinal_controls
   title: Custom Longitudinal Controls
   description: Fork longitudinal features. Re-read about once per second, so changes apply while driving.
   items:
