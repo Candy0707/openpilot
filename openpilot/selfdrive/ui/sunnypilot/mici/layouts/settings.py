@@ -40,7 +40,7 @@ class SettingsLayoutSP(OP.SettingsLayout):
     # 開發者頁換成 sunnypilot 版（多了「啟用 opview」）。以按鈕文字找，不依賴位置
     developer_panel = DeveloperLayoutMiciSP()
     for item in self._scroller._items:
-      if getattr(item, "text", None) == "developer":
+      if getattr(item, "text", None) == tr("developer"):
         item.set_click_callback(lambda: gui_app.push_widget(developer_panel))
 
     self.icon_offroad_enable = gui_app.texture("../../sunnypilot/selfdrive/assets/icons_mici/always_offroad.png", BIG_ICON_SIZE,
