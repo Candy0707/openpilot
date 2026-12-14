@@ -75,7 +75,7 @@ def get_jerk_factor(personality=log.LongitudinalPersonality.standard):
 
 def get_T_FOLLOW(personality=log.LongitudinalPersonality.standard):
   if personality in (log.LongitudinalPersonality.relaxed, log.LongitudinalPersonality.standard):
-    return 1.45
+    return 1.65
   elif personality==log.LongitudinalPersonality.aggressive:
     return 1.25
   else:
