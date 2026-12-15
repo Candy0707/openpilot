@@ -76,6 +76,44 @@ sections:
     title: Enable Dynamic Turn Speed Controller (DTSC)
     description: Slows down before curves using the driving model's predicted path (curvature and lateral G at the apex),
       without relying on map data.
+- id: osm_e2e
+  title: 動態E2E（OSM 號誌判定）
+  description: comma 端用本機 GPS＋EKF 融合定位與 OpenStreetMap 號誌 / 道路資料比對，接近路口號誌、行人穿越號誌、平交道前切換成 E2E，通過 10 m
+    後交回。不使用相機號誌偵測。僅限台灣；與 opview 並用時任一方要求 E2E 就切換。
+  items:
+  - key: OsmE2eEnabled
+    widget: toggle
+    title: 啟用動態E2E（OSM 號誌判定）
+    description: 車速 80 km/h 以上不介入（省道上的號誌為 90 km/h）。上下重疊道路先用 EKF 高度判斷高架 / 平面，仍分不出來時 70 km/h
+      以下照最近路口切換。需要先下載號誌資料。
+    sub_items:
+    - key: OsmE2eEnterProfile
+      widget: multiple_button
+      title: 路口號誌 E2E 切換距離
+      description: 依車速 40～90 km/h 調整。短：30～150 m、中：40～160 m、長：50～170 m。
+      options:
+      - value: 0
+        label: 短
+      - value: 1
+        label: 中
+      - value: 2
+        label: 長
+      enablement:
+      - type: param
+        key: OsmE2eEnabled
+        equals: true
+  - key: OsmE2eDataDesc
+    widget: info
+    title: 號誌資料
+    description: OSM 資料日期、最後檢查時間與更新狀態（資料來源 opview-osm，每月更新，約 25 MB）。
+  - key: OsmE2eUpdateNow
+    widget: toggle
+    title: 立即檢查更新號誌資料
+    description: 打開後裝置會馬上檢查並下載最新資料，開始後自動關閉。
+  - key: OsmE2eAutoUpdate
+    widget: toggle
+    title: 自動更新號誌資料
+    description: 熄火時每天檢查一次是否有新的號誌資料。
 - id: custom_acc_increments
   title: Custom ACC Speed Intervals
   description: ''

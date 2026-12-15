@@ -743,6 +743,66 @@
           ]
         },
         {
+          "id": "osm_e2e",
+          "title": "\u52d5\u614bE2E\uff08OSM \u865f\u8a8c\u5224\u5b9a\uff09",
+          "description": "comma \u7aef\u7528\u672c\u6a5f GPS\uff0bEKF \u878d\u5408\u5b9a\u4f4d\u8207 OpenStreetMap \u865f\u8a8c / \u9053\u8def\u8cc7\u6599\u6bd4\u5c0d\uff0c\u63a5\u8fd1\u8def\u53e3\u865f\u8a8c\u3001\u884c\u4eba\u7a7f\u8d8a\u865f\u8a8c\u3001\u5e73\u4ea4\u9053\u524d\u5207\u63db\u6210 E2E\uff0c\u901a\u904e 10 m \u5f8c\u4ea4\u56de\u3002\u4e0d\u4f7f\u7528\u76f8\u6a5f\u865f\u8a8c\u5075\u6e2c\u3002\u50c5\u9650\u53f0\u7063\uff1b\u8207 opview \u4e26\u7528\u6642\u4efb\u4e00\u65b9\u8981\u6c42 E2E \u5c31\u5207\u63db\u3002",
+          "items": [
+            {
+              "key": "OsmE2eEnabled",
+              "widget": "toggle",
+              "title": "\u555f\u7528\u52d5\u614bE2E\uff08OSM \u865f\u8a8c\u5224\u5b9a\uff09",
+              "description": "\u8eca\u901f 80 km/h \u4ee5\u4e0a\u4e0d\u4ecb\u5165\uff08\u7701\u9053\u4e0a\u7684\u865f\u8a8c\u70ba 90 km/h\uff09\u3002\u4e0a\u4e0b\u91cd\u758a\u9053\u8def\u5148\u7528 EKF \u9ad8\u5ea6\u5224\u65b7\u9ad8\u67b6 / \u5e73\u9762\uff0c\u4ecd\u5206\u4e0d\u51fa\u4f86\u6642 70 km/h \u4ee5\u4e0b\u7167\u6700\u8fd1\u8def\u53e3\u5207\u63db\u3002\u9700\u8981\u5148\u4e0b\u8f09\u865f\u8a8c\u8cc7\u6599\u3002",
+              "sub_items": [
+                {
+                  "key": "OsmE2eEnterProfile",
+                  "widget": "multiple_button",
+                  "title": "\u8def\u53e3\u865f\u8a8c E2E \u5207\u63db\u8ddd\u96e2",
+                  "description": "\u4f9d\u8eca\u901f 40\uff5e90 km/h \u8abf\u6574\u3002\u77ed\uff1a30\uff5e150 m\u3001\u4e2d\uff1a40\uff5e160 m\u3001\u9577\uff1a50\uff5e170 m\u3002",
+                  "options": [
+                    {
+                      "value": 0,
+                      "label": "\u77ed"
+                    },
+                    {
+                      "value": 1,
+                      "label": "\u4e2d"
+                    },
+                    {
+                      "value": 2,
+                      "label": "\u9577"
+                    }
+                  ],
+                  "enablement": [
+                    {
+                      "type": "param",
+                      "key": "OsmE2eEnabled",
+                      "equals": true
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "OsmE2eDataDesc",
+              "widget": "info",
+              "title": "\u865f\u8a8c\u8cc7\u6599",
+              "description": "OSM \u8cc7\u6599\u65e5\u671f\u3001\u6700\u5f8c\u6aa2\u67e5\u6642\u9593\u8207\u66f4\u65b0\u72c0\u614b\uff08\u8cc7\u6599\u4f86\u6e90 opview-osm\uff0c\u6bcf\u6708\u66f4\u65b0\uff0c\u7d04 25 MB\uff09\u3002"
+            },
+            {
+              "key": "OsmE2eUpdateNow",
+              "widget": "toggle",
+              "title": "\u7acb\u5373\u6aa2\u67e5\u66f4\u65b0\u865f\u8a8c\u8cc7\u6599",
+              "description": "\u6253\u958b\u5f8c\u88dd\u7f6e\u6703\u99ac\u4e0a\u6aa2\u67e5\u4e26\u4e0b\u8f09\u6700\u65b0\u8cc7\u6599\uff0c\u958b\u59cb\u5f8c\u81ea\u52d5\u95dc\u9589\u3002"
+            },
+            {
+              "key": "OsmE2eAutoUpdate",
+              "widget": "toggle",
+              "title": "\u81ea\u52d5\u66f4\u65b0\u865f\u8a8c\u8cc7\u6599",
+              "description": "\u7184\u706b\u6642\u6bcf\u5929\u6aa2\u67e5\u4e00\u6b21\u662f\u5426\u6709\u65b0\u7684\u865f\u8a8c\u8cc7\u6599\u3002"
+            }
+          ]
+        },
+        {
           "id": "custom_acc_increments",
           "title": "Custom ACC Speed Intervals",
           "description": "",

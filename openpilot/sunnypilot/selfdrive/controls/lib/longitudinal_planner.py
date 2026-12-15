@@ -24,6 +24,7 @@ from openpilot.sunnypilot.selfdrive.controls.lib.accel_personality.accel_control
 from openpilot.sunnypilot.selfdrive.controls.lib.dynamic_turn_speed_controller.dynamic_turn_speed_controller import DynamicTurnSpeedController
 from openpilot.sunnypilot.selfdrive.controls.lib.long_blend import LongBlend
 from openpilot.system.opview.common import exp_command_mode_from_sm
+from openpilot.sunnypilot.osm_e2e.planner import merge_modes, osm_e2e_mode_from_sm
 
 LongitudinalPlanSource = custom.LongitudinalPlanSP.LongitudinalPlanSource
 
@@ -51,6 +52,7 @@ class LongitudinalPlannerSP:
     self.openpilot_longitudinal = CP.openpilotLongitudinalControl
     self.longblend = LongBlend()
     self.opview_mode: str | None = None   # 動態E2E模式-OSM判定：opview 手機的 E2E 指令（cereal opviewIntersection，update() 更新）
+    self.osm_e2e_mode: str | None = None  # 動態E2E（OSM 號誌判定）comma 端 osm_e2ed 的指令（cereal osmE2E，2026-12-15）
 
     self.output_v_target = 0.
     self.output_a_target = 0.
@@ -121,7 +123,9 @@ class LongitudinalPlannerSP:
       self.curve_speed = NoCurveSpeed() if scc_curves else CurveSpeed(self.dt)
 
   def update(self, sm: messaging.SubMaster) -> None:
-    self.opview_mode = exp_command_mode_from_sm(sm)
+    # 動態E2E：opview 手機（opviewIntersection）與 comma 端 osm_e2ed（osmE2E，2026-12-15）任一方要 E2E 就 E2E
+    self.osm_e2e_mode = osm_e2e_mode_from_sm(sm)
+    self.opview_mode = merge_modes(exp_command_mode_from_sm(sm), self.osm_e2e_mode)
     self.longblend.update(sm)
     self._update_curve_speed()
     self.events_sp.clear()

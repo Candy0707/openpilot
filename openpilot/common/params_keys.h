@@ -287,6 +287,16 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"OsmDbUpdatesCheck", {CLEAR_ON_MANAGER_START, BOOL}},  // mapd database update happens with device ON, reset on boot
     {"OSMDownloadBounds", {PERSISTENT, STRING}},
     {"OsmDownloadedDate", {PERSISTENT, STRING, "0.0"}},
+    // 動態E2E（OSM 號誌判定）comma 端（2026-12-15，sunnypilot/osm_e2e）
+    {"OsmE2eEnabled", {PERSISTENT | BACKUP, BOOL, "0"}},
+    {"OsmE2eEnterProfile", {PERSISTENT | BACKUP, INT, "1"}},  // 0 短 / 1 中 / 2 長
+    {"OsmE2eAutoUpdate", {PERSISTENT | BACKUP, BOOL, "1"}},
+    {"OsmE2eRepo", {PERSISTENT | BACKUP, STRING, "herizon1054/opview-osm"}},
+    {"OsmE2eUpdateNow", {CLEAR_ON_MANAGER_START, BOOL, "0"}},
+    {"OsmE2eStatus", {PERSISTENT, JSON}},
+    {"OsmE2eDataInfo", {PERSISTENT, JSON}},
+    {"OsmE2eLastCheck", {PERSISTENT, STRING}},
+    {"OsmE2eDataDesc", {PERSISTENT, STRING}},
     {"OSMDownloadLocations", {PERSISTENT, JSON}},
     {"OSMDownloadProgress", {CLEAR_ON_MANAGER_START, JSON}},
     {"OsmLocal", {PERSISTENT, BOOL}},

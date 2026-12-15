@@ -17,18 +17,45 @@ from openpilot.selfdrive.ui.ui_state import device, ui_state
 from openpilot.selfdrive.ui.layouts.settings.software import time_ago
 from openpilot.common.hardware.hw import Paths
 from openpilot.system.ui.lib.application import gui_app
-from openpilot.system.ui.lib.multilang import tr
+from openpilot.system.ui.lib.multilang import tr, tr_noop
 from openpilot.system.ui.widgets import DialogResult, Widget
 from openpilot.system.ui.widgets.confirm_dialog import ConfirmDialog
 from openpilot.system.ui.widgets.list_view import text_item
 from openpilot.system.ui.widgets.scroller_tici import Scroller
 
 from openpilot.system.ui.sunnypilot.lib.utils import NoElideButtonAction
-from openpilot.system.ui.sunnypilot.widgets.list_view import ListItemSP
+from openpilot.system.ui.sunnypilot.widgets.list_view import ListItemSP, multiple_button_item_sp, toggle_item_sp
 from openpilot.system.ui.sunnypilot.widgets.tree_dialog import TreeFolder, TreeNode, TreeOptionDialog
 from openpilot.system.ui.sunnypilot.widgets.progress_bar import progress_item
 
 MAP_PATH = Path(Paths.mapd_root()) / "offline"
+E2E_PATH = Path(Paths.mapd_root()) / "e2e"   # 動態E2E 的號誌＋道路資料（sunnypilot/osm_e2e/data.py）
+
+# 動態E2E（OSM 號誌判定）comma 端（2026-12-15）
+E2E_DESC = tr_noop("Before traffic signals, pedestrian signals and railway crossings mapped in OpenStreetMap, switch to " +
+                   "end-to-end (E2E) longitudinal control, and hand back after passing them. Uses this device's GPS fused " +
+                   "with the vehicle sensors (EKF), including altitude to tell elevated roads from surface roads. " +
+                   "No camera signal detection. Taiwan only. Not active at 80 km/h or faster (90 km/h for signals on " +
+                   "provincial roads). Works together with opview: E2E if either asks for it.")
+E2E_DIST_DESC = tr_noop("How far before a signal to switch to E2E, by speed from 40 to 90 km/h. " +
+                        "Short: 30 to 150 m, Medium: 40 to 160 m, Long: 50 to 170 m.")
+E2E_DATA_DESC = tr_noop("Signal and road data from OpenStreetMap (opview-osm, rebuilt monthly, about 25 MB). " +
+                        "CHECK downloads the latest version now.")
+E2E_AUTO_DESC = tr_noop("Check for new signal data once a day while the car is off.")
+E2E_CODE_TEXT = {
+  "up_to_date": tr_noop("Up to date"),
+  "updated": tr_noop("Updated"),
+  "no_release": tr_noop("No release from the update source"),
+  "bad_repo": tr_noop("Invalid update source"),
+  "http_error": tr_noop("Connection failed"),
+  "bad_meta": tr_noop("Invalid update info"),
+  "size_mismatch": tr_noop("Incomplete download, kept old data"),
+  "sha_mismatch": tr_noop("Checksum mismatch, kept old data"),
+  "bad_format": tr_noop("Invalid data, kept old data"),
+  "no_space": tr_noop("Not enough storage"),
+  "net_error": tr_noop("No network or timed out"),
+  "cleared": tr_noop("Deleted"),
+}
 
 
 class OSMLayout(Widget):
@@ -42,6 +69,7 @@ class OSMLayout(Widget):
     self._progress.set_visible(False)
     self._state_btn.set_visible(False)
     self._mapd_version.action_item.set_text(ui_state.params.get("MapdVersion") or "Loading...")
+    self._update_e2e_labels()
     self._scroller = Scroller(self.items, line_separator=True, spacing=0)
 
   def _initialize_items(self):
@@ -52,14 +80,58 @@ class OSMLayout(Widget):
     self._country_btn = ListItemSP(tr("Country"), action_item=NoElideButtonAction(tr("SELECT"), enabled=True), callback=lambda: self._select_region("Country"))
     self._state_btn = ListItemSP(tr("State"), action_item=NoElideButtonAction(tr("SELECT"), enabled=True), callback=lambda: self._select_region("State"))
 
-    self.items = [self._mapd_version, self._delete_maps_btn, self._progress, self._update_btn, self._country_btn, self._state_btn]
+    # 動態E2E（OSM 號誌判定）comma 端
+    self._e2e_toggle = toggle_item_sp(tr("Dynamic E2E (OSM Signals)"), tr(E2E_DESC), param="OsmE2eEnabled")
+    self._e2e_dist = multiple_button_item_sp(tr("Signal E2E Switch Distance"), tr(E2E_DIST_DESC),
+                                             buttons=[tr("Short"), tr("Medium"), tr("Long")], param="OsmE2eEnterProfile",
+                                             button_width=255)
+    self._e2e_data_btn = ListItemSP(tr("Signal Data"), description=tr(E2E_DATA_DESC),
+                                    action_item=NoElideButtonAction(tr("CHECK"), enabled=True), callback=self._e2e_check)
+    self._e2e_auto = toggle_item_sp(tr("Auto Update Signal Data"), tr(E2E_AUTO_DESC), param="OsmE2eAutoUpdate")
+
+    self.items = [self._mapd_version, self._delete_maps_btn, self._progress, self._update_btn, self._country_btn, self._state_btn,
+                  self._e2e_toggle, self._e2e_dist, self._e2e_data_btn, self._e2e_auto]
 
   def _show_confirm(self, msg, confirm_text, func):
     gui_app.push_widget(ConfirmDialog(msg, confirm_text, callback=lambda res: func() if res == DialogResult.CONFIRM else None))
 
+  def _e2e_check(self):
+    ui_state.params.put_bool("OsmE2eUpdateNow", True)
+    self._e2e_data_btn.action_item.set_enabled(False)
+    self._e2e_data_btn.action_item.set_value(tr("Checking..."))
+
+  def _update_e2e_labels(self):
+    # 資料日期 / 最後檢查 / 狀態（mapd_manager 的 OsmE2eUpdater 寫參數）
+    info = ui_state.params.get("OsmE2eDataInfo")
+    status = ui_state.params.get("OsmE2eStatus")
+    state = status.get("state") if isinstance(status, dict) else None
+    code = status.get("code") if isinstance(status, dict) else None
+    busy = state in ("checking", "downloading") or ui_state.params.get_bool("OsmE2eUpdateNow")
+    if state == "downloading":
+      value = tr("Downloading {}%").format(int(status.get("progress") or 0))
+    elif busy:
+      value = tr("Checking...")
+    else:
+      parts = []
+      osm_t = info.get("osm_time") if isinstance(info, dict) else None
+      parts.append(tr("OSM {}").format(datetime.datetime.fromtimestamp(float(osm_t)).strftime("%Y-%m-%d")) if osm_t
+                   else tr("Not downloaded"))
+      last = ui_state.params.get("OsmE2eLastCheck")
+      if last:
+        try:
+          parts.append(tr("Last checked {}").format(time_ago(datetime.datetime.fromtimestamp(float(last), tz=datetime.UTC))))
+        except (ValueError, TypeError):
+          pass
+      if state == "error" and code in E2E_CODE_TEXT:
+        parts.append(tr(E2E_CODE_TEXT[code]))
+      value = " | ".join(parts)   # 只用 ASCII 分隔（字型只載入翻譯檔裡出現的字元）
+    self._e2e_data_btn.action_item.set_value(value)
+    self._e2e_data_btn.action_item.set_enabled(not busy)
+    self._e2e_dist.set_visible(ui_state.params.get_bool("OsmE2eEnabled"))
+
   def calculate_size(self):
     total_size = 0
-    directories_to_scan = [str(MAP_PATH)] if MAP_PATH.exists() else []
+    directories_to_scan = [str(p) for p in (MAP_PATH, E2E_PATH) if p.exists()]
     while directories_to_scan:
       try:
         for entry in os.scandir(directories_to_scan.pop()):
@@ -216,6 +288,7 @@ class OSMLayout(Widget):
     if now - self._last_map_size_update >= 1.0:
       self._last_map_size_update = now
       self._update_labels()
+      self._update_e2e_labels()
 
   def _render(self, rect):
     self._scroller.render(rect)

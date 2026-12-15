@@ -24,13 +24,14 @@ def main():
 
   gps_location_service = get_gps_location_service(params)
   # opviewIntersection：opview 手機（動態E2E模式-OSM判定）沒開 / 沒連時不會有，不能影響 all_checks / valid
-  ignore_services = ["liveMapDataSP", "carStateSP", "selfdriveStateSP", gps_location_service, "opviewIntersection"]
+  # osmE2E：comma 端動態E2E（osm_e2ed，2026-12-15）只在開啟時執行，同樣不能影響 all_checks / valid
+  ignore_services = ["liveMapDataSP", "carStateSP", "selfdriveStateSP", gps_location_service, "opviewIntersection", "osmE2E"]
 
   ldw = LaneDepartureWarning()
   longitudinal_planner = LongitudinalPlanner(CP, CP_SP)
   pm = messaging.PubMaster(['longitudinalPlan', 'driverAssistance', 'longitudinalPlanSP'])
   sm = messaging.SubMaster(['carControl', 'carState', 'controlsState', 'radarState', 'modelV2', 'selfdriveState', 'vehicleParameters',
-                            'liveMapDataSP', 'carStateSP', 'selfdriveStateSP', gps_location_service, 'opviewIntersection'],
+                            'liveMapDataSP', 'carStateSP', 'selfdriveStateSP', gps_location_service, 'opviewIntersection', 'osmE2E'],
                            poll='modelV2', ignore_alive=ignore_services, ignore_avg_freq=ignore_services, ignore_valid=ignore_services)
 
   while True:

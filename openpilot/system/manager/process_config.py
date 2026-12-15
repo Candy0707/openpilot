@@ -108,6 +108,10 @@ def is_stock_model(started, params, CP: car.CarParams) -> bool:
   """Check if the active model runner is stock."""
   return bool(get_active_model_runner(params, not started) == custom.ModelManagerSP.Runner.stock)
 
+def osm_e2e(started: bool, params: Params, CP: car.CarParams) -> bool:
+  # 動態E2E（OSM 號誌判定）comma 端（2026-12-15）：行駛中且開啟才執行（關閉時 plannerd 收不到 osmE2E = 不介入）
+  return started and params.get_bool("OsmE2eEnabled")
+
 def mapd_ready(started: bool, params: Params, CP: car.CarParams) -> bool:
   return bool(os.path.exists(Paths.mapd_root()))
 
@@ -204,6 +208,7 @@ procs += [
 procs += [
   PythonProcess("gps_ins_fuser", "openpilot.sunnypilot.selfdrive.locationd.gps_ins_fuser", only_onroad),
   PythonProcess("opviewd", "openpilot.sunnypilot.opview.opviewd", opview_enabled),
+  PythonProcess("osm_e2ed", "openpilot.sunnypilot.osm_e2e.osm_e2ed", osm_e2e),
   PythonProcess("tdx", "openpilot.sunnypilot.tdx.tdxd", only_onroad),
 ]
 

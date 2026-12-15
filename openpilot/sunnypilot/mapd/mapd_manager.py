@@ -20,6 +20,7 @@ from openpilot.sunnypilot.mapd.live_map_data.osm_map_data import OsmMapData
 from openpilot.common.hardware.hw import Paths
 from openpilot.sunnypilot.mapd import MAPD_PATH
 from openpilot.sunnypilot.mapd.mapd_installer import VERSION, update_installed_version
+from openpilot.sunnypilot.osm_e2e.data import OsmE2eUpdater, clear_data as clear_osm_e2e_data
 
 # PFEIFER - MAPD {{
 params = Params()
@@ -64,6 +65,9 @@ def clear_downloaded_maps() -> None:
   for param in ("OsmDownloadedDate", "OsmLocal", "OsmLocationName", "OsmLocationTitle",
                 "OsmStateName", "OsmStateTitle"):
     params.remove(param)
+
+  # 動態E2E 的號誌＋道路資料（<mapd 根目錄>/e2e）一起刪（2026-12-15）
+  clear_osm_e2e_data(params)
 
   cloudlog.info("mapd: downloaded maps cleared")
 
@@ -132,6 +136,8 @@ def main_thread():
 
   rk = Ratekeeper(1, print_delay_threshold=None)
   live_map_sp = OsmMapData()
+  # 動態E2E（OSM 號誌判定）的號誌＋道路資料：手動檢查 / 自動更新（背景執行緒，2026-12-15）
+  osm_e2e_updater = OsmE2eUpdater(params)
 
   # Create folder needed for OSM
   try:
@@ -150,6 +156,10 @@ def main_thread():
       params.remove("Mapd_ClearCache")
 
     update_osm_db()
+    try:
+      osm_e2e_updater.tick(onroad=params.get_bool("IsOnroad"))
+    except Exception:
+      cloudlog.exception("osm_e2e: updater tick failed")
     live_map_sp.tick()
     rk.keep_time()
 

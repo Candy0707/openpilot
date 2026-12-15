@@ -587,7 +587,37 @@ struct OpviewIntersection @0x9ccdc8676701b412 {
   }
 }
 
-struct CustomReserved13 @0xcd96dafb67a082d0 {
+struct OsmE2E @0xcd96dafb67a082d0 {
+  # 動態E2E（OSM 號誌判定）在 comma 端判斷（2026-12-15，原 CustomReserved13）：osm_e2ed 發（10 Hz）→ plannerd 收。
+  # 和 opview 手機的 opviewIntersection 是「任一方要 E2E 就 E2E」。mode 以外的欄位只供顯示 / 記錄，plannerd 不拿來判斷。
+  mode @0 :Mode;
+  ttlMs @1 :UInt16;            # 指令有效時間（從 logMonoTime 起算）
+  enabled @2 :Bool;            # OsmE2eEnabled
+  dataOk @3 :Bool;             # 道路＋號誌資料已載入
+  osmTime @4 :UInt32;          # 資料的 OSM 時間（epoch 秒）
+  known @5 :Bool;              # 知道在哪一條路
+  posSrc @6 :Text;             # fused（GPS＋EKF）/ gps（原始 GPS）/ none
+  distance @7 :Float32;        # 到號誌 / 平交道（m，通過後為負；NaN = 沒有）
+  centerDistance @8 :Float32;  # 到路口中心（m；NaN = 沒有）
+  kind @9 :Text;               # signal / crossing / rail
+  road @10 :Text;
+  src @11 :Text;               # road / stacked（上下重疊分不出層）/ adjacent（相鄰平行道路）
+  stacked @12 :Bool;
+  adjacent @13 :UInt8;
+  layerPick @14 :Text;         # 高度選層結果：up / same / down（沒用到 = 空）
+  relAlt @15 :Float32;         # 現在高度 − 最後確定層的高度（m；NaN = 沒有參考）
+  enterDistance @16 :Float32;  # 目前車速的進入距離（m）
+  enterProfile @17 :UInt8;     # 0 短 / 1 中 / 2 長
+  limitKph @18 :Float32;       # 目前目標的車速上限
+  speedOk @19 :Bool;
+  why @20 :Text;               # enter / far / passed / speed / stacked_fast / no_target / no_road / gps / disabled / no_data
+  wayIndex @21 :Int32;         # 比對到的道路（資料檔索引；−1 = 沒有）
+  motorway @22 :Bool;
+
+  enum Mode {
+    none @0;      # 不介入：照 comma 自己的判斷（long_blend.py）
+    blended @1;   # 切到 E2E
+  }
 }
 
 struct CustomReserved14 @0xb057204d7deadf3f {

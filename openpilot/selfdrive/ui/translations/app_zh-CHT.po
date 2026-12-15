@@ -4259,3 +4259,167 @@ msgstr "將由 {} 駕駛。若行駛中發生故障，將由 {} 接手直到下�
 msgid "✓ SUBSCRIBED"
 msgstr "✓ 已訂閱"
 
+
+#: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
+msgid "Dynamic E2E (OSM Signals)"
+msgstr "動態E2E（OSM 號誌判定）"
+
+#: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
+msgid "Before traffic signals, pedestrian signals and railway crossings mapped in OpenStreetMap, switch to end-to-end (E2E) longitudinal control, and hand back after passing them. Uses this device's GPS fused with the vehicle sensors (EKF), including altitude to tell elevated roads from surface roads. No camera signal detection. Taiwan only. Not active at 80 km/h or faster (90 km/h for signals on provincial roads). Works together with opview: E2E if either asks for it."
+msgstr "接近 OpenStreetMap 上標記的路口號誌、行人穿越號誌、鐵路平交道前切換成 E2E 縱向控制，通過後交回。定位使用本機 GPS 與車輛感測器融合（EKF），並用高度判斷高架或平面道路；不使用相機號誌偵測。僅限台灣。車速 80 km/h 以上不介入（省道上的號誌為 90 km/h）。與 opview 並用時，任一方要求 E2E 就切換。"
+
+#: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
+msgid "Signal E2E Switch Distance"
+msgstr "路口號誌 E2E 切換距離"
+
+#: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
+msgid "How far before a signal to switch to E2E, by speed from 40 to 90 km/h. Short: 30 to 150 m, Medium: 40 to 160 m, Long: 50 to 170 m."
+msgstr "號誌前多遠切換成 E2E，依車速 40～90 km/h 調整。短：30～150 m、中：40～160 m、長：50～170 m。"
+
+#: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
+msgid "Short"
+msgstr "短"
+
+#: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
+msgid "Medium"
+msgstr "中"
+
+#: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
+msgid "Long"
+msgstr "長"
+
+#: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
+msgid "Signal Data"
+msgstr "號誌資料"
+
+#: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
+msgid "Signal and road data from OpenStreetMap (opview-osm, rebuilt monthly, about 25 MB). CHECK downloads the latest version now."
+msgstr "OpenStreetMap 號誌與道路資料（opview-osm，每月更新，約 25 MB）。按「檢查」立即下載最新版本。"
+
+#: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
+msgid "Auto Update Signal Data"
+msgstr "自動更新號誌資料"
+
+#: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
+msgid "Check for new signal data once a day while the car is off."
+msgstr "熄火時每天檢查一次是否有新的號誌資料。"
+
+#: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
+msgid "Up to date"
+msgstr "已是最新"
+
+#: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
+msgid "Updated"
+msgstr "已更新"
+
+#: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
+msgid "No release from the update source"
+msgstr "更新來源還沒有任何版本"
+
+#: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
+msgid "Invalid update source"
+msgstr "更新來源格式不對"
+
+#: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
+msgid "Connection failed"
+msgstr "連線失敗"
+
+#: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
+msgid "Invalid update info"
+msgstr "更新資訊格式不對"
+
+#: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
+msgid "Incomplete download, kept old data"
+msgstr "下載不完整，保留舊資料"
+
+#: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
+msgid "Checksum mismatch, kept old data"
+msgstr "檔案驗證失敗，保留舊資料"
+
+#: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
+msgid "Invalid data, kept old data"
+msgstr "資料格式不對，保留舊資料"
+
+#: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
+msgid "Not enough storage"
+msgstr "儲存空間不足"
+
+#: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
+msgid "No network or timed out"
+msgstr "沒有網路或逾時"
+
+#: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
+msgid "Deleted"
+msgstr "已刪除"
+
+#: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
+msgid "Checking..."
+msgstr "檢查中…"
+
+#: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
+msgid "Downloading {}%"
+msgstr "下載中 {}%"
+
+#: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
+msgid "OSM {}"
+msgstr "OSM {}"
+
+#: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
+msgid "Not downloaded"
+msgstr "尚未下載"
+
+#: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
+msgid "osm e2e"
+msgstr "動態E2E"
+
+#: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
+msgid "dynamic e2e"
+msgstr "動態E2E"
+
+#: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
+msgid "e2e distance"
+msgstr "切換距離"
+
+#: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
+msgid "short"
+msgstr "短"
+
+#: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
+msgid "medium"
+msgstr "中"
+
+#: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
+msgid "long"
+msgstr "長"
+
+#: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
+msgid "signal data"
+msgstr "號誌資料"
+
+#: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
+msgid "auto update"
+msgstr "自動更新"
+
+#: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
+msgid "downloading {}%"
+msgstr "下載中 {}%"
+
+#: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
+msgid "not downloaded"
+msgstr "尚未下載"
+
+#: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
+msgid "update failed"
+msgstr "更新失敗"
+
+#: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
+msgid "Before traffic signals, pedestrian signals and railway crossings mapped in OpenStreetMap, switch to E2E and hand back after passing them. Uses GPS fused with the vehicle sensors, including altitude for elevated roads. Taiwan only, below 80 km/h."
+msgstr "接近 OpenStreetMap 上的路口號誌、行人穿越號誌、平交道前切換成 E2E，通過後交回。定位用 GPS 與車輛感測器融合，並用高度判斷高架道路。僅限台灣，80 km/h 以下。"
+
+#: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
+msgid "How far before a signal to switch to E2E. Short: 30 to 150 m, Medium: 40 to 160 m, Long: 50 to 170 m."
+msgstr "號誌前多遠切換成 E2E。短：30～150 m、中：40～160 m、長：50～170 m。"
+
+#: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
+msgid "Tap to check for new signal data now (about 25 MB)."
+msgstr "按一下立即檢查新的號誌資料（約 25 MB）。"

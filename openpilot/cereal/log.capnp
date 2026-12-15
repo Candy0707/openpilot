@@ -2668,7 +2668,7 @@ struct Event {
     gpsLocationSP @136 :Custom.GpsLocationSP;
     gpsLocationIns @137 :Custom.GpsLocationIns;
     opviewIntersection @138 :Custom.OpviewIntersection;  # 動態E2E模式-OSM判定（opviewd → plannerd，2026-12-09）
-    customReserved13 @139 :Custom.CustomReserved13;
+    osmE2E @139 :Custom.OsmE2E;  # 動態E2E（OSM 號誌判定）comma 端（osm_e2ed → plannerd，2026-12-15）
     customReserved14 @140 :Custom.CustomReserved14;
     customReserved15 @141 :Custom.CustomReserved15;
     customReserved16 @142 :Custom.CustomReserved16;

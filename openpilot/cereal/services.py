@@ -102,6 +102,8 @@ _services: dict[str, tuple] = {
   "tdx": (True, 0., 1),
   # 動態E2E模式-OSM判定：opviewd 收到 opview 手機的指令就發（約 2 Hz；手機沒連時不發）
   "opviewIntersection": (True, 2.),
+  # 動態E2E（OSM 號誌判定）comma 端：osm_e2ed 每 0.1 秒發（功能關閉時也發，mode = none）
+  "osmE2E": (True, 10., 10),
 
   # debug
   "uiDebug": (True, 0., 1),
