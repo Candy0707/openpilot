@@ -33,15 +33,19 @@ gps_ins_fuser.py
 """
 
 from __future__ import annotations
+import numpy as np
 
 import json
 import math
-import os
 from collections import deque
 from dataclasses import dataclass
 from typing import Any, Protocol
 
-import numpy as np
+import openpilot.cereal.messaging as messaging
+
+from opendbc.car.structs import car
+from openpilot.common.gps import get_gps_location_service
+from openpilot.common.params import Params
 
 # ==============================================================================
 # WGS84 地球橢球體常數與濾波器參數
@@ -193,43 +197,17 @@ class LocalENUFrame:
 
 
 # ==============================================================================
-# 持久化介面（相容 openpilot Params 與離線 JSON 模擬）
+# 持久化介面（對應 openpilot Params）
 # ==============================================================================
 class ParamsBackend(Protocol):
-  """抽象化 Params 讀寫介面，讓上車執行與離線 rlog 測試共用同一套邏輯。"""
+  """抽象化 Params 讀寫介面（相容 ParamKeyType.JSON 直接讀寫 dict）。"""
 
-  def get(self, key: str) -> str | bytes | None:
+  def get(self, key: str) -> Any:
     ...
 
-  def put(self, key: str, value: str) -> None:
+  def put(self, key: str, value: Any) -> None:
     ...
 
-
-class JsonFileParamsBackend:
-  """離線測試專用的 JSON 檔案持久化實作，模擬 openpilot.common.params.Params。"""
-
-  def __init__(self, filepath: str):
-    self.filepath = filepath
-    self._data: dict[str, str] = {}
-    if os.path.exists(self.filepath):
-      try:
-        with open(self.filepath, "r", encoding="utf-8") as f:
-          loaded = json.load(f)
-          if isinstance(loaded, dict):
-            self._data = {str(k): str(v) for k, v in loaded.items()}
-      except (OSError, json.JSONDecodeError):
-        self._data = {}
-
-  def get(self, key: str) -> str | None:
-    return self._data.get(key)
-
-  def put(self, key: str, value: str) -> None:
-    self._data[key] = value
-    parent = os.path.dirname(os.path.abspath(self.filepath))
-    if parent:
-      os.makedirs(parent, exist_ok=True)
-    with open(self.filepath, "w", encoding="utf-8") as f:
-      json.dump(self._data, f, ensure_ascii=False, indent=2)
 
 
 # ==============================================================================
@@ -476,6 +454,14 @@ class GpsInsFuser:
     if len(rpy_calib) == 3 and all(math.isfinite(v) for v in rpy_calib):
       self.calib_from_device = rot_from_euler_xyz(rpy_calib[0], rpy_calib[1], rpy_calib[2]).T
 
+  def car_orientation_ned(self, orientation_ned_device: tuple[float, float, float]) -> tuple[float, float, float]:
+    """裝置姿態（deviceMotion.orientationNED 的 roll / pitch / yaw）→ 車身（calibrated frame）姿態"""
+    r = rot_from_euler_xyz(*orientation_ned_device) @ self.calib_from_device.T
+    pitch = -math.asin(float(np.clip(r[2, 0], -1.0, 1.0)))
+    roll = math.atan2(float(r[2, 1]), float(r[2, 2]))
+    yaw = math.atan2(float(r[1, 0]), float(r[0, 0]))
+    return roll, pitch, yaw
+
   def update_vehicle_params(
     self,
     steer_ratio: float | None = None,
@@ -498,8 +484,13 @@ class GpsInsFuser:
     if not raw:
       return
     try:
-      text = raw.decode("utf-8") if isinstance(raw, bytes) else str(raw)
-      data = json.loads(text)
+      if isinstance(raw, dict):
+        data = raw
+      else:
+        text = raw.decode("utf-8") if isinstance(raw, bytes) else str(raw)
+        data = json.loads(text)
+      if not isinstance(data, dict):
+        return
 
       # 1. 還原輪速 liveOffset
       scale = float(data.get("wheel_speed_scale", 1.0))
@@ -547,7 +538,7 @@ class GpsInsFuser:
         for src, st in self.latency_states.items()
       },
     }
-    self.params_backend.put(self.PARAM_KEY_LIVE_PARAMS, json.dumps(payload))
+    self.params_backend.put(self.PARAM_KEY_LIVE_PARAMS, payload)
     self._last_param_save_t = now_t
     return True
 
@@ -1247,11 +1238,6 @@ def main() -> None:
   - 發佈：新的 Cereal 訊息 `gpsLocationIns`（需於 cereal/log.capnp 與 services.py 註冊）。
   - 持久化：直接透過 openpilot Params 儲存 liveOffset 與 liveLatency。
   """
-  # 延遲匯入 openpilot 套件，確保離線純 Python 測試不依賴車機環境
-  import openpilot.cereal.messaging as messaging  # type: ignore
-  from cereal import car as cereal_car            # type: ignore
-  from openpilot.common.gps import get_gps_location_service  # type: ignore
-  from openpilot.common.params import Params      # type: ignore
 
   params = Params()
   gps_service = get_gps_location_service(params)
@@ -1261,9 +1247,9 @@ def main() -> None:
   cp_bytes = params.get("CarParams")
   if cp_bytes:
     try:
-      with cereal_car.CarParams.from_bytes(cp_bytes) as cp:
-        if cp.wheelbase > 1.0:
-          veh_params.wheelbase = float(cp.wheelbase)
+      cp = messaging.log_from_bytes(cp_bytes, car.CarParams)
+      if cp.wheelbase > 1.0:
+        veh_params.wheelbase = float(cp.wheelbase)
     except Exception:
       pass
 
@@ -1307,14 +1293,18 @@ def main() -> None:
       trans = list(co.trans)
       rot = list(co.rot)
       if len(trans) >= 3 and len(rot) >= 3:
+        tc = fuser.calib_from_device @ np.array(trans[:3], dtype=float)
+        rc = fuser.calib_from_device @ np.array(rot[:3], dtype=float)
         latest_cam = CameraOdometrySample(
           t=sm.logMonoTime["cameraOdometry"] * 1e-9,
-          v_forward=float(trans[0]),
-          v_up=-float(trans[2]),
-          pitch_rate=float(rot[1]),
-          yaw_rate_cw=float(rot[2]),
+          v_forward=float(tc[0]),
+          v_up=-float(tc[2]),
+          pitch_rate=float(rc[1]),
+          yaw_rate_cw=float(rc[2]),
           valid=True,
         )
+    elif not sm.valid["cameraOdometry"]:
+      latest_cam = None
 
     # 4. 更新 GPS（交由 liveLatency 自動學習與延遲回溯重播）
     gps_raw = sm[gps_service]
@@ -1352,7 +1342,9 @@ def main() -> None:
     dm_raw = sm["deviceMotion"]
     w = dm_raw.angularVelocityDevice
     o = dm_raw.orientationNED
-    orient = (float(o.x), float(o.y), float(o.z)) if (o.valid and math.isfinite(o.x) and math.isfinite(o.y) and math.isfinite(o.z)) else None
+    orient = None
+    if o.valid and math.isfinite(o.x) and math.isfinite(o.y) and math.isfinite(o.z):
+      orient = fuser.car_orientation_ned((float(o.x), float(o.y), float(o.z)))
     dm_sample = DeviceMotionSample(
       t=t,
       angular_velocity_device=(float(w.x), float(w.y), float(w.z)),
@@ -1364,8 +1356,9 @@ def main() -> None:
     # 6. 組裝並發佈新的 Cereal 訊息 `gpsLocationIns`
     st = fuser.get_state(t)
     gps_ok = bool(gps_raw.hasFix) and (t - gps_t) < GPS_TIMEOUT_SEC
-    out = messaging.new_message('gpsLocationIns')
-    out.valid = st.valid
+    msg = messaging.new_message('gpsLocationIns')
+    msg.valid = bool(st.valid or gps_ok)
+    out = msg.gpsLocationIns
     out.gpsOK = gps_ok
     out.fused = st.valid
     out.gpsDropoutSec = float(st.gps_dropout_sec) if math.isfinite(st.gps_dropout_sec) else -1.0
@@ -1388,7 +1381,6 @@ def main() -> None:
       out.deltaAlt15s = float(st.delta_alt_15s_m)
       out.roadGradePct = float(st.road_grade_pct)
     elif gps_ok:
-      # 融合尚未收斂時退回原始 GPS（與 gps_fuser.py 相同的安全降級行為）
       out.hasFix = True
       out.latitude = float(gps_raw.latitude)
       out.longitude = float(gps_raw.longitude)
@@ -1402,7 +1394,7 @@ def main() -> None:
       out.deltaAlt15s = 0.0
       out.roadGradePct = 0.0
 
-    pm.send('gpsLocationIns', out)
+    pm.send('gpsLocationIns', msg)
 
 
 if __name__ == "__main__":
