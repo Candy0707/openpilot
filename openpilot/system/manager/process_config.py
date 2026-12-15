@@ -202,6 +202,7 @@ procs += [
 
 # candypilot
 procs += [
+  PythonProcess("gps_ins_fuser", "openpilot.sunnypilot.selfdrive.locationd.gps_ins_fuser", only_onroad),
   PythonProcess("opviewd", "openpilot.sunnypilot.opview.opviewd", opview_enabled),
   PythonProcess("tdx", "openpilot.sunnypilot.tdx.tdxd", only_onroad),
 ]

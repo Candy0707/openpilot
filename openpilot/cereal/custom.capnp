@@ -545,7 +545,29 @@ struct GpsLocationSP @0xcb9fd56c7057593a {
   fused @8 :Bool;  # false while passing the raw fix through
 }
 
-struct OpviewIntersection @0xc2243c65e0340384 {
+struct GpsLocationIns {
+  hasFix @0 :Bool;
+  gpsOK @1 :Bool;
+  fused @2 :Bool;
+  latitude @3 :Float64;
+  longitude @4 :Float64;
+  altitude @5 :Float64;
+  speed @6 :Float32;
+  bearingDeg @7 :Float32;
+  pitchDeg @8 :Float32;
+  horizontalAccuracy @9 :Float32;
+  verticalAccuracy @10 :Float32;
+  bearingAccuracyDeg @11 :Float32;
+  deltaAlt15s @12 :Float32;        # 過去 15 秒相對海拔變化 (m)，判別高架匝道
+  roadGradePct @13 :Float32;       # 估計道路坡度 (%)
+  gpsDropoutSec @14 :Float32;      # 距離上次有效 GPS 的斷訊秒數
+  gpsLatencySec @15 :Float32;      # 線上學習到的接收器延遲 (s)
+  wheelSpeedScale @16 :Float32;    # 線上學習到的輪速比例因子 s_v
+  wheelSpeedOffset @17 :Float32;   # 線上學習到的輪速常數偏移 b_v (m/s)
+  positionError @18 :Float32;      # 最新一次 GPS 與慣導預測之間的實際 2D 誤差距離 (m)，無資料時為 -1
+}
+
+struct OpviewIntersection @0x9ccdc8676701b412 {
   # 動態E2E模式-OSM判定（2026-12-09，原 CustomReserved11）：opview 手機判斷 → opviewd 收 HTTP POST 後發這個訊息 → plannerd 收。
   # 手機約每 0.5 秒送一次（改變時立即送）；超過 ttlMs 沒有新訊息 = 不介入。distance 等欄位只記錄，comma 不拿來判斷。
   seq @0 :UInt32;
@@ -563,9 +585,6 @@ struct OpviewIntersection @0xc2243c65e0340384 {
     blended @1;   # 切到 E2E
     acc @2;       # 保留（這個分支不做事）
   }
-}
-
-struct CustomReserved12 @0x9ccdc8676701b412 {
 }
 
 struct CustomReserved13 @0xcd96dafb67a082d0 {

@@ -207,6 +207,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"ShowTurnSignals", {PERSISTENT | BACKUP, BOOL, "0"}},
     {"StandstillTimer", {PERSISTENT | BACKUP, BOOL, "0"}},
     {"TrueVEgoUI", {PERSISTENT | BACKUP, BOOL, "0"}},
+    {"GpsInsLiveParams", {PERSISTENT | BACKUP, JSON}},
 
     // Long blend
     {"LongBlend", {PERSISTENT | BACKUP, BOOL, "1"}},
