@@ -84,9 +84,6 @@ LIVE_OFFSET_MAX_GPS_ACC = 5.0    # 開闊高精度 GPS 門檻 (m)
 LIVE_OFFSET_MAX_SPD_ACC = 0.5    # GPS 速度精度門檻 (m/s)
 LIVE_PARAMS_SAVE_INTERVAL = 60.0 # 定期持久化間隔 (s)
 
-# 新 Cereal 發佈服務名稱
-PUB_CEREAL_SERVICE = "gpsLocationIns"
-
 # ESKF 狀態向量索引（共 9 維）
 # [E, N, U, yaw, pitch, bg_z, bg_y, v_scale, v_offset]
 IDX_E = 0
@@ -1242,7 +1239,7 @@ class GpsInsFuser:
 # ==============================================================================
 # openpilot Cereal Daemon 主程式（20Hz 訂閱感測器並發佈新的 gpsLocationIns）
 # ==============================================================================
-def main(pub_service: str = PUB_CEREAL_SERVICE) -> None:
+def main() -> None:
   """
   上車執行模式（20Hz）：
   - 訂閱：deviceMotion（poll 驅動）、carState、extrinsicsCalibration、vehicleParameters、
@@ -1281,7 +1278,7 @@ def main(pub_service: str = PUB_CEREAL_SERVICE) -> None:
     ],
     poll="deviceMotion",
   )
-  pm = messaging.PubMaster([pub_service])
+  pm = messaging.PubMaster(['gpsLocationIns'])
   fuser = GpsInsFuser(params_backend=params, vehicle_params=veh_params)
 
   latest_cam: CameraOdometrySample | None = None
@@ -1367,7 +1364,8 @@ def main(pub_service: str = PUB_CEREAL_SERVICE) -> None:
     # 6. 組裝並發佈新的 Cereal 訊息 `gpsLocationIns`
     st = fuser.get_state(t)
     gps_ok = bool(gps_raw.hasFix) and (t - gps_t) < GPS_TIMEOUT_SEC
-    out = messaging.new_message(pub_service, valid=st.valid or gps_ok)
+    out = messaging.new_message('gpsLocationIns')
+    out.valid = st.valid
     out.gpsOK = gps_ok
     out.fused = st.valid
     out.gpsDropoutSec = float(st.gps_dropout_sec) if math.isfinite(st.gps_dropout_sec) else -1.0
@@ -1404,7 +1402,7 @@ def main(pub_service: str = PUB_CEREAL_SERVICE) -> None:
       out.deltaAlt15s = 0.0
       out.roadGradePct = 0.0
 
-    pm.send(pub_service, msg)
+    pm.send('gpsLocationIns', out)
 
 
 if __name__ == "__main__":
