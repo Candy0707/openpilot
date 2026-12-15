@@ -4301,16 +4301,16 @@ msgid "Auto Update Signal Data"
 msgstr "自動更新號誌資料"
 
 #: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
-msgid "Check for new signal data once a day while the car is off."
-msgstr "熄火時每天檢查一次是否有新的號誌資料。"
+msgid "Check for new signal data every time the car is turned on. Only downloads when a newer version exists."
+msgstr "每次點火時檢查是否有新的號誌資料，有新版才下載。"
 
 #: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
-msgid "Up to date"
-msgstr "已是最新"
+msgid "Latest version"
+msgstr "已是最新版"
 
 #: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
-msgid "Updated"
-msgstr "已更新"
+msgid "Updated to latest version"
+msgstr "已更新為最新版"
 
 #: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
 msgid "No release from the update source"
@@ -4423,3 +4423,15 @@ msgstr "號誌前多遠切換成 E2E。短：30～150 m、中：40～160 m、長
 #: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
 msgid "Tap to check for new signal data now (about 25 MB)."
 msgstr "按一下立即檢查新的號誌資料（約 25 MB）。"
+
+#: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
+msgid "Check for new signal data every time the car is turned on."
+msgstr "每次點火時檢查是否有新的號誌資料。"
+
+#: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
+msgid "latest version"
+msgstr "已是最新版"
+
+#: openpilot/sunnypilot/osm_e2e（動態E2E，2026-12-15）
+msgid "updated to latest"
+msgstr "已更新為最新版"

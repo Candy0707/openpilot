@@ -41,10 +41,10 @@ E2E_DIST_DESC = tr_noop("How far before a signal to switch to E2E, by speed from
                         "Short: 30 to 150 m, Medium: 40 to 160 m, Long: 50 to 170 m.")
 E2E_DATA_DESC = tr_noop("Signal and road data from OpenStreetMap (opview-osm, rebuilt monthly, about 25 MB). " +
                         "CHECK downloads the latest version now.")
-E2E_AUTO_DESC = tr_noop("Check for new signal data once a day while the car is off.")
+E2E_AUTO_DESC = tr_noop("Check for new signal data every time the car is turned on. Only downloads when a newer version exists.")
 E2E_CODE_TEXT = {
-  "up_to_date": tr_noop("Up to date"),
-  "updated": tr_noop("Updated"),
+  "up_to_date": tr_noop("Latest version"),
+  "updated": tr_noop("Updated to latest version"),
   "no_release": tr_noop("No release from the update source"),
   "bad_repo": tr_noop("Invalid update source"),
   "http_error": tr_noop("Connection failed"),
@@ -122,7 +122,8 @@ class OSMLayout(Widget):
           parts.append(tr("Last checked {}").format(time_ago(datetime.datetime.fromtimestamp(float(last), tz=datetime.UTC))))
         except (ValueError, TypeError):
           pass
-      if state == "error" and code in E2E_CODE_TEXT:
+      # 最近一次檢查的結果（已是最新版 / 已更新為最新版 / 錯誤原因），顯示到下次檢查
+      if state in ("idle", "error") and code in E2E_CODE_TEXT:
         parts.append(tr(E2E_CODE_TEXT[code]))
       value = " | ".join(parts)   # 只用 ASCII 分隔（字型只載入翻譯檔裡出現的字元）
     self._e2e_data_btn.action_item.set_value(value)

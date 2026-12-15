@@ -17,7 +17,7 @@ E2E_DESC_MICI = ("Before traffic signals, pedestrian signals and railway crossin
                  "elevated roads. Taiwan only, below 80 km/h.")
 DIST_DESC_MICI = "How far before a signal to switch to E2E. Short: 30 to 150 m, Medium: 40 to 160 m, Long: 50 to 170 m."
 DATA_DESC_MICI = "Tap to check for new signal data now (about 25 MB)."
-AUTO_DESC_MICI = "Check for new signal data once a day while the car is off."
+AUTO_DESC_MICI = "Check for new signal data every time the car is turned on."
 
 
 class OsmE2eLayoutMici(NavScroller):
@@ -60,8 +60,13 @@ class OsmE2eLayoutMici(NavScroller):
       self._data.set_value(tr("not downloaded"))
       return
     value = tr("OSM {}").format(datetime.datetime.fromtimestamp(float(osm_t)).strftime("%Y-%m-%d"))
+    code = status.get("code") if isinstance(status, dict) else None
     if state == "error":
       value += " | " + tr("update failed")
+    elif code == "up_to_date":
+      value += " | " + tr("latest version")
+    elif code == "updated":
+      value += " | " + tr("updated to latest")
     self._data.set_value(value)
 
   def _update_state(self):

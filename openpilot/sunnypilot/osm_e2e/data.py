@@ -7,8 +7,11 @@
 存放：<mapd 根目錄>/e2e/tw_roads.bin（已解壓，osm_e2ed 用 memmap 直接讀）＋ tw_roads.json（本機資訊）
 
 由 mapd_manager（always_run，每秒）呼叫 OsmE2eUpdater.tick()；實際檢查 / 下載在背景執行緒，不擋 mapd_manager：
-  ・手動：OsmE2eUpdateNow = True（設定頁「檢查更新」、sunnylink）→ 立刻檢查（行駛中也可以）
-  ・自動：OsmE2eAutoUpdate = True 時，熄火（offroad）且距離上次檢查 ≥ 24 小時（沒有資料時 ≥ 30 分鐘）→ 檢查
+  ・手動：OsmE2eUpdateNow = True（設定頁「檢查」、sunnylink）→ 立刻檢查（行駛中也可以）
+  ・自動：OsmE2eAutoUpdate = True 時，每次點火（offroad → onroad，含開機時已在 onroad）檢查一次（2026-12-15 改）
+          點火後等 IGN_DELAY_S 秒（網路 / 熱點連上）再檢查；沒網路 / 連線失敗每 IGN_RETRY_S 秒重試，同一次點火最多 IGN_MAX_TRIES 次；
+          熄火時還沒檢查就取消。有新版才下載（約 25 MB），已是最新只抓 1 KB 的 tw_signals.json
+  ・檢查完 OsmE2eStatus.code = up_to_date（已是最新版）/ updated（已更新為最新版）/ 錯誤碼，UI 與 sunnylink 顯示到下次檢查
 狀態寫到參數（UI / sunnylink 顯示）：
   OsmE2eStatus   {"state": idle|checking|downloading|error, "code": …, "progress": 0～100, "t": 時間}
   OsmE2eDataInfo {"osm_time", "built_time", "sha256", "size", "ways", "centers", "signals", "downloaded"}（目前本機資料）
@@ -39,16 +42,17 @@ INFO_FILE = "tw_roads.json"
 META_FILE = "tw_signals.json"
 MAX_GZ_BYTES = 200 * 1024 * 1024
 MAX_RAW_BYTES = 600 * 1024 * 1024
-AUTO_INTERVAL_S = 24 * 3600
-AUTO_INTERVAL_NO_DATA_S = 30 * 60
-RETRY_AFTER_ERROR_S = 30 * 60
+IGN_DELAY_S = 100.     # 點火後等網路（熱點 / Wi-Fi 連上、開機程序跑完）
+IGN_RETRY_S = 120.     # 沒網路 / 連線失敗後重試間隔
+IGN_MAX_TRIES = 3      # 同一次點火最多檢查幾次
+RETRY_CODES = ("net_error", "http_error")
 FREE_SPACE_FACTOR = 3.5   # 下載 gz ＋ 解壓 ＋ 舊檔
 REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 
 # 狀態碼（UI 依這個顯示翻譯好的文字；sunnylink 用 OsmE2eDataDesc）
 CODE_TEXT_ZH = {
-  "up_to_date": "已是最新",
-  "updated": "已更新",
+  "up_to_date": "已是最新版",
+  "updated": "已更新為最新版",
   "no_release": "來源還沒有任何版本",
   "bad_repo": "更新來源格式不對",
   "http_error": "連線失敗",
@@ -123,8 +127,13 @@ class OsmE2eUpdater:
   def __init__(self, params: Params | None = None):
     self.params = params or Params()
     self._thread: threading.Thread | None = None
-    self._last_error_t = 0.
     self._init_done = False
+    # 點火檢查
+    self._was_onroad = False
+    self._ign_pending = False
+    self._ign_next = 0.
+    self._ign_tries = 0
+    self._ign_running = False
 
   # ---------------------------------------------------------------- 狀態
   def _status(self, state: str, code: str = "", progress: float = 0.) -> None:
@@ -151,53 +160,59 @@ class OsmE2eUpdater:
     return self._thread is not None and self._thread.is_alive()
 
   # ---------------------------------------------------------------- 每秒
-  def tick(self, onroad: bool) -> None:
+  def tick(self, onroad: bool, now: float | None = None) -> None:
+    now = time.monotonic() if now is None else now
     if not self._init_done:
       self._init_done = True
       self._sync_info()
+    # 點火（offroad → onroad；開機時已在 onroad 也算一次）
+    if onroad and not self._was_onroad:
+      self._ign_pending = self.params.get_bool("OsmE2eAutoUpdate")
+      self._ign_tries = 0
+      self._ign_next = now + IGN_DELAY_S
+    elif not onroad and self._was_onroad:
+      self._ign_pending = False     # 熄火了還沒檢查 → 取消，等下次點火
+    self._was_onroad = onroad
     if self.busy:
       return
-    manual = self.params.get_bool("OsmE2eUpdateNow")
-    if manual:
+    if self.params.get_bool("OsmE2eUpdateNow"):
       self.params.put_bool("OsmE2eUpdateNow", False)
-      self._start()
+      self._start(ignition=False)
       return
-    if onroad or not self.params.get_bool("OsmE2eAutoUpdate"):
-      return
-    now = time.time()
-    if now - self._last_error_t < RETRY_AFTER_ERROR_S:
-      return
-    last = self.params.get("OsmE2eLastCheck")
-    try:
-      last_t = float(last) if last else 0.
-    except ValueError:
-      last_t = 0.
-    interval = AUTO_INTERVAL_S if local_info() else AUTO_INTERVAL_NO_DATA_S
-    if now - last_t >= interval:
-      self._start()
+    if self._ign_pending and now >= self._ign_next:
+      self._ign_pending = False
+      if self.params.get_bool("OsmE2eAutoUpdate"):
+        self._ign_tries += 1
+        self._start(ignition=True)
 
-  def _start(self) -> None:
+  def _start(self, ignition: bool) -> None:
+    self._ign_running = ignition
     self._thread = threading.Thread(target=self._run, name="osm_e2e_update", daemon=True)
     self._thread.start()
 
   def _run(self) -> None:
+    code = "net_error"
     try:
       code = self.check()
-      self._last_error_t = 0.
       self.params.put("OsmE2eLastCheck", str(int(time.time())))
       self._sync_info()
       self._status("idle", code, 100)
-      cloudlog.info(f"osm_e2e: 資料檢查完成 {code}")
+      cloudlog.info(f"osm_e2e: 資料檢查完成 {code}（{'點火' if self._ign_running else '手動'}）")
     except _Fail as e:
-      self._last_error_t = time.time()
-      if e.code not in ("net_error",):
+      code = e.code
+      if e.code not in RETRY_CODES:
         self.params.put("OsmE2eLastCheck", str(int(time.time())))
       self._status("error", e.code)
       cloudlog.warning(f"osm_e2e: 資料更新失敗 {e}")
     except Exception as e:
-      self._last_error_t = time.time()
       self._status("error", "net_error")
       cloudlog.exception(f"osm_e2e: 資料更新例外 {e}")
+    finally:
+      # 點火檢查碰到沒網路 / 連線失敗：同一次點火內稍後重試（熄火會在 tick 取消）
+      if self._ign_running and code in RETRY_CODES and self._ign_tries < IGN_MAX_TRIES and self._was_onroad:
+        self._ign_next = time.monotonic() + IGN_RETRY_S
+        self._ign_pending = True
+      self._ign_running = False
 
   # ---------------------------------------------------------------- 檢查 / 下載
   def check(self) -> str:

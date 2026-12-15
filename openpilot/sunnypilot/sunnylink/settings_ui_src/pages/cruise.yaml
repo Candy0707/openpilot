@@ -113,7 +113,7 @@ sections:
   - key: OsmE2eAutoUpdate
     widget: toggle
     title: 自動更新號誌資料
-    description: 熄火時每天檢查一次是否有新的號誌資料。
+    description: 每次點火時檢查是否有新的號誌資料，有新版才下載（約 25 MB）；檢查結果（已是最新版 / 已更新為最新版）顯示在「號誌資料」。
 - id: custom_acc_increments
   title: Custom ACC Speed Intervals
   description: ''

@@ -20,7 +20,7 @@ GitHub opview-osm（每月由 Geofabrik taiwan-latest 重新產生）
   └ Release：tw_signals.json（更新資訊）、tw_roads.bin.gz（道路＋號誌，約 25 MB）
         │ mapd_manager → OsmE2eUpdater（sunnypilot/osm_e2e/data.py）
         │   手動：設定「檢查」/ sunnylink「立即檢查更新」→ OsmE2eUpdateNow
-        │   自動：OsmE2eAutoUpdate 開啟、熄火、距離上次檢查 ≥ 24 小時（沒有資料時 30 分鐘）
+        │   自動：OsmE2eAutoUpdate 開啟時，每次點火檢查一次（點火後 100 秒，沒網路每 2 分鐘重試，最多 3 次）
         ▼
 <mapd 根目錄>/e2e/tw_roads.bin（已解壓，約 53 MB）＋ tw_roads.json（本機資訊）
 
@@ -58,7 +58,7 @@ opview 手機 → opviewd → opviewIntersection ──────────�
 | `openpilot/selfdrive/ui/sunnypilot/layouts/settings/osm.py` | 修改 | tici / tizi：設定 → OSM 頁新增 4 個項目 |
 | `openpilot/selfdrive/ui/sunnypilot/mici/layouts/osm_e2e.py` | 新增 | mici（comma 4）：動態E2E 設定頁 |
 | `openpilot/selfdrive/ui/sunnypilot/mici/layouts/settings.py` | 修改 | mici 設定列新增「動態E2E」按鈕 |
-| `openpilot/selfdrive/ui/translations/app_zh-CHT.po` | 修改 | 新增 41 條繁體中文翻譯 |
+| `openpilot/selfdrive/ui/translations/app_zh-CHT.po` | 修改 | 新增 44 條繁體中文翻譯 |
 | `openpilot/sunnypilot/sunnylink/settings_ui.json` | 修改 | 巡航頁新增「動態E2E（OSM 號誌判定）」區塊（只插入，其他內容不動） |
 | `openpilot/sunnypilot/sunnylink/settings_ui_src/pages/cruise.yaml` | 修改 | 同上的原始 YAML |
 
@@ -68,26 +68,30 @@ opview 手機 → opviewd → opviewIntersection ──────────�
 |---|---|---|
 | `OsmE2eEnabled` | BOOL / 0 | 主開關（備份） |
 | `OsmE2eEnterProfile` | INT / 1 | 切換距離：0 短、1 中、2 長（備份） |
-| `OsmE2eAutoUpdate` | BOOL / 1 | 自動更新號誌資料（備份） |
+| `OsmE2eAutoUpdate` | BOOL / 1 | 點火時自動檢查號誌資料（備份） |
 | `OsmE2eRepo` | STRING / `herizon1054/opview-osm` | 更新來源（和 opview 相同；UI 沒開放修改，需要時用 SSH 改） |
 | `OsmE2eUpdateNow` | BOOL（開機清除） | 設成 1 = 立即檢查，mapd_manager 開始檢查後自動清回 0 |
 | `OsmE2eStatus` | JSON | `{state: idle/checking/downloading/error, code, progress, t}` |
 | `OsmE2eDataInfo` | JSON | 本機資料：`osm_time`、`built_time`、`sha256`、`ways`、`centers`、`signals`、`downloaded` |
 | `OsmE2eLastCheck` | STRING | 最後一次檢查（epoch 秒） |
-| `OsmE2eDataDesc` | STRING | 給 sunnylink「號誌資料」欄位顯示的一行繁中，例如 `OSM 2026-12-14・最後檢查 2026-12-15 09:54・已是最新` |
+| `OsmE2eDataDesc` | STRING | 給 sunnylink「號誌資料」欄位顯示的一行繁中，例如 `OSM 2026-12-14・最後檢查 2026-12-15 17:10・已是最新版` |
 
 ## 4. 資料下載與更新（data.py）
 
 1. 讀 `https://github.com/<repo>/releases/latest/download/tw_signals.json`，檢查 `roads.format == 1`、`file`、`size`、`sha256`
-2. 本機 `osm_time` 不比遠端舊，而且 SHA 相同 → 「已是最新」，不下載
+2. 本機 `osm_time` 不比遠端舊，而且 SHA 相同 → 「已是最新版」，不下載（只抓約 1 KB 的 tw_signals.json）
 3. 先確認儲存空間：要有 gz 大小 + 解壓大小 × 1.2 + 50 MB
 4. 串流下載 `tw_roads.bin.gz`，邊下載邊算 SHA-256，並更新進度（0～90%）
 5. 大小或 SHA 不符 → 刪除暫存檔，保留舊資料
 6. 串流解壓成 `tw_roads.bin.download`，再用 `RoadsDB` 開一次驗證格式（道路數 < 1000 視為錯誤）
 7. `os.replace` 換上新檔，寫入 `tw_roads.json`。osm_e2ed 每 5 秒檢查一次檔案的 mtime 和大小，有變就重新載入，不需要重開機
-8. 失敗後 30 分鐘內不自動重試；手動檢查不受這個限制
+8. **什麼時候檢查**（2026-12-15 下午改）：
+   - **點火**：offroad → onroad 時（開機時已經在 onroad 也算一次）。等 100 秒讓網路或熱點連上，再檢查一次；同一次點火期間不會重複檢查
+   - **沒網路或連線失敗**：每 2 分鐘重試，同一次點火最多 3 次；熄火時還沒檢查就取消，等下次點火
+   - **手動**：設定的「檢查」按鈕、sunnylink 的「立即檢查更新」，隨時可用
+   - **檢查結果**：`OsmE2eStatus.code` 會是 `up_to_date`（已是最新版）、`updated`（已更新為最新版）或錯誤原因。設定頁、mici、sunnylink 都會顯示，一直保留到下次檢查
 
-實測（本機，2026-12-15）：第一次下載＋驗證約 2 秒；第二次檢查回「已是最新」；來源格式錯誤 → `bad_repo`；來源不存在 → `no_release`；刪除後 Desc 顯示「尚未下載號誌資料」。
+實測（本機，2026-12-15）：第一次下載＋驗證約 2 秒；第二次檢查回「已是最新版」；點火延遲、同一次點火不重複、熄火取消、沒網路最多重試 3 次、自動更新關閉時不檢查，都用模擬的點火流程測過；來源格式錯誤 → `bad_repo`；來源不存在 → `no_release`；刪除後 Desc 顯示「尚未下載號誌資料」。
 
 ## 5. 判斷規則
 
@@ -153,10 +157,10 @@ opview 手機 → opviewd → opviewIntersection ──────────�
 - **tici / tizi**（設定 → OSM，接在原本的國家 / 州下面）：
   - 「動態E2E（OSM 號誌判定）」開關
   - 「路口號誌 E2E 切換距離」：短 / 中 / 長，開關打開才顯示
-  - 「號誌資料」：右邊顯示 `OSM 日期 | 上次檢查：x 前 | 錯誤原因`，按「檢查」立即更新，下載中顯示百分比
-  - 「自動更新號誌資料」開關
+  - 「號誌資料」：右邊顯示 `OSM 日期 | 上次檢查：x 前 | 已是最新版`（或「已更新為最新版」、錯誤原因），按「檢查」立即更新，下載中顯示百分比
+  - 「自動更新號誌資料」開關：開啟時每次點火檢查
   - 「已下載的圖資」大小包含號誌資料；按刪除會一起刪掉
-- **mici（comma 4）**：設定列多一個「動態E2E」按鈕（在 sunnylink 後面），裡面有開關、切換距離（點一下循環短 / 中 / 長）、號誌資料（點一下立即檢查，副標題顯示 OSM 日期或下載進度）、自動更新
+- **mici（comma 4）**：設定列多一個「動態E2E」按鈕（在 sunnylink 後面），裡面有開關、切換距離（點一下循環短 / 中 / 長）、號誌資料（點一下立即檢查；副標題顯示 `OSM 日期 | 已是最新版`，或下載進度）、自動更新（點火時檢查）
   - 圖示暫時借用方向盤圖示（`icons_mici/wheel.png`）：repo 的圖示是 Git LFS，這次沒有新增圖檔
 - **sunnylink**：巡航（Cruise）頁新增「動態E2E（OSM 號誌判定）」區塊，包含開關、切換距離、號誌資料資訊、「立即檢查更新號誌資料」（打開後裝置開始檢查就自動關掉）、自動更新
 
