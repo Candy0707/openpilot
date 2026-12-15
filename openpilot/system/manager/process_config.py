@@ -207,7 +207,7 @@ procs += [
   PythonProcess("tdx", "openpilot.sunnypilot.tdx.tdxd", only_onroad),
 
   # osm_mapd
-  PythonProcess("osm_mapd", "openpilot.sunnypilot.osm_mapd.sunnypilot_bridge.osm_mapd_launcher", always_run),
+  PythonProcess("osm_mapd", "openpilot.sunnypilot.osm_mapd.osm_mapd_launcher", always_run),
 ]
 
 if os.path.exists("../../sunnypilot/sunnylink/uploader.py"):
