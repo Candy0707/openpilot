@@ -48,12 +48,10 @@
 
 ## 測試與離線 rlog / Route 回放指南
 
-建議將 `gps_ins_fuser.py` 放在 `openpilot/sunnypilot/selfdrive/locationd/`，`test_gps_ins_fuser.py` 放在同層或 `tests/` 下。
-
 ### 1. 執行內建 7 項單元測試（不需 rlog）
 
 ```
-python openpilot/sunnypilot/selfdrive/locationd/tests/test_gps_ins_fuser.py
+   python3 openpilot/sunnypilot/selfdrive/locationd/tests/test_gps_ins_fuser.py
 ```
 
 驗證涵蓋：WGS84/ENU 來回精度、輪速 `liveOffset` 收斂與持久化、30 秒彎道斷訊續航、高架匝道爬升偵測、停紅燈 ZUPT 與倒車保護、未知接收器 `liveLatency` 自動學習，以及 route 資料夾數字排序。
@@ -63,14 +61,13 @@ python openpilot/sunnypilot/selfdrive/locationd/tests/test_gps_ins_fuser.py
 `--rlog` 可直接傳入單一 `rlog.zst` 檔案，或直接傳入整個 route 資料夾（自動依 segment 數字順序 `0, 1, 2, ..., 10` 串接，優先讀取 `rlog.zst` 並於缺失時退回 `qlog.zst`）：
 
 ```
-python openpilot/sunnypilot/selfdrive/locationd/tests/test_gps_ins_fuser.py \
-  --rlog /data/replay/00000046--fc30aeab19 \
-  --dropout 60:90 \
-  --dropout 600:630 \
-  --dropout 1200:1230 \
-  --params-json params/live_params.json \
-  --export-html params/live_map.html \
-  --export-geojson params/track.geojson
+   python3 openpilot/sunnypilot/selfdrive/locationd/tests/test_gps_ins_fuser.py \
+     --rlog /data/replay/00000046--fc30aeab19 \
+     --dropout 60:90 \
+     --dropout 600:630 \
+     --dropout 1200:1230 \
+     --export-geojson params/track.geojson \
+     --export-html params/track_map.html
 ```
 
 常用參數說明：

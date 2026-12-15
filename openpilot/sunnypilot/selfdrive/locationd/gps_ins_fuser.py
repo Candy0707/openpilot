@@ -33,15 +33,19 @@ gps_ins_fuser.py
 """
 
 from __future__ import annotations
+import numpy as np
 
 import json
 import math
-import os
 from collections import deque
 from dataclasses import dataclass
 from typing import Any, Protocol
 
-import numpy as np
+import openpilot.cereal.messaging as messaging
+
+from opendbc.car.structs import car
+from openpilot.common.gps import get_gps_location_service
+from openpilot.common.params import Params
 
 # ==============================================================================
 # WGS84 地球橢球體常數與濾波器參數
@@ -193,43 +197,17 @@ class LocalENUFrame:
 
 
 # ==============================================================================
-# 持久化介面（相容 openpilot Params 與離線 JSON 模擬）
+# 持久化介面（對應 openpilot Params）
 # ==============================================================================
 class ParamsBackend(Protocol):
-  """抽象化 Params 讀寫介面，讓上車執行與離線 rlog 測試共用同一套邏輯。"""
+  """抽象化 Params 讀寫介面（相容 ParamKeyType.JSON 直接讀寫 dict）。"""
 
-  def get(self, key: str) -> str | bytes | None:
+  def get(self, key: str) -> Any:
     ...
 
-  def put(self, key: str, value: str) -> None:
+  def put(self, key: str, value: Any) -> None:
     ...
 
-
-class JsonFileParamsBackend:
-  """離線測試專用的 JSON 檔案持久化實作，模擬 openpilot.common.params.Params。"""
-
-  def __init__(self, filepath: str):
-    self.filepath = filepath
-    self._data: dict[str, str] = {}
-    if os.path.exists(self.filepath):
-      try:
-        with open(self.filepath, "r", encoding="utf-8") as f:
-          loaded = json.load(f)
-          if isinstance(loaded, dict):
-            self._data = {str(k): str(v) for k, v in loaded.items()}
-      except (OSError, json.JSONDecodeError):
-        self._data = {}
-
-  def get(self, key: str) -> str | None:
-    return self._data.get(key)
-
-  def put(self, key: str, value: str) -> None:
-    self._data[key] = value
-    parent = os.path.dirname(os.path.abspath(self.filepath))
-    if parent:
-      os.makedirs(parent, exist_ok=True)
-    with open(self.filepath, "w", encoding="utf-8") as f:
-      json.dump(self._data, f, ensure_ascii=False, indent=2)
 
 
 # ==============================================================================
@@ -477,8 +455,7 @@ class GpsInsFuser:
       self.calib_from_device = rot_from_euler_xyz(rpy_calib[0], rpy_calib[1], rpy_calib[2]).T
 
   def car_orientation_ned(self, orientation_ned_device: tuple[float, float, float]) -> tuple[float, float, float]:
-    """裝置姿態（deviceMotion.orientationNED 的 roll / pitch / yaw）→ 車身（calibrated frame）姿態（2026-12-15）。
-    calib_from_device = R(rpyCalib).T，所以 device_from_calib = calib_from_device.T。"""
+    """裝置姿態（deviceMotion.orientationNED 的 roll / pitch / yaw）→ 車身（calibrated frame）姿態"""
     r = rot_from_euler_xyz(*orientation_ned_device) @ self.calib_from_device.T
     pitch = -math.asin(float(np.clip(r[2, 0], -1.0, 1.0)))
     roll = math.atan2(float(r[2, 1]), float(r[2, 2]))
@@ -507,8 +484,13 @@ class GpsInsFuser:
     if not raw:
       return
     try:
-      text = raw.decode("utf-8") if isinstance(raw, bytes) else str(raw)
-      data = json.loads(text)
+      if isinstance(raw, dict):
+        data = raw
+      else:
+        text = raw.decode("utf-8") if isinstance(raw, bytes) else str(raw)
+        data = json.loads(text)
+      if not isinstance(data, dict):
+        return
 
       # 1. 還原輪速 liveOffset
       scale = float(data.get("wheel_speed_scale", 1.0))
@@ -556,7 +538,7 @@ class GpsInsFuser:
         for src, st in self.latency_states.items()
       },
     }
-    self.params_backend.put(self.PARAM_KEY_LIVE_PARAMS, json.dumps(payload))
+    self.params_backend.put(self.PARAM_KEY_LIVE_PARAMS, payload)
     self._last_param_save_t = now_t
     return True
 
@@ -1256,13 +1238,6 @@ def main() -> None:
   - 發佈：新的 Cereal 訊息 `gpsLocationIns`（需於 cereal/log.capnp 與 services.py 註冊）。
   - 持久化：直接透過 openpilot Params 儲存 liveOffset 與 liveLatency。
   """
-  # 延遲匯入 openpilot 套件，確保離線純 Python 測試不依賴車機環境
-  import openpilot.cereal.messaging as messaging
-  # 2026-12-15 修正：sunnypilot 新版沒有頂層 cereal 套件，原本 `from cereal import car` 會 ImportError（啟動就當掉）；
-  # CarParams 在 opendbc（同 plannerd.py 的匯入方式）
-  from opendbc.car.structs import car
-  from openpilot.common.gps import get_gps_location_service
-  from openpilot.common.params import Params
 
   params = Params()
   gps_service = get_gps_location_service(params)
@@ -1318,9 +1293,6 @@ def main() -> None:
       trans = list(co.trans)
       rot = list(co.rot)
       if len(trans) >= 3 and len(rot) >= 3:
-        # 2026-12-15 修正：cameraOdometry 的 trans / rot 是「裝置」座標（log.capnp 註解：in device frame），
-        # 原本直接當車身座標用 → 垂直速度多了 車速 × sin(安裝俯仰角)（20 m/s、2° 約 0.7 m/s），坡度 / 高度會偏。
-        # 先用外參轉到車身座標（z 向下，所以向上 = −z）
         tc = fuser.calib_from_device @ np.array(trans[:3], dtype=float)
         rc = fuser.calib_from_device @ np.array(rot[:3], dtype=float)
         latest_cam = CameraOdometrySample(
@@ -1331,6 +1303,8 @@ def main() -> None:
           yaw_rate_cw=float(rc[2]),
           valid=True,
         )
+    elif not sm.valid["cameraOdometry"]:
+      latest_cam = None
 
     # 4. 更新 GPS（交由 liveLatency 自動學習與延遲回溯重播）
     gps_raw = sm[gps_service]
@@ -1370,9 +1344,6 @@ def main() -> None:
     o = dm_raw.orientationNED
     orient = None
     if o.valid and math.isfinite(o.x) and math.isfinite(o.y) and math.isfinite(o.z):
-      # 2026-12-15 修正：orientationNED 是「裝置」姿態，pitch 含裝置安裝俯仰角（rpyCalib，常見 1～4°），
-      # 原本直接當成車身俯仰 → 推算高度每公里偏 17～70 m（sin 2° ≈ 3.5%），高架 / 平面判斷會失準。
-      # 轉成車身（calibrated frame）姿態：R_ned_from_calib = R_ned_from_device @ R_device_from_calib
       orient = fuser.car_orientation_ned((float(o.x), float(o.y), float(o.z)))
     dm_sample = DeviceMotionSample(
       t=t,
@@ -1385,9 +1356,6 @@ def main() -> None:
     # 6. 組裝並發佈新的 Cereal 訊息 `gpsLocationIns`
     st = fuser.get_state(t)
     gps_ok = bool(gps_raw.hasFix) and (t - gps_t) < GPS_TIMEOUT_SEC
-    # 2026-12-15 修正：原本欄位寫在 Event 根節點（out.gpsOK = … → AttributeError），這支程式一啟動就當掉、
-    # 被 manager 一直重啟，gpsLocationIns 從來沒有發出來過。改成寫在 msg.gpsLocationIns 底下。
-    # valid：融合有效或原始定位可用（退回原始 GPS 時也要讓 osm_e2ed 用）
     msg = messaging.new_message('gpsLocationIns')
     msg.valid = bool(st.valid or gps_ok)
     out = msg.gpsLocationIns
@@ -1413,7 +1381,6 @@ def main() -> None:
       out.deltaAlt15s = float(st.delta_alt_15s_m)
       out.roadGradePct = float(st.road_grade_pct)
     elif gps_ok:
-      # 融合尚未收斂時退回原始 GPS（與 gps_fuser.py 相同的安全降級行為）
       out.hasFix = True
       out.latitude = float(gps_raw.latitude)
       out.longitude = float(gps_raw.longitude)
