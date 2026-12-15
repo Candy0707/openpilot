@@ -5,7 +5,7 @@ gps_ins_fuser.py 的整合測試與離線 openpilot rlog / route 資料夾回放
 
 支援兩種執行模式：
 1. 內建合成場景測試（不需 rlog，直接驗證核心數學與所有功能）：
-   python3 test_gps_ins_fuser.py
+   python3 openpilot/sunnypilot/selfdrive/locationd/tests/test_gps_ins_fuser.py
 
    包含 7 項驗證場景：
    - test_01: WGS84 <-> ENU 座標精確來回轉換（次毫米級）
@@ -17,12 +17,11 @@ gps_ins_fuser.py 的整合測試與離線 openpilot rlog / route 資料夾回放
    - test_07: Route 資料夾多段 segment 數字排序與 rlog/qlog 自動解析
 
 2. 真實 openpilot 單檔 rlog 或整個 route 資料夾離線回放與「GPS 斷訊壓力測試」：
-   python3 test_gps_ins_fuser.py \
+   python3 openpilot/sunnypilot/selfdrive/locationd/tests/test_gps_ins_fuser.py \
      --rlog /data/replay/00000046--fc30aeab19 \
      --dropout 60:90 \
      --dropout 600:630 \
-     --dropout 1200:1230
-     --params-json params/live_params.json \
+     --dropout 1200:1230 \
      --export-geojson params/track.geojson \
      --export-html params/track_map.html
 """
@@ -32,10 +31,10 @@ from __future__ import annotations
 import argparse
 import json
 import math
-import os
 import re
 import tempfile
 import unittest
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -46,11 +45,23 @@ from openpilot.sunnypilot.selfdrive.locationd.gps_ins_fuser import (
   DeviceMotionSample,
   GpsInsFuser,
   GpsMeasurement,
-  JsonFileParamsBackend,
   LocalENUFrame,
   VehicleParamsSample,
   wrap_angle,
 )
+
+
+class _InMemoryParamsBackend:
+  """合成單元測試專用的記憶體內 Params 模擬，避免覆寫車機真實 /data/params。"""
+
+  def __init__(self) -> None:
+    self._data: dict[str, str] = {}
+
+  def get(self, key: str) -> str | None:
+    return self._data.get(key)
+
+  def put(self, key: str, value: str) -> None:
+    self._data[key] = value
 
 # 每個 segment 內搜尋 log 檔的優先順序（優先使用完整 rlog，沒有才退回 qlog）
 LOG_CANDIDATE_NAMES = ("rlog.zst", "rlog.bz2", "rlog", "qlog.zst", "qlog.bz2", "qlog")
@@ -66,12 +77,12 @@ def _extract_segment_index(name: str) -> int | None:
   return None
 
 
-def _pick_log_in_dir(seg_dir: str) -> str | None:
+def _pick_log_in_dir(seg_dir: Path) -> str | None:
   """在單一 segment 資料夾內依優先順序尋找可用的 rlog / qlog 檔案。"""
   for fname in LOG_CANDIDATE_NAMES:
-    candidate = os.path.join(seg_dir, fname)
-    if os.path.isfile(candidate):
-      return candidate
+    candidate = seg_dir / fname
+    if candidate.is_file():
+      return str(candidate)
   return None
 
 
@@ -82,26 +93,26 @@ def resolve_rlog_files(rlog_path: str, segment_slice: tuple[int, int] | None = N
   - 若為單一 segment 資料夾（內含 rlog.zst 等）：回傳該檔。
   - 若為整個 route 資料夾（內含 0/, 1/, 2/, ... 或 *--0/, *--1/）：依數字順序串接所有 segment。
   """
-  if os.path.isfile(rlog_path):
-    return [rlog_path]
-  if not os.path.isdir(rlog_path):
+  p = Path(rlog_path)
+  if p.is_file():
+    return [str(p)]
+  if not p.is_dir():
     raise FileNotFoundError(f"找不到指定的檔案或資料夾：{rlog_path}")
 
   # 情況 1：資料夾本身直接放著 rlog.zst / qlog.zst
-  direct = _pick_log_in_dir(rlog_path)
+  direct = _pick_log_in_dir(p)
   if direct is not None:
     return [direct]
 
   # 情況 2：資料夾底下有多個數字命名的 segment 子資料夾（0/, 1/, ..., 10/）
   indexed_files: list[tuple[int, str]] = []
-  for entry in os.listdir(rlog_path):
-    full = os.path.join(rlog_path, entry)
-    if not os.path.isdir(full):
+  for entry in p.iterdir():
+    if not entry.is_dir():
       continue
-    seg_idx = _extract_segment_index(entry)
+    seg_idx = _extract_segment_index(entry.name)
     if seg_idx is None:
       continue
-    found = _pick_log_in_dir(full)
+    found = _pick_log_in_dir(entry)
     if found is not None:
       indexed_files.append((seg_idx, found))
 
@@ -171,9 +182,8 @@ class TestGpsInsFuserSynthetic(unittest.TestCase):
     true_speed = 25.0  # 90 km/h
     dt = 0.05          # 20Hz
 
-    with tempfile.TemporaryDirectory() as tmpdir:
-      params_path = os.path.join(tmpdir, "params.json")
-      backend = JsonFileParamsBackend(params_path)
+    if True:
+      backend = _InMemoryParamsBackend()
       fuser = GpsInsFuser(params_backend=backend, vehicle_params=VehicleParamsSample())
 
       pos = np.array([0.0, 0.0, 0.0])
@@ -222,7 +232,7 @@ class TestGpsInsFuserSynthetic(unittest.TestCase):
       self.assertAlmostEqual(st.wheel_speed_scale, true_scale, delta=0.008)
       self.assertTrue(math.isfinite(st.position_error_m) and st.position_error_m >= 0.0)
 
-      fuser_reloaded = GpsInsFuser(params_backend=JsonFileParamsBackend(params_path))
+      fuser_reloaded = GpsInsFuser(params_backend=backend)
       self.assertAlmostEqual(float(fuser_reloaded.x[7]), st.wheel_speed_scale, places=5)
 
   def test_03_gps_dropout_30s_curved_tunnel(self) -> None:
@@ -367,7 +377,7 @@ class TestGpsInsFuserSynthetic(unittest.TestCase):
 
   def test_06_live_latency_learning_and_persistence(self) -> None:
     """驗證不寫死接收器延遲時，系統能透過加減速與轉彎自動收斂至真實延遲並持久化。"""
-    def _run_latency_scenario(true_latency: float, source_name: str, backend: JsonFileParamsBackend) -> float:
+    def _run_latency_scenario(true_latency: float, source_name: str, backend: _InMemoryParamsBackend) -> float:
       rng = np.random.default_rng(123 if source_name == "gpsLocation" else 456)
       frame = LocalENUFrame(self.BASE_LAT, self.BASE_LON, self.BASE_ALT)
       fuser = GpsInsFuser(params_backend=backend)
@@ -418,39 +428,36 @@ class TestGpsInsFuserSynthetic(unittest.TestCase):
       self.assertGreater(st.live_latency_samples, 30)
       return st.gps_latency_sec
 
-    with tempfile.TemporaryDirectory() as tmpdir:
-      params_path = os.path.join(tmpdir, "live_params.json")
-      backend = JsonFileParamsBackend(params_path)
+    backend = _InMemoryParamsBackend()
 
-      learned_qcom = _run_latency_scenario(0.630, "gpsLocation", backend)
-      self.assertAlmostEqual(learned_qcom, 0.630, delta=0.030, msg=f"gpsLocation 延遲收斂誤差過大: {learned_qcom:.3f}s")
+    learned_qcom = _run_latency_scenario(0.630, "gpsLocation", backend)
+    self.assertAlmostEqual(learned_qcom, 0.630, delta=0.030, msg=f"gpsLocation 延遲收斂誤差過大: {learned_qcom:.3f}s")
 
-      learned_ext = _run_latency_scenario(0.095, "gpsLocationExternal", backend)
-      self.assertAlmostEqual(learned_ext, 0.095, delta=0.030, msg=f"gpsLocationExternal 延遲收斂誤差過大: {learned_ext:.3f}s")
+    learned_ext = _run_latency_scenario(0.095, "gpsLocationExternal", backend)
+    self.assertAlmostEqual(learned_ext, 0.095, delta=0.030, msg=f"gpsLocationExternal 延遲收斂誤差過大: {learned_ext:.3f}s")
 
-      reloaded = GpsInsFuser(params_backend=JsonFileParamsBackend(params_path))
-      self.assertAlmostEqual(reloaded.get_latency_state("gpsLocation").latency_sec, learned_qcom, places=4)
-      self.assertAlmostEqual(reloaded.get_latency_state("gpsLocationExternal").latency_sec, learned_ext, places=4)
+    reloaded = GpsInsFuser(params_backend=backend)
+    self.assertAlmostEqual(reloaded.get_latency_state("gpsLocation").latency_sec, learned_qcom, places=4)
+    self.assertAlmostEqual(reloaded.get_latency_state("gpsLocationExternal").latency_sec, learned_ext, places=4)
 
   def test_07_resolve_route_directory_numeric_sort(self) -> None:
     """驗證 route 資料夾能依 segment 數值正確排序（0, 1, 2, 10），並優先選用 rlog.zst。"""
     with tempfile.TemporaryDirectory() as tmpdir:
+      root = Path(tmpdir)
       for seg in ("10", "2", "0", "1"):
-        seg_dir = os.path.join(tmpdir, seg)
-        os.makedirs(seg_dir)
+        seg_dir = root / seg
+        seg_dir.mkdir()
         # 同時建立 qlog 與 rlog，驗證優先選取 rlog.zst
-        with open(os.path.join(seg_dir, "qlog.zst"), "wb") as f:
-          f.write(b"")
+        (seg_dir / "qlog.zst").write_bytes(b"")
         if seg != "2":
-          with open(os.path.join(seg_dir, "rlog.zst"), "wb") as f:
-            f.write(b"")
+          (seg_dir / "rlog.zst").write_bytes(b"")
 
       files = resolve_rlog_files(tmpdir)
-      rel = [os.path.relpath(p, tmpdir).replace("\\", "/") for p in files]
+      rel = [Path(p).relative_to(root).as_posix() for p in files]
       self.assertEqual(rel, ["0/rlog.zst", "1/rlog.zst", "2/qlog.zst", "10/rlog.zst"])
 
       sliced = resolve_rlog_files(tmpdir, segment_slice=(1, 2))
-      rel_sliced = [os.path.relpath(p, tmpdir).replace("\\", "/") for p in sliced]
+      rel_sliced = [Path(p).relative_to(root).as_posix() for p in sliced]
       self.assertEqual(rel_sliced, ["1/rlog.zst", "2/qlog.zst"])
 
 
@@ -576,11 +583,33 @@ def _export_html_map(
     f.write(html)
 
 
+def _interp_fused_enu_at(fuser: GpsInsFuser, target_t: float) -> tuple[float, float]:
+  """
+  在 Ring Buffer 歷史中針對目標時刻 target_t（通常為 t - liveLatency）線性插值融合 ENU (E, N)，
+  使斷訊壓力測試與延遲到達的原始 GPS 處於同一時間基準。
+  """
+  hist = list(fuser.history)
+  if not hist:
+    return float(fuser.x[0]), float(fuser.x[1])
+  if target_t <= hist[0].t:
+    return float(hist[0].x[0]), float(hist[0].x[1])
+  if target_t >= hist[-1].t:
+    return float(hist[-1].x[0]), float(hist[-1].x[1])
+  for i in range(len(hist) - 1, 0, -1):
+    e0, e1 = hist[i - 1], hist[i]
+    if e0.t <= target_t <= e1.t:
+      span = max(e1.t - e0.t, 1e-6)
+      alpha = (target_t - e0.t) / span
+      e_val = float(e0.x[0]) + alpha * (float(e1.x[0]) - float(e0.x[0]))
+      n_val = float(e0.x[1]) + alpha * (float(e1.x[1]) - float(e0.x[1]))
+      return e_val, n_val
+  return float(fuser.x[0]), float(fuser.x[1])
+
+
 def replay_rlog(
   rlog_path: str,
   dropout_windows: list[tuple[float, float]],
   segment_slice: tuple[int, int] | None = None,
-  params_json: str | None = None,
   export_geojson: str | None = None,
   export_html: str | None = None,
 ) -> None:
@@ -597,8 +626,8 @@ def replay_rlog(
   rlog_files = resolve_rlog_files(rlog_path, segment_slice=segment_slice)
   print(f"共找到 {len(rlog_files)} 個 segment 檔案，開始依序回放...")
 
-  backend = JsonFileParamsBackend(params_json) if params_json else None
-  fuser = GpsInsFuser(params_backend=backend)
+  from openpilot.common.params import Params  # type: ignore
+  fuser = GpsInsFuser(params_backend=Params())
 
   t0: float | None = None
   latest_car = CarStateSample(t=0.0, v_ego=0.0)
@@ -608,6 +637,7 @@ def replay_rlog(
   raw_gps_pts: list[dict[str, Any]] = []
   dropout_gt_pts: list[dict[str, Any]] = []
   dropout_eval_errors: list[float] = []
+  dropout_window_errors: list[list[float]] = [[] for _ in dropout_windows]
 
   for seg_i, seg_file in enumerate(rlog_files, start=1):
     print(f"  [{seg_i}/{len(rlog_files)}] 讀取 {seg_file}")
@@ -650,18 +680,23 @@ def replay_rlog(
         )
 
       elif which == "cameraOdometry":
-        co = msg.cameraOdometry
-        trans = list(co.trans)
-        rot = list(co.rot)
-        if len(trans) >= 3 and len(rot) >= 3:
-          latest_cam = CameraOdometrySample(
-            t=t,
-            v_forward=float(trans[0]),
-            v_up=-float(trans[2]),
-            pitch_rate=float(rot[1]),
-            yaw_rate_cw=float(rot[2]),
-            valid=bool(msg.valid),
-          )
+        if msg.valid:
+          co = msg.cameraOdometry
+          trans = list(co.trans)
+          rot = list(co.rot)
+          if len(trans) >= 3 and len(rot) >= 3:
+            tc = fuser.calib_from_device @ np.array(trans[:3], dtype=float)
+            rc = fuser.calib_from_device @ np.array(rot[:3], dtype=float)
+            latest_cam = CameraOdometrySample(
+              t=t,
+              v_forward=float(tc[0]),
+              v_up=-float(tc[2]),
+              pitch_rate=float(rc[1]),
+              yaw_rate_cw=float(rc[2]),
+              valid=True,
+            )
+        else:
+          latest_cam = None
 
       elif which in ("gpsLocation", "gpsLocationExternal"):
         g = getattr(msg, which)
@@ -683,14 +718,16 @@ def replay_rlog(
         if gps_sample.has_fix and abs(gps_sample.lat) <= 90.0 and abs(gps_sample.lon) <= 180.0:
           raw_gps_pts.append({"t": rel_t, "lat": gps_sample.lat, "lon": gps_sample.lon, "alt": gps_sample.alt})
 
-        in_dropout = any(s <= rel_t <= e for s, e in dropout_windows)
-        if in_dropout:
+        matched_win_idx = next((idx for idx, (s, e) in enumerate(dropout_windows) if s <= rel_t <= e), None)
+        if matched_win_idx is not None:
           if gps_sample.has_fix and fuser.initialized and fuser.enu_frame is not None:
             dropout_gt_pts.append({"t": rel_t, "lat": gps_sample.lat, "lon": gps_sample.lon, "alt": gps_sample.alt})
-            st = fuser.get_state(t)
+            lat_sec = fuser.get_latency_state(which).latency_sec
+            e_aligned, n_aligned = _interp_fused_enu_at(fuser, t - lat_sec)
             gt_enu = fuser.enu_frame.geodetic_to_enu(gps_sample.lat, gps_sample.lon, gps_sample.alt)
-            err_2d = math.hypot(st.enu_e - gt_enu[0], st.enu_n - gt_enu[1])
+            err_2d = math.hypot(e_aligned - gt_enu[0], n_aligned - gt_enu[1])
             dropout_eval_errors.append(err_2d)
+            dropout_window_errors[matched_win_idx].append(err_2d)
         elif msg.valid:
           fuser.update_gps(gps_sample)
 
@@ -698,7 +735,9 @@ def replay_rlog(
         dm_raw = msg.deviceMotion
         w = dm_raw.angularVelocityDevice
         o = dm_raw.orientationNED
-        orient = (float(o.x), float(o.y), float(o.z)) if (o.valid and math.isfinite(o.x) and math.isfinite(o.y) and math.isfinite(o.z)) else None
+        orient = None
+        if o.valid and math.isfinite(o.x) and math.isfinite(o.y) and math.isfinite(o.z):
+          orient = fuser.car_orientation_ned((float(o.x), float(o.y), float(o.z)))
         dm = DeviceMotionSample(
           t=t,
           angular_velocity_device=(float(w.x), float(w.y), float(w.z)),
@@ -738,8 +777,14 @@ def replay_rlog(
     rmse = float(np.sqrt(np.mean(np.square(dropout_eval_errors))))
     p95 = float(np.percentile(dropout_eval_errors, 95))
     max_e = float(max(dropout_eval_errors))
-    print(f"  [GPS 斷訊壓力測試] 區間={dropout_windows} | 比對點數={len(dropout_eval_errors)}")
-    print(f"    水平 RMSE={rmse:.2f} m | P95={p95:.2f} m | 最大漂移={max_e:.2f} m")
+    print(f"  [GPS 斷訊壓力測試（延遲對齊）] 區間={dropout_windows} | 比對點數={len(dropout_eval_errors)}")
+    print(f"    整體水平 RMSE={rmse:.2f} m | P95={p95:.2f} m | 最大漂移={max_e:.2f} m")
+    if len(dropout_windows) > 1:
+      for win, errs in zip(dropout_windows, dropout_window_errors):
+        if errs:
+          w_rmse = float(np.sqrt(np.mean(np.square(errs))))
+          w_max = float(max(errs))
+          print(f"      區間 {win}: 點數={len(errs)} | RMSE={w_rmse:.2f} m | 最大漂移={w_max:.2f} m")
   print("=" * 68)
 
   if export_geojson:
@@ -755,7 +800,6 @@ def main() -> None:
   parser.add_argument("--rlog", type=str, default=None, help="單一 rlog 檔或整個 route 資料夾路徑（省略則執行內建單元測試）")
   parser.add_argument("--segments", type=str, default=None, help="僅回放指定 segment 範圍 START:END（例如 0:5），僅於 route 資料夾模式生效")
   parser.add_argument("--dropout", action="append", default=[], help="注入 GPS 斷訊區間 START:END 秒（可重複指定，跨 segment 自動連續計算）")
-  parser.add_argument("--params-json", type=str, default=None, help="離線模擬 Params 儲存 liveOffset/liveLatency 的 JSON 路徑")
   parser.add_argument("--export-geojson", type=str, default=None, help="匯出軌跡 GeoJSON 路徑")
   parser.add_argument("--export-html", type=str, default=None, help="匯出 Leaflet 互動地圖 HTML 路徑")
   args = parser.parse_args()
@@ -767,7 +811,6 @@ def main() -> None:
       rlog_path=args.rlog,
       dropout_windows=windows,
       segment_slice=seg_slice,
-      params_json=args.params_json,
       export_geojson=args.export_geojson,
       export_html=args.export_html,
     )
