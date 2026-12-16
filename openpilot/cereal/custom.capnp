@@ -381,7 +381,7 @@ struct OnroadEventSP @0xda96579883444c35 {
     laneChangeRoadEdge @24;
     bigModelReady @25;
     speedCameraAhead @26;
-    trafficIncidentAhead @27
+    trafficIncidentAhead @27;
   }
 }
 
