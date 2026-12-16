@@ -73,6 +73,47 @@ def speed_limit_pre_active_alert(CP: car.CarParams, CS: car.CarState, sm: messag
     Priority.LOW, VisualAlert.none, AudibleAlertSP.promptSingleLow, .1)
 
 
+SPEED_CAMERA_TYPE_LABELS = {
+  1: "固定測速",
+  2: "區間測速",
+  3: "科技執法",
+}
+
+
+def speed_camera_ahead_alert(CP: car.CarParams, CS: car.CarState, sm: messaging.SubMaster, metric: bool, soft_disable_time: int, personality) -> Alert:
+  cam = sm['liveMapDataSP'].speedCameraAhead
+  dist_m = max(0, round(cam.speedCameraAheadDistance))
+  cam_label = SPEED_CAMERA_TYPE_LABELS.get(int(cam.speedCameraAheadType), "測速照相")
+  speed_conv = CV.MS_TO_KPH if metric else CV.MS_TO_MPH
+  speed_unit = "km/h" if metric else "mph"
+
+  alert_1 = f"前方 {dist_m}m {cam_label}"
+  if cam.speedCameraAheadSpeedLimit > 0.0:
+    lim = round(cam.speedCameraAheadSpeedLimit * speed_conv)
+    alert_2 = f"限速 {lim} {speed_unit}"
+  else:
+    alert_2 = "請注意車速"
+
+  return Alert(alert_1, alert_2, AlertStatus.userPrompt, AlertSize.mid, Priority.LOW, VisualAlert.none, AudibleAlert.none, 1.0)
+
+
+def traffic_incident_ahead_alert(CP: car.CarParams, CS: car.CarState, sm: messaging.SubMaster, metric: bool, soft_disable_time: int, personality) -> Alert:
+  inc = sm['liveMapDataSP'].trafficIncidentAhead
+  dist_m = max(0, round(inc.trafficIncidentAheadDistance))
+  inc_type = inc.trafficIncidentAheadType
+  speed_conv = CV.MS_TO_KPH if metric else CV.MS_TO_MPH
+  speed_unit = "km/h" if metric else "mph"
+
+  alert_1 = f"前方 {dist_m}m {inc_type}"
+  if inc.trafficLiveSpeedMps > 0.0:
+    live_spd = round(inc.trafficLiveSpeedMps * speed_conv)
+    alert_2 = f"即時車速 {live_spd} {speed_unit}"
+  else:
+    alert_2 = "請注意前方路況"
+
+  return Alert(alert_1, alert_2, AlertStatus.userPrompt, AlertSize.mid, Priority.LOW, VisualAlert.none, AudibleAlertSP.promptSingleLow, 1.0)
+
+
 class EventsSP(EventsBase):
   def __init__(self):
     super().__init__()
@@ -255,5 +296,13 @@ EVENTS_SP: dict[int, dict[str, Alert | AlertCallbackType]] = {
       "",
       AlertStatus.normal, AlertSize.small,
       Priority.LOW, VisualAlert.none, AudibleAlert.prompt, 2.),
+  },
+
+  EventNameSP.speedCameraAhead: {
+    ET.PERMANENT: speed_camera_ahead_alert,
+  },
+
+  EventNameSP.trafficIncidentAhead: {
+    ET.PERMANENT: traffic_incident_ahead_alert,
   },
 }
