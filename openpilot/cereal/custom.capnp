@@ -487,17 +487,27 @@ struct LiveMapDataSP @0xf416ec09499d9d19 {
   roadName @5 :Text;                       # 當前道路名稱
   ref @6 :Text;                            # 道路編號（如 國1、台61）
   turnSpeed @7 :TurnSpeed;
-  trafficLightAhead @8 :TrafficLightAhead;
-  stopSignAhead @9 :StopSignAhead;
-  speedCameraAhead @10 :SpeedCameraAhead;
-  trafficIncidentAhead @11 :TrafficIncidentAhead;
-  curvature @12 :Curvature;
+  curvature @8 :Curvature;
+  trafficLightAhead @9 :TrafficLightAhead;
+  stopSignAhead @10 :StopSignAhead;
+  speedCameraAhead @11 :SpeedCameraAhead;
+  trafficIncidentAhead @12 :TrafficIncidentAhead;
+  cmsAhead @13 :CmsAhead;
+  vdAhead @14 :VdAhead;
 
   struct TurnSpeed {
     turnSpeedLimitValid @0 :Bool;
     turnSpeedLimit @1 :Float32;              # 前方彎道建議車速 (m/s)
     turnSpeedLimitEndDistance @2 :Float32;   # 彎道結束距離 (m)
     turnSpeedLimitSign @3 :Int8;             # 彎道方向 (+1 左彎, -1 右彎, 0 直線)
+  }
+
+  struct Curvature {
+    currentCurvature @0 :Float32;
+    maxUpcomingCurvature @1 :Float32;
+    upcomingCurvatures @2 :List(Float32);
+    upcomingCurvatureDistances @3 :List(Float32);
+    maxUpcomingCurvatureDistance @4 :Float32; # 後 10m ～ 前 100m 最大曲率對應距離 (m)
   }
 
   struct TrafficLightAhead {
@@ -512,23 +522,32 @@ struct LiveMapDataSP @0xf416ec09499d9d19 {
 
   struct SpeedCameraAhead {
     speedCameraAheadValid @0 :Bool;
-    speedCameraAheadDistance @1 :Float32;    # 前方最近測速照相距離 (m)
-    speedCameraAheadSpeedLimit @2 :Float32;  # 測速點速限 (m/s)
-    speedCameraAheadType @3 :UInt8;          # 0=未知, 1=固定測速, 2=區間測速, 3=闖紅燈/科技執法
+    speedCameraAheadDistance @1 :Float32;
+    speedCameraAheadSpeedLimit @2 :Float32;
+    speedCameraAheadType @3 :Text;
   }
 
   struct TrafficIncidentAhead {
     trafficIncidentAheadValid @0 :Bool;
     trafficIncidentAheadDistance @1 :Float32; # 前方最近即時路況事件距離 (m)
     trafficIncidentAheadType @2 :Text;        # 事件類別（如 事故/壅塞/施工/掉落物）
-    trafficLiveSpeedMps @3 :Float32;          # 公開即時路況路段車速 (m/s, 0=無資料)
+    trafficIncidentAheadDescription @3 :Text;
   }
 
-  struct Curvature {
-    currentCurvature @0 :Float32;             # 當前點位曲率 (1/m, 正=左彎, 負=右彎)
-    maxUpcomingCurvature @1 :Float32;         # 前方掃描區間內最大絕對曲率 (1/m)
-    upcomingCurvatures @2 :List(Float32);     # 前方等距取樣曲率陣列 (1/m)
-    upcomingCurvatureDistances @3 :List(Float32); # 對應距離陣列 (m)
+
+  struct CmsAhead {
+    valid @0 :Bool;
+    distance @1 :Float32;     # 前方距離 (m)
+    type @2 :Text;            # 旅行時間 / 壅塞 / 事故 / 施工 / 停車 / 其他
+    text @3 :Text;            # CMS 顯示文字（依 Priority 排序）
+  }
+
+  struct VdAhead {
+    valid @0 :Bool;
+    distance @1 :Float32;     # 前方距離 (m)
+    speedMps @2 :Float32;     # 平均即時車速 (m/s)
+    occupancy @3 :Float32;    # 平均佔有率 (%)
+    roadClosed @4 :Bool;      # Speed == -1（道路封閉）
   }
 }
 

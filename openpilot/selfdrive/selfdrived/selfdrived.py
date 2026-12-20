@@ -388,8 +388,8 @@ class SelfdriveD:
     elif lane_turn_direction == TurnDirection.turnRight:
       self.events_sp.add(custom.OnroadEventSP.EventName.laneTurnRight)
 
-    # Handle osm_mapd speed camera & TDX traffic incident alerts
-    if  self.sm.valid['liveMapDataSP'] and self.sm.alive['liveMapDataSP']:
+    # Handle osm_mapd speed camera & live traffic incident alerts
+    if self.sm.valid['liveMapDataSP'] and self.sm.alive['liveMapDataSP']:
       live_map = self.sm['liveMapDataSP']
       cam = live_map.speedCameraAhead
       if cam.speedCameraAheadValid:
