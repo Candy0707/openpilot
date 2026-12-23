@@ -20,6 +20,7 @@ from openpilot.sunnypilot.selfdrive.controls.lib.stop_hold import StopHold
 from openpilot.sunnypilot.selfdrive.selfdrived.events import EventsSP
 from openpilot.sunnypilot.models.helpers import get_active_bundle
 
+from openpilot.sunnypilot.selfdrive.controls.lib.adaptiveCoastingMode.adaptiveCoastingMode import ACM
 from openpilot.sunnypilot.selfdrive.controls.lib.accel_personality.accel_controller import AccelPersonalityController
 from openpilot.sunnypilot.selfdrive.controls.lib.dynamic_turn_speed_controller.dynamic_turn_speed_controller import DynamicTurnSpeedController
 from openpilot.sunnypilot.selfdrive.controls.lib.long_blend import LongBlend
@@ -50,6 +51,7 @@ class LongitudinalPlannerSP:
     self.dtsc = DynamicTurnSpeedController(CP, mpc)
     self.openpilot_longitudinal = CP.openpilotLongitudinalControl
     self.longblend = LongBlend()
+    self.acm = ACM(CP, CP_SP, mpc)
     self.opview_mode: str | None = None   # 動態E2E模式-OSM判定：opview 手機的 E2E 指令（cereal opviewIntersection，update() 更新）
 
     self.output_v_target = 0.
@@ -101,6 +103,7 @@ class LongitudinalPlannerSP:
     self.sla.update(long_enabled, long_override, v_ego, a_ego, v_cruise_cluster, self.resolver.speed_limit,
                     self.resolver.speed_limit_final_last, has_speed_limit, self.resolver.distance, self.events_sp)
     self.dtsc.update_target(sm, v_ego, a_ego, v_cruise)
+    self.acm.update_target(sm, v_ego, a_ego, v_cruise)
 
     targets = {
       LongitudinalPlanSource.cruise: (v_cruise, a_ego),
@@ -128,6 +131,7 @@ class LongitudinalPlannerSP:
     self.e2e_alerts_helper.update(sm, self.events_sp)
     self.accel_controller.update(sm)
     self.dtsc.update(sm)
+    self.acm.update(sm)
 
   def publish_longitudinal_plan_sp(self, sm: messaging.SubMaster, pm: messaging.PubMaster) -> None:
     plan_sp_send = messaging.new_message('longitudinalPlanSP')

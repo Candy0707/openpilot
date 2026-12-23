@@ -108,7 +108,7 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
     # Save starting point for next iteration
     a_prev = self.output_a_target
 
-    action_t =  self.CP.longitudinalActuatorDelay + self.dt
+    action_t = self.CP.longitudinalActuatorDelay + self.dt
     output_a_target_mpc = get_accel_from_plan(self.v_desired_trajectory, self.a_desired_trajectory, CONTROL_N_T_IDX,
                                               action_t=action_t)
     output_should_stop_mpc = should_stop(v_ego, output_a_target_mpc)
@@ -141,6 +141,12 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
       candidates.append((output_a_target_blend, LongitudinalPlanSource.blend, output_should_stop_e2e))
     else:
       candidates.append((output_a_target_e2e, LongitudinalPlanSource.e2e, output_should_stop_e2e))
+
+    # ACM 自適應滑行模式
+    output_a_target_acm = self.acm.get_acm_ctrl_acc(output_a_target_mpc)
+    output_should_stop_acm = should_stop(v_ego, output_a_target_acm)
+    # 懶惰做開關,之後再說
+    candidates.append((output_a_target_acm, LongitudinalPlanSource.acm, output_should_stop_acm))
 
     output_a_target, self.mpc.source, _ = min(candidates, key=lambda c: c[0])
     self.output_should_stop = any(should_stop for _, _, should_stop in candidates)
