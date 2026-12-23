@@ -82,7 +82,7 @@ function tici_venv_init {
     CUR_HASH="$(sha256sum "$PYPROJECT" | awk '{print $1}')"
     if [ ! -f "$STAMP_FILE" ] || [ "$(< "$STAMP_FILE")" != "$CUR_HASH" ]; then
       echo "Installing dependencies from $PYPROJECT with uv..."
-      if uv pip install --python "$VENV_DIR/bin/python3" -r "$PYPROJECT"; then
+      if uv pip install --python "$VENV_DIR/bin/python3" --all-extras -r "$PYPROJECT"; then
         echo "$CUR_HASH" > "$STAMP_FILE"
       else
         echo "uv pip install failed (check network or native libs), continuing boot..."
