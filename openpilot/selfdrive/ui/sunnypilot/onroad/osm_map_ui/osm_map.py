@@ -68,8 +68,9 @@ class OSM_Map_Renderer(Widget):
     rp = live_map.roadPath
     n_pts = min(len(rp.x), len(rp.y), len(rp.c), len(rp.t))
     if rp.valid and n_pts > 0:
-      rp_x = np.asarray(rp.x[:n_pts], dtype=np.float32)
-      rp_y = np.asarray(rp.y[:n_pts], dtype=np.float32) + float(self.model_renderer._camera_offset)
+      # pycapnp _DynamicListReader 不支援切片 [:n_pts]，需先轉為 numpy 陣列再切片
+      rp_x = np.asarray(rp.x, dtype=np.float32)[:n_pts]
+      rp_y = np.asarray(rp.y, dtype=np.float32)[:n_pts] + float(self.model_renderer._camera_offset)
 
       # 若有 modelV2 高度資訊，依 x 線性內插 z，使道路線條在坡道上貼合路面
       rp_z = np.zeros(n_pts, dtype=np.float32)
@@ -78,12 +79,19 @@ class OSM_Map_Renderer(Widget):
         if m_pts.shape[0] > 1:
           rp_z = np.interp(rp_x, m_pts[:, 0], m_pts[:, 2]).astype(np.float32)
 
-      self._road_path_raw = np.column_stack((rp_x, rp_y, rp_z)).astype(np.float32)
-      if n_pts > 1:
-        seg_d = np.hypot(np.diff(rp_x), np.diff(rp_y))
-        self._road_path_s = np.concatenate(([0.0], np.cumsum(seg_d))).astype(np.float32)
+      # roadPath 第 0 格為車身後方 -10m；UI 僅取前方 (>= 0m) 計算弧長，確保距離標籤與 _point_at_distance 對齊
+      fwd_mask = rp_x >= 0.0
+      fx, fy, fz = rp_x[fwd_mask], rp_y[fwd_mask], rp_z[fwd_mask]
+      if fx.size > 0:
+        self._road_path_raw = np.column_stack((fx, fy, fz)).astype(np.float32)
+        if fx.size > 1:
+          seg_d = np.hypot(np.diff(fx), np.diff(fy))
+          self._road_path_s = np.concatenate(([0.0], np.cumsum(seg_d))).astype(np.float32)
+        else:
+          self._road_path_s = np.array([float(fx[0])], dtype=np.float32)
       else:
-        self._road_path_s = np.array([max(0.0, float(rp_x[0]))], dtype=np.float32)
+        self._road_path_raw = np.empty((0, 3), dtype=np.float32)
+        self._road_path_s = np.empty((0,), dtype=np.float32)
     else:
       self._road_path_raw = np.empty((0, 3), dtype=np.float32)
       self._road_path_s = np.empty((0,), dtype=np.float32)
@@ -144,7 +152,6 @@ class OSM_Map_Renderer(Widget):
     self._draw_distance_tag(cx + radius + 6.0 * scale, cy + radius + 4.0 * scale, dist_m, scale)
 
   def _render(self, rect: rl.Rectangle) -> None:
-    self._update_state()
     if not self._has_data or not ui_state.received_since_started("extrinsicsCalibration"):
       return
 
