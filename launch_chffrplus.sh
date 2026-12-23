@@ -76,13 +76,14 @@ function tici_venv_init {
   export VIRTUAL_ENV="$VENV_DIR"
   export PATH="$VENV_DIR/bin:$PATH"
 
-  # 4. 依 pyproject.toml 雜湊決定是否安裝 dependencies
+  # 4. 依 pyproject.toml 與安裝參數的雜湊決定是否安裝 dependencies
   if [ -f "$PYPROJECT" ]; then
+    local UV_FLAGS="--all-extras"
     local CUR_HASH
-    CUR_HASH="$(sha256sum "$PYPROJECT" | awk '{print $1}')"
+    CUR_HASH="$({ sha256sum "$PYPROJECT"; echo "$UV_FLAGS"; } | sha256sum | awk '{print $1}')"
     if [ ! -f "$STAMP_FILE" ] || [ "$(< "$STAMP_FILE")" != "$CUR_HASH" ]; then
-      echo "Installing dependencies from $PYPROJECT with uv..."
-      if uv pip install --python "$VENV_DIR/bin/python3" --all-extras -r "$PYPROJECT"; then
+      echo "Installing dependencies from $PYPROJECT ($UV_FLAGS) with uv..."
+      if uv pip install --python "$VENV_DIR/bin/python3" $UV_FLAGS -r "$PYPROJECT"; then
         echo "$CUR_HASH" > "$STAMP_FILE"
       else
         echo "uv pip install failed (check network or native libs), continuing boot..."
