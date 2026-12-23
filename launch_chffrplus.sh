@@ -12,15 +12,34 @@ function agnos_init {
   # set success flag for current boot slot
   sudo abctl --set_success
 
+  # C3XL 等客製系統可放 /data/no_agnos 跳過官方 AGNOS 更新
+  if [ -f /data/no_agnos ]; then
+    echo "Skipping AGNOS update (/data/no_agnos found)"
+    return
+  fi
+
   # Check if AGNOS update is required
-  if [ "$(< /VERSION)" != "$AGNOS_VERSION" ]; then
-    AGNOS_PY="$DIR/openpilot/common/hardware/comma/agnos.py"
-    MANIFEST="$DIR/openpilot/system/hardware/comma/agnos.json"
+  if [ -f /VERSION ] && [ "$(< /VERSION)" != "$AGNOS_VERSION" ]; then
+    if [ -f /TICI ]; then
+      HW_DIR="$DIR/openpilot/common/hardware/tici"
+    else
+      HW_DIR="$DIR/openpilot/common/hardware/comma"
+    fi
+
+    AGNOS_PY="$HW_DIR/agnos.py"
+    MANIFEST="$HW_DIR/agnos.json"
+    UPDATER="$HW_DIR/updater"
+
+    if [ ! -f "$AGNOS_PY" ] || [ ! -f "$MANIFEST" ]; then
+      echo "Missing AGNOS files in $HW_DIR, skipping update"
+      return
+    fi
+
     if "$AGNOS_PY" --verify "$MANIFEST"; then
       sudo reboot
     fi
     while true; do
-      "$DIR/openpilot/common/hardware/comma/updater" "$AGNOS_PY" "$MANIFEST"
+      "$UPDATER" "$AGNOS_PY" "$MANIFEST"
     done
   fi
 }
