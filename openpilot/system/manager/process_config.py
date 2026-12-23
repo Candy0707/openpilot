@@ -204,7 +204,6 @@ procs += [
 procs += [
   PythonProcess("gps_ins_fuser", "openpilot.sunnypilot.selfdrive.locationd.gps_ins_fuser", only_onroad),
   PythonProcess("opviewd", "openpilot.sunnypilot.opview.opviewd", opview_enabled),
-  PythonProcess("tdx", "openpilot.sunnypilot.tdx.tdxd", only_onroad),
 
   # osm_mapd
   PythonProcess("osm_mapd", "openpilot.sunnypilot.osm_mapd.osm_mapd_launcher", always_run),
