@@ -101,6 +101,11 @@ function launch {
     agnos_init
   fi
 
+  # 僅在 tici 裝置且隔離環境存在時，優先使用 /data/venv
+  if [ -f /TICI ] && [ -d /data/venv/bin ]; then
+    export PATH="/data/venv/bin:$PATH"
+  fi
+
   # write tmux scrollback to a file
   tmux capture-pane -pq -S-1000 > /tmp/launch_log
 
