@@ -1,5 +1,5 @@
 from opendbc.car import structs
-from openpilot.cereal import messaging, custom
+from openpilot.cereal import messaging
 from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import (LongitudinalMpc, LongitudinalPlanSource, MPC_SOURCES, STOP_DISTANCE)
 from openpilot.common.filter_simple import FirstOrderFilter
 
@@ -8,6 +8,11 @@ from openpilot.common.filter_simple import FirstOrderFilter
 ACM_MIN_ACCEL = -1.0
 # 進入跟車距離前的線性淡出緩衝距離 (m)：0 < d_avail < ACM_FADE_DIST 時平滑交棒回 MPC。
 ACM_FADE_DIST = 5.0
+# 依「所需減速度」漸進介入 (m/s^2)：a_req 比 [0] 還輕時完全不介入（讓車子正常追上前車），到 [1] 才完全由 ACM 接手。
+# 沒有這段的話，只要比前車快一點點就會被鎖在 0 加速度，車距拉開後永遠追不回來，輸出也會在 0 與 MPC 之間跳動。
+ACM_ENGAGE_ACCEL = [0.10, 0.30]
+# ACM 介入時減速度加深的最大變化率 (m/s^3)；只限制 ACM 自己，MPC 的煞車不受影響。
+ACM_MAX_JERK = 1.0
 
 
 class ACM:
@@ -24,6 +29,7 @@ class ACM:
     self.active = False
     self.a_target = 0.0
     self.d_avail = 0.0
+    self.a_out_prev = None
 
   def reset(self):
     """重置濾波器與 ACM 狀態，避免殘留上一台前車的負相對速度。"""
@@ -41,7 +47,7 @@ class ACM:
     步驟：
       1. 確認介入條件：前方有車且對應 MPC 當前鎖定的前車 (lead0 / lead1)
       2. 對相對速度 lead.vRel 做一階低通濾波 (rc = action_t)
-      3. 計算與 MPC 穩態等速跟車目標一致的距離 (t_follow * v_ego + STOP_DISTANCE) 與可用淨距離 d_avail
+      3. 計算與 MPC 穩態等速跟車目標一致的距離 (t_follow * v_lead + STOP_DISTANCE) 與可用淨距離 d_avail
       4. 計算在 d_avail 內將相對速度降至 0 所需的減速度
       5. 限制加速度上限在 0.0（只減速、不加速），並以 ACM_MIN_ACCEL 作為滑行下限保護
     """
@@ -69,8 +75,9 @@ class ACM:
     # 從 MPC 取得當幀跟車時間參數（params[:, 4] 為 t_follow）
     t_follow = float(self.mpc.params[0, 4])
 
-    # 對齊 MPC 在等速跟車時的穩態目標距離，避免與 ACM 的運動學公式重複扣除煞停距離
-    desired_dist = t_follow * v_ego + STOP_DISTANCE
+    # 減速結束時自車已與前車同速，所以用「前車車速」算穩態跟車距離；
+    # 用 v_ego 會在高速接近慢車 / 靜止車時多留距離、提早減速
+    desired_dist = t_follow * max(lead.vLead, 0.0) + STOP_DISTANCE
     self.d_avail = lead.dRel - desired_dist
 
     # 已進入跟車距離內（d_avail <= 0）時不介入，交回原本 MPC 控制
@@ -92,9 +99,20 @@ class ACM:
       - 未介入時原樣回傳 output_a_target_mpc，讓 min(candidates) 保留 MPC 原有 source
       - d_avail >= ACM_FADE_DIST 時完全使用 self.a_target
       - 0 < d_avail < ACM_FADE_DIST 時線性淡出交回 output_a_target_mpc，消除邊界跳變
+      - 所需減速度很小時不介入，並限制 ACM 減速度加深的變化率
     """
     if not self.active:
+      self.a_out_prev = None
       return output_a_target_mpc
 
-    w = min(1.0, max(0.0, self.d_avail / ACM_FADE_DIST))
-    return (1.0 - w) * output_a_target_mpc + w * self.a_target
+    w_dist = min(1.0, max(0.0, self.d_avail / ACM_FADE_DIST))
+    lo, hi = ACM_ENGAGE_ACCEL
+    w_accel = min(1.0, max(0.0, (-self.a_target - lo) / (hi - lo)))
+    w = w_dist * w_accel
+    a_out = (1.0 - w) * output_a_target_mpc + w * self.a_target
+
+    # 減速度加深時限制變化率；MPC 自己要求更重時，min(candidates) 仍會直接採用 MPC
+    prev = output_a_target_mpc if self.a_out_prev is None else self.a_out_prev
+    a_out = max(a_out, min(prev, output_a_target_mpc) - ACM_MAX_JERK * self.dt)
+    self.a_out_prev = a_out
+    return a_out
