@@ -76,17 +76,18 @@ function tici_venv_init {
   export VIRTUAL_ENV="$VENV_DIR"
   export PATH="$VENV_DIR/bin:$PATH"
 
-  # 4. 依 pyproject.toml 與安裝參數的雜湊決定是否安裝 dependencies
-  if [ -f "$PYPROJECT" ]; then
-    local UV_FLAGS="--all-extras"
+  # 4. 依 uv.lock 雜湊決定是否安裝 dependencies
+  local LOCKFILE="$DIR/uv.lock"
+  if [ -f "$LOCKFILE" ]; then
     local CUR_HASH
-    CUR_HASH="$({ sha256sum "$PYPROJECT"; echo "$UV_FLAGS"; } | sha256sum | awk '{print $1}')"
+    CUR_HASH="$(sha256sum "$LOCKFILE" | awk '{print $1}')"
     if [ ! -f "$STAMP_FILE" ] || [ "$(< "$STAMP_FILE")" != "$CUR_HASH" ]; then
-      echo "Installing dependencies from $PYPROJECT ($UV_FLAGS) with uv..."
-      if uv pip install --python "$VENV_DIR/bin/python3" $UV_FLAGS -r "$PYPROJECT"; then
+      echo "Installing locked dependencies from $LOCKFILE with uv..."
+      if uv export --frozen --all-extras --no-emit-project --project "$DIR" -o /data/uv_requirements.txt \
+        && uv pip install --python "$VENV_DIR/bin/python3" -r /data/uv_requirements.txt; then
         echo "$CUR_HASH" > "$STAMP_FILE"
       else
-        echo "uv pip install failed (check network or native libs), continuing boot..."
+        echo "uv install failed (check network or native libs), continuing boot..."
       fi
     fi
   fi
