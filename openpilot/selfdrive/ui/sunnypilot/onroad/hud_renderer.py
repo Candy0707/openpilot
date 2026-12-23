@@ -21,6 +21,7 @@ from openpilot.selfdrive.ui.sunnypilot.onroad.radar_ui import RadarUiRenderer
 from openpilot.selfdrive.ui.sunnypilot.onroad.visual_ui import VisualUiRenderer
 from openpilot.selfdrive.ui.sunnypilot.onroad.trend_ui import TrendRenderer
 from openpilot.selfdrive.ui.sunnypilot.onroad.model_view_ui.model_view import Model_View_Renderer
+from openpilot.selfdrive.ui.sunnypilot.onroad.osm_map_ui.osm_map import OSM_Map_Renderer
 
 
 from openpilot.selfdrive.ui.ui_state import ui_state, UIStatus
@@ -75,6 +76,7 @@ class HudRendererSP(HudRenderer):
     self.steering_wheel_renderer._update_state()
     self.rocket_fuel._update_state()
     self.model_view._update_state()
+    self.live_map_ui._update_state()
 
   def _get_icbm_status(self):
     if not self.pcm_cruise_speed and ui_state.sm['carControl'].enabled:
@@ -164,6 +166,7 @@ class HudRendererSP(HudRenderer):
     self.steering_wheel_renderer.render(rect)
     self.rocket_fuel._render(rect)
     self.trend_ui.render(rect)
+    self.live_map_ui.render(rect)
 
     model_e2e_rect = rl.Rectangle(rect.x + rect.width / 8, rect.y + rect.height - rect.height / 4 - get_bottom_dev_ui_offset(), rect.width / 4, rect.height / 4)
     self.model_view._render(model_e2e_rect)
@@ -176,4 +179,5 @@ class HudRendererSP(HudRenderer):
   def set_model_renderer(self, model_renderer):
     self.model_renderer = model_renderer
     self.radar_ui = RadarUiRenderer(model_renderer)
-    self.visual_ui = VisualUiRenderer(self.model_renderer)
+    self.visual_ui = VisualUiRenderer(model_renderer)
+    self.live_map_ui = OSM_Map_Renderer(model_renderer)
