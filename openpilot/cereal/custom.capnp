@@ -228,7 +228,7 @@ struct LongitudinalPlanSP @0xf35cc4560bbf6ec2 {
     available @0: Bool;
     enable @1: Bool;
     action @2: Bool;
-    braking @3: Bool;
+    msg @3: Text;
     vTarget @4 :Float32;
     aTarget @5 :Float32;
     outputVtarget @6 :Float32;
@@ -486,54 +486,45 @@ struct LiveMapDataSP @0xf416ec09499d9d19 {
   speedLimitAheadDistance @4 :Float32;     # 距離下一個速限之距離 (m)
   roadName @5 :Text;                       # 當前道路名稱
   ref @6 :Text;                            # 道路編號（如 國1、台61）
-  turnSpeed @7 :TurnSpeed;
-  curvature @8 :Curvature;
+  roadPath @7 :RoadPath;
+  stopSignAhead @8 :StopSignAhead;
   trafficLightAhead @9 :TrafficLightAhead;
-  stopSignAhead @10 :StopSignAhead;
+  trafficIncidentAhead @10 :TrafficIncidentAhead;
   speedCameraAhead @11 :SpeedCameraAhead;
-  trafficIncidentAhead @12 :TrafficIncidentAhead;
-  cmsAhead @13 :CmsAhead;
-  vdAhead @14 :VdAhead;
+  cmsAhead @12 :CmsAhead;
+  vdAhead @13 :VdAhead;
 
-  struct TurnSpeed {
-    turnSpeedLimitValid @0 :Bool;
-    turnSpeedLimit @1 :Float32;              # 前方彎道建議車速 (m/s)
-    turnSpeedLimitEndDistance @2 :Float32;   # 彎道結束距離 (m)
-    turnSpeedLimitSign @3 :Int8;             # 彎道方向 (+1 左彎, -1 右彎, 0 直線)
-  }
-
-  struct Curvature {
-    currentCurvature @0 :Float32;
-    maxUpcomingCurvature @1 :Float32;
-    upcomingCurvatures @2 :List(Float32);
-    upcomingCurvatureDistances @3 :List(Float32);
-    maxUpcomingCurvatureDistance @4 :Float32; # 後 10m ～ 前 100m 最大曲率對應距離 (m)
-  }
-
-  struct TrafficLightAhead {
-    trafficLightAheadValid @0 :Bool;
-    trafficLightAheadDistance @1 :Float32;   # 前方最近紅綠燈距離 (m)
+  struct RoadPath {
+    valid @0 :Bool;
+    x @1 :List(Float32);   # 車體縱向位置 (m，車頭為正，每 10m 取樣 0..200m 共 21 格)
+    y @2 :List(Float32);   # 車體橫向位置 (m，左正右負，與 modelV2 同座標系)
+    c @3 :List(Float32);   # 有號曲率 (1/m，左正右負；c[0] 即當前曲率)
+    t @4 :List(Float32);   # 預估到達時間 (s；< 0.5 m/s 時以當前速限換算)
   }
 
   struct StopSignAhead {
-    stopSignAheadValid @0 :Bool;
-    stopSignAheadDistance @1 :Float32;       # 前方最近停止牌距離 (m)
+    valid @0 :Bool;
+    distance @1 :Float32;   # 前方最近停止牌距離 (m)
   }
 
-  struct SpeedCameraAhead {
-    speedCameraAheadValid @0 :Bool;
-    speedCameraAheadDistance @1 :Float32;
-    speedCameraAheadSpeedLimit @2 :Float32;
-    speedCameraAheadType @3 :Text;
+  struct TrafficLightAhead {
+    valid @0 :Bool;
+    distance @1 :Float32;   # 前方最近紅綠燈距離 (m)
   }
 
   struct TrafficIncidentAhead {
-    trafficIncidentAheadValid @0 :Bool;
-    trafficIncidentAheadDistance @1 :Float32; # 前方最近即時路況事件距離 (m)
-    trafficIncidentAheadType @2 :Text;        # 事件類別（如 事故/壅塞/施工/掉落物）
-    trafficIncidentAheadDescription @3 :Text;
+    valid @0 :Bool;
+    distance @1 :Float32;   # 前方最近即時路況事件距離 (m)
+    type @2 :Text;          # 事件類別（如 事故/壅塞/施工/掉落物）
+    description @3 :Text;
   }
 
+  struct SpeedCameraAhead {
+    valid @0 :Bool;
+    distance @1 :Float32;
+    speedLimit @2 :Float32;
+    type @3 :Text;
+  }
 
   struct CmsAhead {
     valid @0 :Bool;

@@ -392,11 +392,11 @@ class SelfdriveD:
     if self.sm.valid['liveMapDataSP'] and self.sm.alive['liveMapDataSP']:
       live_map = self.sm['liveMapDataSP']
       cam = live_map.speedCameraAhead
-      if cam.speedCameraAheadValid:
+      if cam.valid:
         self.events_sp.add(custom.OnroadEventSP.EventName.speedCameraAhead)
 
       inc = live_map.trafficIncidentAhead
-      if inc.trafficIncidentAheadValid:
+      if inc.valid:
         self.events_sp.add(custom.OnroadEventSP.EventName.trafficIncidentAhead)
 
     for i, pandaState in enumerate(self.sm['pandaStates']):
