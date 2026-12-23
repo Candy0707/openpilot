@@ -44,6 +44,53 @@ function agnos_init {
   fi
 }
 
+function tici_venv_init {
+  local VENV_DIR="/data/venv"
+  local UV_BIN_DIR="/data/uv/bin"
+  local PYPROJECT="$DIR/pyproject.toml"
+  local STAMP_FILE="$VENV_DIR/.pyproject.sha256"
+
+  export UV_CACHE_DIR="/data/uv_cache"
+  mkdir -p "$UV_CACHE_DIR" "$UV_BIN_DIR"
+  export PATH="$UV_BIN_DIR:$HOME/.local/bin:$PATH"
+
+  # 1. 若沒有 uv，安裝到 /data/uv/bin
+  if ! command -v uv >/dev/null 2>&1; then
+    echo "uv not found, installing to $UV_BIN_DIR..."
+    if ! curl -LsSf https://astral.sh/uv/install.sh | env UV_UNMANAGED_INSTALL="$UV_BIN_DIR" sh; then
+      echo "Failed to install uv (offline?), skipping dependency sync"
+      return
+    fi
+  fi
+
+  # 2. 建立保留系統套件的 venv
+  if [ ! -x "$VENV_DIR/bin/python3" ]; then
+    echo "Creating venv at $VENV_DIR..."
+    uv venv --system-site-packages "$VENV_DIR" || {
+      echo "Failed to create venv"
+      return
+    }
+  fi
+
+  # 3. 啟用 venv（讓 #!/usr/bin/env python3 的 build.py / manager.py 使用）
+  export VIRTUAL_ENV="$VENV_DIR"
+  export PATH="$VENV_DIR/bin:$PATH"
+
+  # 4. 依 pyproject.toml 雜湊決定是否安裝 dependencies
+  if [ -f "$PYPROJECT" ]; then
+    local CUR_HASH
+    CUR_HASH="$(sha256sum "$PYPROJECT" | awk '{print $1}')"
+    if [ ! -f "$STAMP_FILE" ] || [ "$(< "$STAMP_FILE")" != "$CUR_HASH" ]; then
+      echo "Installing dependencies from $PYPROJECT with uv..."
+      if uv pip install --python "$VENV_DIR/bin/python3" -r "$PYPROJECT"; then
+        echo "$CUR_HASH" > "$STAMP_FILE"
+      else
+        echo "uv pip install failed (check network or native libs), continuing boot..."
+      fi
+    fi
+  fi
+}
+
 function launch {
   # Remove orphaned git lock if it exists on boot
   [ -f "$DIR/.git/index.lock" ] && rm -f "$DIR/.git/index.lock"
@@ -101,9 +148,9 @@ function launch {
     agnos_init
   fi
 
-  # 僅在 tici 裝置且隔離環境存在時，優先使用 /data/venv
-  if [ -f /TICI ] && [ -d /data/venv/bin ]; then
-    export PATH="/data/venv/bin:$PATH"
+  # 僅在 tici 裝置上啟用 /data/venv 並以 uv 補齊 pyproject.toml 依賴
+  if [ -f /TICI ]; then
+    tici_venv_init
   fi
 
   # write tmux scrollback to a file
