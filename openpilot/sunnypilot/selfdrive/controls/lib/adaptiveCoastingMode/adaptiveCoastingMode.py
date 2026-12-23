@@ -1,7 +1,6 @@
 from opendbc.car import structs
 from openpilot.cereal import messaging, custom
-from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import (LongitudinalMpc, LongitudinalPlanSource, MPC_SOURCES, LEAD_DANGER_FACTOR,
-                                                                            get_safe_obstacle_distance, get_stopped_equivalence_factor)
+from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import (LongitudinalMpc, LongitudinalPlanSource, MPC_SOURCES, STOP_DISTANCE)
 from openpilot.common.filter_simple import FirstOrderFilter
 
 # ACM 最大滑行減速度下限 (m/s^2)：避免 d_avail → 0+ 時衝到 ACCEL_MIN 重煞；
@@ -42,7 +41,7 @@ class ACM:
     步驟：
       1. 確認介入條件：前方有車且對應 MPC 當前鎖定的前車 (lead0 / lead1)
       2. 對相對速度 lead.vRel 做一階低通濾波 (rc = action_t)
-      3. 從 MPC 取得含 LEAD_DANGER_FACTOR 的跟車距離，計算可用淨距離 d_avail
+      3. 計算與 MPC 穩態等速跟車目標一致的距離 (t_follow * v_ego + STOP_DISTANCE) 與可用淨距離 d_avail
       4. 計算在 d_avail 內將相對速度降至 0 所需的減速度
       5. 限制加速度上限在 0.0（只減速、不加速），並以 ACM_MIN_ACCEL 作為滑行下限保護
     """
@@ -67,14 +66,12 @@ class ACM:
       self.d_avail = 0.0
       return
 
-    # 從 MPC 取得當幀跟車參數（params[:, 4] 為 t_follow，params[:, 5] 為 LEAD_DANGER_FACTOR）
+    # 從 MPC 取得當幀跟車時間參數（params[:, 4] 為 t_follow）
     t_follow = float(self.mpc.params[0, 4])
-    lead_danger_factor = float(self.mpc.params[0, 5]) if self.mpc.params[0, 5] > 0.0 else LEAD_DANGER_FACTOR
 
-    # 與 long_mpc.py 約束條件一致：比較等價靜止障礙物距離與含 LEAD_DANGER_FACTOR 的安全距離
-    x_obstacle = lead.dRel + get_stopped_equivalence_factor(lead.vLead)
-    desired_dist_comfort = get_safe_obstacle_distance(v_ego, t_follow)
-    self.d_avail = x_obstacle - lead_danger_factor * desired_dist_comfort
+    # 對齊 MPC 在等速跟車時的穩態目標距離，避免與 ACM 的運動學公式重複扣除煞停距離
+    desired_dist = t_follow * v_ego + STOP_DISTANCE
+    self.d_avail = lead.dRel - desired_dist
 
     # 已進入跟車距離內（d_avail <= 0）時不介入，交回原本 MPC 控制
     if self.d_avail <= 0.0:
