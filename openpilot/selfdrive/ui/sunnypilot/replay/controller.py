@@ -12,6 +12,8 @@ import re
 import shutil
 import signal
 import subprocess
+import threading
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -267,6 +269,7 @@ class ReplayController:
     self._proc: subprocess.Popen[bytes] | None = None
     self._log_file = None
     self._last_status_raw = ""
+    self._last_poll_t: float = 0.0
     self.status = ReplayStatus()
     self.active_options = ReplayOptions()
     self.active_route: ReplayRouteInfo | None = None
@@ -275,9 +278,9 @@ class ReplayController:
   def is_running(self) -> bool:
     return self._proc is not None and self._proc.poll() is None
 
-  def start(self, route: ReplayRouteInfo, options: ReplayOptions) -> bool:
+  def start(self, route: ReplayRouteInfo, options: ReplayOptions, start_sec: int = 0) -> bool:
     """Launch tools/replay in headless mode using native Params for control/status."""
-    self.stop()
+    self.stop(wait=True)
     self.status = ReplayStatus(route=route.route_name, loop=options.loop)
     self.active_options = options
     self.active_route = route
@@ -315,6 +318,8 @@ class ReplayController:
       cmd.append("--qcam")
     if options.no_hw_decoder:
       cmd.append("--no-hw-decoder")
+    if start_sec > 0:
+      cmd.extend(["-s", str(int(start_sec))])
     if not options.loop:
       cmd.append("--no-loop")
 
@@ -328,11 +333,15 @@ class ReplayController:
         stderr=self._log_file,
         start_new_session=True,
       )
-      # on idle cores automatically
-      total_cpus = os.cpu_count()
-      all_cores = set(range(total_cpus))
-      if all_cores:
-        os.sched_setaffinity(self._proc.pid, all_cores)
+      # Clear any inherited single-core affinity from UI so the Linux scheduler can place
+      # tools/replay on idle cores automatically (works across C3X, C4, and PC).
+      try:
+        total_cpus = os.cpu_count() or 1
+        all_cores = set(range(total_cpus))
+        if all_cores:
+          os.sched_setaffinity(self._proc.pid, all_cores)
+      except OSError as e:
+        cloudlog.warning(f"Failed to reset replay CPU affinity: {e}")
       self.status.running = True
       return True
     except OSError as e:
@@ -342,35 +351,52 @@ class ReplayController:
       self._proc = None
       return False
 
-  def stop(self) -> None:
-    """Gracefully stop tools/replay and guarantee VisionIpcServer cleanup."""
-    if self._proc is not None:
+  def stop(self, wait: bool = False) -> None:
+    """Stop tools/replay without blocking the UI thread (unless wait=True)."""
+    proc = self._proc
+    log_file = self._log_file
+    self._proc = None
+    self._log_file = None
+
+    if proc is not None:
       self._send_cmd({"cmd": "quit"})
-      proc = self._proc
-      self._proc = None
       if proc.poll() is None:
         try:
           os.killpg(proc.pid, signal.SIGTERM)
         except OSError:
           pass
+
+      def _reap(p: subprocess.Popen, lf) -> None:
         try:
-          proc.wait(timeout=2.0)
-        except subprocess.TimeoutExpired:
-          cloudlog.warning("replay did not exit on SIGTERM; sending SIGKILL")
-          try:
-            os.killpg(proc.pid, signal.SIGKILL)
-          except OSError:
-            pass
-          try:
-            proc.wait(timeout=1.0)
-          except subprocess.TimeoutExpired:
-            pass
-      if self._log_file is not None:
-        try:
-          self._log_file.close()
-        except OSError:
-          pass
-        self._log_file = None
+          if p.poll() is None:
+            try:
+              p.wait(timeout=1.5)
+            except subprocess.TimeoutExpired:
+              cloudlog.warning("replay did not exit on SIGTERM; sending SIGKILL")
+              try:
+                os.killpg(p.pid, signal.SIGKILL)
+              except OSError:
+                pass
+              try:
+                p.wait(timeout=0.5)
+              except subprocess.TimeoutExpired:
+                pass
+        finally:
+          if lf is not None:
+            try:
+              lf.close()
+            except OSError:
+              pass
+
+      if wait:
+        _reap(proc, log_file)
+      else:
+        threading.Thread(target=_reap, args=(proc, log_file), daemon=True).start()
+    elif log_file is not None:
+      try:
+        log_file.close()
+      except OSError:
+        pass
 
     self._clear_params()
     self._last_status_raw = ""
@@ -404,7 +430,11 @@ class ReplayController:
       self._proc = None
       return
 
-    # Read latest JSON status snapshot written by tools/replay to /dev/shm
+    # Read latest JSON status snapshot written by tools/replay to /dev/shm (throttled to 10 Hz)
+    now = time.monotonic()
+    if now - self._last_poll_t < 0.1:
+      return
+    self._last_poll_t = now
     try:
       if os.path.isfile(REPLAY_STATUS_PATH):
         with open(REPLAY_STATUS_PATH, "r", encoding="utf-8") as f:

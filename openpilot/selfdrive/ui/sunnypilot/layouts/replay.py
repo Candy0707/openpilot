@@ -6,6 +6,8 @@ See the LICENSE.md file in the root directory for more details.
 """
 from __future__ import annotations
 
+import threading
+import time
 from collections.abc import Callable
 
 import raylib_nb as rl
@@ -21,6 +23,12 @@ from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.lib.application import MousePos
 from openpilot.system.ui.widgets import Widget
 
+SUPPORTED_STREAMS = (
+  VisionStreamType.VISION_STREAM_NARROW_ROAD,
+  VisionStreamType.VISION_STREAM_WIDE_ROAD,
+  VisionStreamType.VISION_STREAM_CABIN,
+)
+
 
 class ReplayLayout(Widget):
   """Hosts AugmentedRoadView + ReplayOverlay + ReplayController cleanly isolated from real ONROAD."""
@@ -31,6 +39,9 @@ class ReplayLayout(Widget):
     self._road_view = road_view if road_view is not None else AugmentedRoadView()
     self._overlay = ReplayOverlay()
     self._on_exit_callback: Callable[[], None] | None = None
+    self._pending_stream: VisionStreamType | None = None
+    self._last_stream_probe_t: float = 0.0
+    self._reloading: bool = False
 
     self._overlay.set_callbacks(
       on_exit=self._handle_exit,
@@ -50,19 +61,22 @@ class ReplayLayout(Widget):
 
   def start_replay(self, route: ReplayRouteInfo, options: ReplayOptions) -> bool:
     ui_state.replay_active = True
+    self._pending_stream = None
+    self._reloading = False
     self._road_view.set_replay_mode(True)
     self._overlay.show()
-    # Start from road stream; user can cycle loaded streams via overlay if enabled
+    # Start from road stream; user can cycle loaded or on-demand streams via overlay
     self._road_view.switch_stream(VisionStreamType.VISION_STREAM_NARROW_ROAD)
     ok = self._controller.start(route, options)
     if not ok:
-      # Keep overlay visible so user sees the error message until tapping Exit
       self._overlay.show()
     return ok
 
   def stop_replay(self) -> None:
+    self._pending_stream = None
+    self._reloading = False
     if self._controller.is_running or ui_state.replay_active:
-      self._controller.stop()
+      self._controller.stop(wait=False)
       ui_state.replay_active = False
       self._road_view.set_replay_mode(False)
 
@@ -71,23 +85,81 @@ class ReplayLayout(Widget):
     if self._on_exit_callback:
       self._on_exit_callback()
 
+  def _refresh_live_streams(self, force: bool = False) -> set[VisionStreamType]:
+    """Re-query VisionIpc available streams because tools/replay registers cameras dynamically."""
+    now = time.monotonic()
+    if not force and (now - self._last_stream_probe_t) < 0.5:
+      return self._road_view.available_streams
+    self._last_stream_probe_t = now
+    client = getattr(self._road_view, "client", None)
+    if client is not None:
+      try:
+        live = {VisionStreamType(s) for s in client.available_streams("camerad", block=False)}
+        if live:
+          self._road_view.available_streams = live
+      except Exception:
+        pass
+    return self._road_view.available_streams
+
+  def _route_camera_streams(self) -> list[VisionStreamType]:
+    """Return ordered list of camera streams that exist on the active route."""
+    route = self._controller.active_route
+    streams: list[VisionStreamType] = [VisionStreamType.VISION_STREAM_NARROW_ROAD]
+    if route is not None:
+      if route.has_ecam or route.is_demo:
+        streams.append(VisionStreamType.VISION_STREAM_WIDE_ROAD)
+      if route.has_dcam or route.is_demo:
+        streams.append(VisionStreamType.VISION_STREAM_CABIN)
+    # Also include any live stream reported by VisionIpc
+    for s in SUPPORTED_STREAMS:
+      if s in self._road_view.available_streams and s not in streams:
+        streams.append(s)
+    return streams
+
   def _cycle_camera(self) -> None:
-    available = sorted(
-      s for s in self._road_view.available_streams
-      if s in (
-        VisionStreamType.VISION_STREAM_NARROW_ROAD,
-        VisionStreamType.VISION_STREAM_WIDE_ROAD,
-        VisionStreamType.VISION_STREAM_CABIN,
-      )
-    )
-    if len(available) <= 1:
+    if self._reloading:
       return
+    live = self._refresh_live_streams(force=True)
+    candidates = self._route_camera_streams()
+    if len(candidates) <= 1:
+      return
+
+    current = self._pending_stream or self._road_view.stream_type
     try:
-      idx = available.index(self._road_view.stream_type)
-      next_stream = available[(idx + 1) % len(available)]
+      idx = candidates.index(current)
+      next_stream = candidates[(idx + 1) % len(candidates)]
     except ValueError:
-      next_stream = available[0]
-    self._road_view.switch_stream(next_stream)
+      next_stream = candidates[0]
+
+    # Fast path: stream is already published by tools/replay -> switch instantaneously
+    if next_stream in live:
+      self._pending_stream = None
+      self._road_view.switch_stream(next_stream)
+      return
+
+    # On-demand path: enable the requested camera and relaunch tools/replay at current timestamp in background
+    route = self._controller.active_route
+    if route is None:
+      return
+    opts = ReplayOptions(
+      load_wide_road=self._controller.active_options.load_wide_road or (next_stream == VisionStreamType.VISION_STREAM_WIDE_ROAD),
+      load_cabin=self._controller.active_options.load_cabin or (next_stream == VisionStreamType.VISION_STREAM_CABIN),
+      use_qcam=self._controller.active_options.use_qcam,
+      no_hw_decoder=self._controller.active_options.no_hw_decoder,
+      loop=self._controller.active_options.loop,
+      cache_segments=self._controller.active_options.cache_segments,
+    )
+    resume_sec = max(0, int(self._controller.status.current_sec))
+    self._pending_stream = next_stream
+    self._reloading = True
+
+    def _reload_worker() -> None:
+      try:
+        self._controller.start(route, opts, start_sec=resume_sec)
+      finally:
+        self._reloading = False
+
+    threading.Thread(target=_reload_worker, daemon=True).start()
 
   def show_event(self) -> None:
     super().show_event()
@@ -114,15 +186,15 @@ class ReplayLayout(Widget):
     if not ui_state.replay_active:
       return
 
+    live = self._refresh_live_streams(force=False)
+    if self._pending_stream is not None and not self._reloading and self._pending_stream in live:
+      target = self._pending_stream
+      self._pending_stream = None
+      self._road_view.switch_stream(target)
+
     rl.draw_rectangle_rec(rect, rl.BLACK)
     self._road_view.render(rect)
 
-    can_switch_cam = len([
-      s for s in self._road_view.available_streams
-      if s in (
-        VisionStreamType.VISION_STREAM_NARROW_ROAD,
-        VisionStreamType.VISION_STREAM_WIDE_ROAD,
-        VisionStreamType.VISION_STREAM_CABIN,
-      )
-    ]) > 1
-    self._overlay.render(rect, self._controller.status, self._road_view.stream_type, can_switch_cam)
+    can_switch_cam = len(self._route_camera_streams()) > 1
+    shown_stream = self._pending_stream or self._road_view.stream_type
+    self._overlay.render(rect, self._controller.status, shown_stream, can_switch_cam)

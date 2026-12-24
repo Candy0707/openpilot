@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import datetime
 import os
+import threading
 import time
 from zoneinfo import ZoneInfo
 from collections.abc import Callable
@@ -237,6 +238,8 @@ class ReplayListLayout(Widget):
 
     self._status_msg: str = ""
     self._pending_refresh: bool = False
+    self._scanning: bool = False
+    self._scanned_routes: list[ReplayRouteInfo] | None = None
     self._btn_refresh = rl.Rectangle(0, 0, 0, 0)
     self._btn_wide = rl.Rectangle(0, 0, 0, 0)
     self._btn_cabin = rl.Rectangle(0, 0, 0, 0)
@@ -257,7 +260,25 @@ class ReplayListLayout(Widget):
     self.refresh_routes()
 
   def refresh_routes(self) -> None:
-    self._routes = scan_local_routes()
+    """Scan local routes in a background thread so UI never stalls on large realdata folders."""
+    if self._scanning:
+      return
+    self._scanning = True
+    self._status_msg = tr("Scanning...")
+
+    def _worker() -> None:
+      try:
+        found = scan_local_routes()
+      except Exception as e:
+        cloudlog.warning(f"scan_local_routes failed: {e}")
+        found = []
+      self._scanned_routes = found
+      self._scanning = False
+
+    threading.Thread(target=_worker, daemon=True).start()
+
+  def _apply_scanned_routes(self, routes: list[ReplayRouteInfo]) -> None:
+    self._routes = routes
     self._cards = []
     self._scroller = Scroller([], spacing=16, line_separator=False, pad_end=True)
     for route in self._routes:
@@ -285,6 +306,8 @@ class ReplayListLayout(Widget):
       _RouteCard(demo, self._handle_select_route, self._handle_delete_route, lambda: self._list_rect)
     )
     self._scroller.show_event()
+    if self._status_msg == tr("Scanning..."):
+      self._status_msg = ""
 
   def _handle_select_route(self, route: ReplayRouteInfo) -> None:
     if not self._on_start_replay:
@@ -342,6 +365,10 @@ class ReplayListLayout(Widget):
     if self._pending_refresh:
       self._pending_refresh = False
       self.refresh_routes()
+    if self._scanned_routes is not None:
+      routes = self._scanned_routes
+      self._scanned_routes = None
+      self._apply_scanned_routes(routes)
 
     font_bold = gui_app.font(FontWeight.BOLD)
     font_norm = gui_app.font(FontWeight.NORMAL)
