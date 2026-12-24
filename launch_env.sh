@@ -12,5 +12,9 @@ fi
 
 export STAGING_ROOT="/data/safe_staging"
 
-# [測試]開機直接進入 OnRoad 模式
-export STARTED=1
+
+if [ "$(cat /data/params/d/HardwareSerial 2>/dev/null)" = "ba1038ca" ]; then
+  echo "序號相符，開機直接進入 OnRoad 模式"
+  export STARTED=1
+fi
+
