@@ -57,6 +57,7 @@ BLOCKED_OFFROAD_SERVICES = (
   "modelManagerSP",
   "backupManagerSP",
   "uiDebug",
+  "touch",
   "bookmarkButton",
   "userBookmark",
 )

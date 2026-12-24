@@ -7,7 +7,9 @@ See the LICENSE.md file in the root directory for more details.
 from __future__ import annotations
 
 import datetime
+import os
 import time
+from zoneinfo import ZoneInfo
 from collections.abc import Callable
 
 import raylib_nb as rl
@@ -24,6 +26,40 @@ from openpilot.system.ui.lib.multilang import tr
 from openpilot.system.ui.lib.text_measure import measure_text_cached
 from openpilot.system.ui.widgets import Widget
 from openpilot.system.ui.widgets.scroller_tici import Scroller
+
+
+
+def _get_display_tz() -> datetime.tzinfo | None:
+  """Resolve device display timezone from TZ env, /data/params/d/TimeZone, or system localtime."""
+  tz_candidates: list[str] = []
+  env_tz = os.environ.get("TZ", "").strip()
+  if env_tz:
+    tz_candidates.append(env_tz)
+  for param_path in ("/data/params/d/TimeZone", "/data/params/d/Timezone", "/data/params/d/SystemTimezone"):
+    try:
+      if os.path.isfile(param_path):
+        with open(param_path, "r", encoding="utf-8") as f:
+          val = f.read().strip()
+        if val:
+          tz_candidates.append(val)
+    except OSError:
+      pass
+  # Check /etc/localtime symlink target (e.g. /usr/share/zoneinfo/Asia/Taipei)
+  try:
+    if os.path.islink("/etc/localtime"):
+      target = os.path.realpath("/etc/localtime")
+      marker = "/zoneinfo/"
+      if marker in target:
+        tz_candidates.append(target.split(marker, 1)[1].strip())
+  except OSError:
+    pass
+  for tz_name in tz_candidates:
+    try:
+      return ZoneInfo(tz_name)
+    except Exception:
+      continue
+  return datetime.datetime.now().astimezone().tzinfo
+
 
 CARD_BG = rl.Color(28, 30, 36, 255)
 CARD_BG_PRESSED = rl.Color(48, 54, 68, 255)
@@ -63,7 +99,8 @@ class _RouteCard(Widget):
       self._subtitle = tr("Stream comma demo route (requires Wi-Fi)")
     else:
       self._title = route.route_name
-      dt_str = datetime.datetime.fromtimestamp(route.latest_mtime).strftime("%Y-%m-%d %H:%M") if route.latest_mtime else ""
+      tz = _get_display_tz()
+      dt_str = datetime.datetime.fromtimestamp(route.latest_mtime, tz=datetime.UTC).astimezone(tz).strftime("%Y-%m-%d %H:%M") if route.latest_mtime else ""
       mins = max(1, route.duration_approx_sec // 60)
       self._subtitle = f"{dt_str}  •  {route.segment_count} seg (~{mins}m)  •  {route.camera_badges}"
 
@@ -257,19 +294,19 @@ class ReplayListLayout(Widget):
     # Toggle pills row
     pill_y = rect.y + 84
     pill_h = 62
-    gap = 20
+    gap = 16
     px = rect.x
 
     pills = (
-      ("wide", "Wide", self._options.load_wide_road, 200),
-      ("cabin", "Cabin", self._options.load_cabin, 200),
-      ("qcam", "QCam", self._options.use_qcam, 200),
-      ("sw", "SW Decode", self._options.no_hw_decoder, 200),
+      ("wide", "Wide", self._options.load_wide_road, 145),
+      ("cabin", "Cabin", self._options.load_cabin, 150),
+      ("qcam", "QCam", self._options.use_qcam, 150),
+      ("sw", "SW Decode", self._options.no_hw_decoder, 210),
     )
     for key, label, enabled, w in pills:
       r = rl.Rectangle(px, pill_y, w, pill_h)
       rl.draw_rectangle_rec(r, TOGGLE_ON if enabled else TOGGLE_OFF)
-      self._draw_btn_text(font_norm, label, r, 36)
+      self._draw_btn_text(font_norm, label, r, 28)
       if key == "wide":
         self._btn_wide = r
       elif key == "cabin":
