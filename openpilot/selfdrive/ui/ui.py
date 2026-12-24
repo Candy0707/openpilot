@@ -28,7 +28,8 @@ def set_core_affinity(cores: set[int]):
 
 
 def main():
-  cores = {5, }
+  # cores = {5, }
+  cores = set(range(os.cpu_count()))
   # the threads it starts don't inherit realtime priority, so they can't hold off the renderer
   config_realtime_process(0, Priority.CTRL_HIGH)
   if COMMA_HARDWARE:
