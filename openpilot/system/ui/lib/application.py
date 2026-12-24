@@ -87,6 +87,7 @@ class FontWeight(StrEnum):
 
 FontDisplay = {
   FontWeight.NORMAL,
+  FontWeight.DISPLAY,
 }
 
 class TextAlignment(IntEnum):
