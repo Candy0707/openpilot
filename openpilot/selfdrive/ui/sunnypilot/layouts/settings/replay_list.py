@@ -71,6 +71,10 @@ class _RouteCard(Widget):
       mins = max(1, route.duration_approx_sec // 60)
       self._subtitle = f"{dt_str}  •  {route.segment_count} seg (~{mins}m)  •  {route.camera_badges}"
 
+  def set_parent_rect(self, parent_rect: rl.Rectangle) -> None:
+    super().set_parent_rect(parent_rect)
+    self._rect.width = parent_rect.width
+
   def _is_confirming_delete(self) -> bool:
     return self._confirm_deadline > 0.0 and time.monotonic() < self._confirm_deadline
 
@@ -109,6 +113,11 @@ class _RouteCard(Widget):
         self._confirm_deadline = 0.0
 
   def _render(self, rect: rl.Rectangle) -> None:
+    list_rect = self._list_bounds_fn()
+    if rect.y + rect.height < list_rect.y or rect.y > list_rect.y + list_rect.height:
+      self._press_pos = None
+      return
+
     if self._confirm_deadline > 0.0 and time.monotonic() >= self._confirm_deadline:
       self._confirm_deadline = 0.0
 
