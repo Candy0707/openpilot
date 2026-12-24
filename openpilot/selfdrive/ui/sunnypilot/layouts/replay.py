@@ -18,6 +18,7 @@ from openpilot.selfdrive.ui.sunnypilot.replay.controller import (
   ReplayRouteInfo,
 )
 from openpilot.selfdrive.ui.ui_state import ui_state
+from openpilot.system.ui.lib.application import MousePos
 from openpilot.system.ui.widgets import Widget
 
 
@@ -97,9 +98,19 @@ class ReplayLayout(Widget):
     super().hide_event()
     self._road_view.hide_event()
 
+  def _handle_mouse_press(self, mouse_pos: MousePos) -> None:
+    if not ui_state.replay_active:
+      return
+    self._overlay.handle_press(mouse_pos, self._controller.status)
+
+  def _handle_mouse_release(self, mouse_pos: MousePos) -> None:
+    if not ui_state.replay_active:
+      return
+    self._overlay.handle_release(mouse_pos, self._controller.status)
+
   def _render(self, rect: rl.Rectangle) -> None:
     self._controller.poll()
-    self._overlay.handle_input(self._controller.status)
+    self._overlay.update(self._controller.status)
     if not ui_state.replay_active:
       return
 
