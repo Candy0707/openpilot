@@ -7,6 +7,7 @@ See the LICENSE.md file in the root directory for more details.
 from __future__ import annotations
 
 import datetime
+import math
 from collections.abc import Callable
 
 import raylib_nb as rl
@@ -17,7 +18,7 @@ from openpilot.selfdrive.ui.sunnypilot.replay.controller import (
   ReplayRouteInfo,
   scan_local_routes,
 )
-from openpilot.system.ui.lib.application import FONT_SCALE, FontWeight, MousePos, gui_app
+from openpilot.system.ui.lib.application import FONT_SCALE, FontWeight, gui_app
 from openpilot.system.ui.lib.multilang import tr
 from openpilot.system.ui.lib.text_measure import measure_text_cached
 from openpilot.system.ui.widgets import Widget
@@ -30,13 +31,15 @@ TOGGLE_OFF = rl.Color(55, 58, 68, 255)
 ACCENT_BLUE = rl.Color(42, 98, 210, 255)
 TEXT_MUTED = rl.Color(165, 170, 180, 255)
 
+TAP_MAX_MOVE_PX = 25.0
+
 
 class _RouteCard(Widget):
   def __init__(self, route: ReplayRouteInfo):
     super().__init__()
     self.route = route
     self.rect.height = 132
-    # Remember the exact rendered rectangle for parent hit-testing (same pattern as SettingsLayoutSP)
+    # Store screen-space rectangle recorded during Scroller render
     self.last_rect = rl.Rectangle(0, 0, 0, 0)
 
   def _render(self, rect: rl.Rectangle) -> None:
@@ -90,6 +93,7 @@ class ReplayListLayout(Widget):
     self._cards: list[_RouteCard] = []
     self._scroller = Scroller([], spacing=16, line_separator=False, pad_end=True)
 
+    self._press_pos: rl.Vector2 | None = None
     self._btn_refresh = rl.Rectangle(0, 0, 0, 0)
     self._btn_wide = rl.Rectangle(0, 0, 0, 0)
     self._btn_cabin = rl.Rectangle(0, 0, 0, 0)
@@ -102,6 +106,7 @@ class ReplayListLayout(Widget):
 
   def show_event(self) -> None:
     super().show_event()
+    self._press_pos = None
     self.refresh_routes()
 
   def refresh_routes(self) -> None:
@@ -131,6 +136,7 @@ class ReplayListLayout(Widget):
 
   def _start_route(self, route: ReplayRouteInfo) -> None:
     if not self._on_start_replay:
+      print("[REPLAY_UI] ERROR: start callback is not set", flush=True)
       cloudlog.warning("ReplayListLayout: start callback is not set")
       return
     opts = ReplayOptions(
@@ -141,33 +147,51 @@ class ReplayListLayout(Widget):
       loop=self._options.loop,
       cache_segments=self._options.cache_segments,
     )
+    print(f"[REPLAY_UI] start route={route.route_name} opts={opts}", flush=True)
     cloudlog.info(f"ReplayListLayout: selected route {route.route_name}")
     self._on_start_replay(route, opts)
 
-  def _handle_mouse_release(self, mouse_pos: MousePos) -> None:
-    pt = rl.Vector2(mouse_pos.x, mouse_pos.y)
+  def _handle_tap(self, pt: rl.Vector2) -> None:
     if rl.check_collision_point_rec(pt, self._btn_refresh):
+      print("[REPLAY_UI] refresh", flush=True)
       self.refresh_routes()
       return
     if rl.check_collision_point_rec(pt, self._btn_wide):
       self._options.load_wide_road = not self._options.load_wide_road
+      print(f"[REPLAY_UI] wide={self._options.load_wide_road}", flush=True)
       return
     if rl.check_collision_point_rec(pt, self._btn_cabin):
       self._options.load_cabin = not self._options.load_cabin
+      print(f"[REPLAY_UI] cabin={self._options.load_cabin}", flush=True)
       return
     if rl.check_collision_point_rec(pt, self._btn_qcam):
       self._options.use_qcam = not self._options.use_qcam
+      print(f"[REPLAY_UI] qcam={self._options.use_qcam}", flush=True)
       return
     if rl.check_collision_point_rec(pt, self._btn_sw):
       self._options.no_hw_decoder = not self._options.no_hw_decoder
+      print(f"[REPLAY_UI] sw_decode={self._options.no_hw_decoder}", flush=True)
       return
 
-    # Hit-test route cards in the parent handler (matching SettingsLayoutSP._handle_mouse_release)
-    if rl.check_collision_point_rec(pt, self._list_rect) and self._scroller.scroll_panel.is_touch_valid():
+    if rl.check_collision_point_rec(pt, self._list_rect):
       for card in self._cards:
         if rl.check_collision_point_rec(pt, card.last_rect):
           self._start_route(card.route)
           return
+      print(f"[REPLAY_UI] tap inside list ({pt.x:.0f},{pt.y:.0f}) missed {len(self._cards)} cards", flush=True)
+
+  def _poll_touch(self) -> None:
+    # Handle tap detection directly from raylib state so it never depends on Scroller internal touch flags
+    if rl.is_mouse_button_pressed(rl.MouseButton.MOUSE_BUTTON_LEFT):
+      self._press_pos = rl.get_mouse_position()
+    if rl.is_mouse_button_released(rl.MouseButton.MOUSE_BUTTON_LEFT):
+      pt = rl.get_mouse_position()
+      press = self._press_pos
+      self._press_pos = None
+      if press is not None:
+        dist = math.hypot(pt.x - press.x, pt.y - press.y)
+        if dist <= TAP_MAX_MOVE_PX:
+          self._handle_tap(pt)
 
   def _render(self, rect: rl.Rectangle) -> None:
     font_bold = gui_app.font(FontWeight.BOLD)
@@ -212,6 +236,9 @@ class ReplayListLayout(Widget):
     list_y = pill_y + pill_h + 24
     self._list_rect = rl.Rectangle(rect.x, list_y, rect.width, max(100.0, rect.height - (list_y - rect.y)))
     self._scroller.render(self._list_rect)
+
+    # Poll tap after Scroller updates card.last_rect positions
+    self._poll_touch()
 
   @staticmethod
   def _draw_btn_text(font: rl.Font, text: str, rect: rl.Rectangle, base_size: int) -> None:
