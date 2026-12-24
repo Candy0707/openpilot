@@ -225,14 +225,15 @@ struct LongitudinalPlanSP @0xf35cc4560bbf6ec2 {
   }
 
   struct Target {
-    available @0: Bool;
-    enable @1: Bool;
-    action @2: Bool;
-    msg @3: Text;
-    vTarget @4 :Float32;
-    aTarget @5 :Float32;
-    outputVtarget @6 :Float32;
-    outputAtarget @7 :Float32;
+    longitudinalPlanSource @0 :LongitudinalPlanSource;
+    available @1: Bool;
+    enable @2: Bool;
+    action @3: Bool;
+    msg @4: Text;
+    vTarget @5 :Float32;
+    aTarget @6 :Float32;
+    outputVtarget @7 :Float32;
+    outputAtarget @8 :Float32;
   }
 
   enum AccelerationPersonality {

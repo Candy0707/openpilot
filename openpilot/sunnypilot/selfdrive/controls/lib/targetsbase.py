@@ -5,9 +5,9 @@ from openpilot.common.params import Params
 
 from opendbc.car import structs
 from opendbc.car.interfaces import ACCEL_MIN, ACCEL_MAX
-from openpilot.common.constants import CV
 from openpilot.common.realtime import DT_MDL
 from openpilot.selfdrive.car.cruise import V_CRUISE_MAX
+from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import LongitudinalMpc
 
 # 匯入 cloudlog 用於系統日誌記錄
 from openpilot.common.swaglog import cloudlog
@@ -26,7 +26,7 @@ class TargetsBase(ABC):
   所有的目標子類別都應該繼承此類別，並根據需求覆寫 (override) 其中的方法。
   """
 
-  def __init__(self, CP: structs.CarParams, mpc):
+  def __init__(self, CP: structs.CarParams, CP_SP: structs.CarParamsSP, mpc: LongitudinalMpc):
     """
     初始化基底類別的通用狀態與變數。
 
@@ -35,11 +35,12 @@ class TargetsBase(ABC):
       mpc: 模型預測控制器 (Model Predictive Controller) 實例。
     """
     self.classname = self.__class__.__name__
-    self.params = Params()  # 用於讀取 openpilot 的系統參數或使用者設定 (如 UI toggles)
-    self.frame = 0  # 迴圈計數器，用於控制特定邏輯 (如讀取參數) 的執行頻率
+    self.CP = CP            # 車輛參數，提供子類別使用
+    self.CP_SP = CP_SP      # 車輛參數，提供子類別使用
+    self.mpc = mpc          # 模型預測控制器，提供子類別使用
 
-    self.CP = CP  # 車輛參數，提供子類別使用
-    self.mpc = mpc  # 模型預測控制器，提供子類別使用
+    self.params = Params()  # 用於讀取 openpilot 的系統參數或使用者設定 (如 UI toggles)
+    self.frame = 0          # 迴圈計數器，用於控制特定邏輯 (如讀取參數) 的執行頻率
 
     # 檢查當前車輛是否支援 openpilot 的縱向控制
     self.available = CP.openpilotLongitudinalControl
@@ -47,7 +48,7 @@ class TargetsBase(ABC):
     # --- 狀態控制變數 ---
     self.enable = False  # 總開關：此功能是否被使用者啟用 (例如：從 Params 讀取設定)
     self.action = False  # 介入狀態：此功能當下是否達到作動條件並正在介入 (Active)
-    self.msg = ""
+    self.msg = "None"
 
     # --- 歷史狀態追蹤變數 (用於偵測狀態變更並觸發 Log) ---
     # 在初始化時，將歷史狀態設為與初始狀態相同，避免一啟動就誤觸發變更紀錄
@@ -156,11 +157,12 @@ class TargetsBase(ABC):
     # 回傳最終決定的目標速度與 MPC 曲率規劃起點給上層 Planner
     return self.output_v_target, self.output_a_target
 
-  def write_to_msg(self, target_msg) -> None:
+  def write_to_msg(self, source: LongitudinalPlanSource, target_msg) -> None:
     """
     將內部的狀態優雅地寫入 Cap'n Proto 的 Target 結構中。
     此方法供上層的 Planner 呼叫。
     """
+    target_msg.source = source
     target_msg.available = bool(self.available)
     target_msg.enable = bool(self.enable)
     target_msg.action = bool(self.action)

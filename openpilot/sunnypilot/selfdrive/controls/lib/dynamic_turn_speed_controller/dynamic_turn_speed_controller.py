@@ -13,6 +13,7 @@ from openpilot.common.constants import ACCELERATION_DUE_TO_GRAVITY
 from openpilot.common.filter_simple import FirstOrderFilter
 from openpilot.selfdrive.car.cruise import V_CRUISE_MAX
 from openpilot.selfdrive.modeld.constants import ModelConstants
+from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import LongitudinalMpc
 from openpilot.sunnypilot.selfdrive.controls.lib.targetsbase import TargetsBase
 
 
@@ -43,12 +44,8 @@ ROAD_PATH_S = np.arange(-10.0, 201.0, 10.0)
 
 
 class DynamicTurnSpeedController(TargetsBase):
-  """
-  動態過彎速度控制器
-  """
-
-  def __init__(self, CP: structs.CarParams, mpc):
-    super().__init__(CP, mpc)
+  def __init__(self, CP: structs.CarParams, CP_SP: structs.CarParamsSP, mpc: LongitudinalMpc):
+    super().__init__(CP, CP_SP, mpc)
 
     # --- 控制狀態記憶體配置 ---
     self.latAction = False

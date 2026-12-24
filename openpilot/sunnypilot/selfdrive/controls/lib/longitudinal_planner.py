@@ -41,17 +41,17 @@ class LongitudinalPlannerSP:
 
   def __init__(self, CP: structs.CarParams, CP_SP: structs.CarParamsSP, mpc):
     self.events_sp = EventsSP()
-    self.accel_controller = AccelPersonalityController()
     self.scc = SmartCruiseControl()
     self.resolver = SpeedLimitResolver()
     self.sla = SpeedLimitAssist(CP, CP_SP)
     self.generation = int(model_bundle.generation) if (model_bundle := get_active_bundle()) else None
     self.source = LongitudinalPlanSource.cruise
     self.e2e_alerts_helper = E2EAlertsHelper()
-    self.dtsc = DynamicTurnSpeedController(CP, mpc)
     self.openpilot_longitudinal = CP.openpilotLongitudinalControl
-    self.longblend = LongBlend()
+    self.accel_controller = AccelPersonalityController(CP, CP_SP, mpc)
+    self.dtsc = DynamicTurnSpeedController(CP, CP_SP, mpc)
     self.acm = ACM(CP, CP_SP, mpc)
+    self.longblend = LongBlend(CP, CP_SP, mpc)
     self.opview_mode: str | None = None   # 動態E2E模式-OSM判定：opview 手機的 E2E 指令（cereal opviewIntersection，update() 更新）
 
     self.output_v_target = 0.
@@ -78,12 +78,6 @@ class LongitudinalPlannerSP:
       return self.longblend.get_blend(v_ego, a_target_cruise, a_target_e2e)
     return None
 
-  def get_accel(self, v_ego: float) -> float:
-    if self.accel_controller.is_enabled():
-      return self.accel_controller.get_max_accel(v_ego)
-    else:
-      return ACCEL_MAX
-
   def update_targets(self, sm: messaging.SubMaster, v_ego: float, a_ego: float, v_cruise: float) -> tuple[float, float]:
     CS = sm['carState']
     v_cruise_cluster_kph = min(CS.vCruiseCluster, V_CRUISE_MAX)
@@ -102,6 +96,8 @@ class LongitudinalPlannerSP:
     has_speed_limit = self.resolver.speed_limit_valid or self.resolver.speed_limit_last_valid
     self.sla.update(long_enabled, long_override, v_ego, a_ego, v_cruise_cluster, self.resolver.speed_limit,
                     self.resolver.speed_limit_final_last, has_speed_limit, self.resolver.distance, self.events_sp)
+
+    self.accel_controller.update_target(sm, v_ego, a_ego, v_cruise)
     self.dtsc.update_target(sm, v_ego, a_ego, v_cruise)
     self.acm.update_target(sm, v_ego, a_ego, v_cruise)
 
@@ -162,7 +158,7 @@ class LongitudinalPlannerSP:
       # 確保該屬性存在，且具有 write_to_msg 方法 (即繼承自 TargetsBase)
       if controller is not None and hasattr(controller, 'write_to_msg'):
         idx = enum_value
-        controller.write_to_msg(targets_list[idx])
+        controller.write_to_msg(name, targets_list[idx])
 
     # Smart Cruise Control
     smartCruiseControl = longitudinalPlanSP.smartCruiseControl

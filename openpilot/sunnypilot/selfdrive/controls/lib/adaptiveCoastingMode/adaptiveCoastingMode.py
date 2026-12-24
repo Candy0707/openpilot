@@ -1,4 +1,7 @@
+import numpy as np
+
 from opendbc.car import structs
+from opendbc.car.interfaces import ACCEL_MIN, ACCEL_MAX
 from openpilot.cereal import messaging
 from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import (LongitudinalMpc, LongitudinalPlanSource, MPC_SOURCES, STOP_DISTANCE)
 from openpilot.common.filter_simple import FirstOrderFilter
@@ -25,18 +28,23 @@ class ACM:
     self.action_t = self.CP.longitudinalActuatorDelay + self.dt
     # 一階低通濾波器：平滑相對速度，時間常數 rc = action_t
     self.vRel_desired_filter = FirstOrderFilter(0.0, self.action_t, self.dt)
+    self.dRel_desired_filter = FirstOrderFilter(0.0, self.action_t, self.dt)
+    self.vLead_desired_filter = FirstOrderFilter(0.0, self.action_t, self.dt)
 
     self.active = False
     self.a_target = 0.0
     self.d_avail = 0.0
-    self.a_out_prev = None
+    self.a_out_prev = 0.0
 
   def reset(self):
     """重置濾波器與 ACM 狀態，避免殘留上一台前車的負相對速度。"""
     self.vRel_desired_filter.x = 0.0
+    self.dRel_desired_filter.x = 0.0
+    self.vLead_desired_filter.x = 0.0
     self.active = False
     self.a_target = 0.0
     self.d_avail = 0.0
+    self.a_out_prev = 0.0
 
   def update(self, sm: messaging.SubMaster):
     pass
@@ -59,31 +67,25 @@ class ACM:
     radar = sm['radarState']
     # 依據 MPC 當前選擇的目標車切換 leadOne / leadTwo
     lead = radar.leadOne if source == LongitudinalPlanSource.lead0 else radar.leadTwo
-    if not lead.present:
+    if not lead.present or lead.vRel >= 0.0:
       self.reset()
       return
 
     self.vRel_desired_filter.update(lead.vRel)
-
-    # 只有前車比我們慢時才介入
-    if self.vRel_desired_filter.x >= 0.0:
-      self.active = False
-      self.a_target = 0.0
-      self.d_avail = 0.0
-      return
+    self.dRel_desired_filter.update(lead.dRel)
+    self.vLead_desired_filter.update(lead.vLead)
 
     # 從 MPC 取得當幀跟車時間參數（params[:, 4] 為 t_follow）
     t_follow = float(self.mpc.params[0, 4])
 
     # 減速結束時自車已與前車同速，所以用「前車車速」算穩態跟車距離；
     # 用 v_ego 會在高速接近慢車 / 靜止車時多留距離、提早減速
-    desired_dist = t_follow * max(lead.vLead, 0.0) + STOP_DISTANCE
-    self.d_avail = lead.dRel - desired_dist
+    desired_dist = t_follow * max(self.vLead_desired_filter.x, 0.0) + STOP_DISTANCE
+    self.d_avail = self.dRel_desired_filter.x - desired_dist
 
     # 已進入跟車距離內（d_avail <= 0）時不介入，交回原本 MPC 控制
     if self.d_avail <= 0.0:
-      self.active = False
-      self.a_target = 0.0
+      self.reset()
       return
 
     # 由 v_f^2 - v_i^2 = 2 * a * d（v_f = 0, v_i = v_rel_filtered）求所需減速度
@@ -102,7 +104,8 @@ class ACM:
       - 所需減速度很小時不介入，並限制 ACM 減速度加深的變化率
     """
     if not self.active:
-      self.a_out_prev = None
+      self.reset()
+      self.a_out_prev = output_a_target_mpc
       return output_a_target_mpc
 
     w_dist = min(1.0, max(0.0, self.d_avail / ACM_FADE_DIST))
@@ -111,8 +114,7 @@ class ACM:
     w = w_dist * w_accel
     a_out = (1.0 - w) * output_a_target_mpc + w * self.a_target
 
-    # 減速度加深時限制變化率；MPC 自己要求更重時，min(candidates) 仍會直接採用 MPC
-    prev = output_a_target_mpc if self.a_out_prev is None else self.a_out_prev
-    a_out = max(a_out, min(prev, output_a_target_mpc) - ACM_MAX_JERK * self.dt)
+    step = ACM_MAX_JERK * self.dt
+    a_out = float(np.clip(a_out, self.a_out_prev - step, self.a_out_prev + step))
     self.a_out_prev = a_out
     return a_out

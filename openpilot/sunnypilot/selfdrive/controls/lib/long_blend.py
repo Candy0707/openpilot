@@ -1,13 +1,19 @@
 import numpy as np
 
+from opendbc.car import structs
 from openpilot.common.params import Params
 from openpilot.common.realtime import DT_MDL
 from openpilot.common.filter_simple import FirstOrderFilter
+from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import LongitudinalMpc
 
 PARAM_REFRESH_FRAMES = 20
 
 class LongBlend:
-  def __init__(self):
+  def __init__(self, CP: structs.CarParams, CP_SP: structs.CarParamsSP, mpc: LongitudinalMpc):
+    self.CP = CP
+    self.CP_SP = CP_SP
+    self.mpc = mpc
+
     self.params = Params()
     self.frame = 0
     self.enabled = False

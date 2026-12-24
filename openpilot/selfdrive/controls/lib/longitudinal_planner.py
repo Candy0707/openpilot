@@ -59,10 +59,13 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
     personality = sm['selfdriveState'].personality
     v_cruise_kph = min(sm['carState'].vCruise, V_CRUISE_MAX)
     v_cruise = v_cruise_kph * CV.KPH_TO_MS
+    a_cruise_max = ACCEL_MAX
     a_cruise_min = A_CRUISE_MIN
     if sm['controlsState'].forceDecel:
       v_cruise = 0.0
       a_cruise_min = A_FORCE_DECEL_MIN
+    elif self.accel_controller.is_enabled():
+      a_cruise_min, a_cruise_max = self.accel_controller.get_accel_limits(v_ego)
 
     long_control_off = sm['controlsState'].longControlState == LongCtrlState.off
 
@@ -78,6 +81,8 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
       self.a_cruise = self.output_a_target
       self.accel_boost.reset()
       self.curve_speed.reset()
+      self.accel_controller.reset()
+      self.acm.reset()
 
     # Prevent divergence, smooth in current v_ego
     self.v_desired_filter.x = max(0.0, self.v_desired_filter.update(v_ego))
@@ -119,14 +124,11 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
     # accel_boost
     output_a_target_e2e = self.accel_boost.update(sm, output_a_target_e2e, curve_offset)
 
-    # ACC 限制
-    a_cruise_max = LongitudinalPlannerSP.get_accel(self, v_ego)
-
     # LongitudinalPlannerSP
     output_v_target_sp, output_a_target_sp = LongitudinalPlannerSP.update_targets(self, sm, self.v_desired_filter.x, prev_output_a_target, v_cruise)
     if self.source != LongitudinalPlanSourceSP.cruise:
-      v_cruise = output_v_target_sp
-      a_cruise_min = min(output_a_target_sp, a_cruise_min)
+      v_cruise = min(v_cruise, output_v_target_sp)
+      a_cruise_min = min(a_cruise_min, output_a_target_sp)
 
     self.a_cruise = get_cruise_accel(v_cruise, self.v_desired_filter.x, self.a_cruise, prev_output_a_target, self.dt, a_cruise_min, a_cruise_max)
     cruise_should_stop = should_stop(v_ego, self.a_cruise)
@@ -136,7 +138,7 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
                   ]
 
     # 混合模式
-    output_a_target_blend = LongitudinalPlannerSP.get_long_blend(self, v_ego, min(output_a_target_mpc, self.a_cruise), output_a_target_e2e)
+    output_a_target_blend = LongitudinalPlannerSP.get_long_blend(self, v_ego, self.a_cruise, output_a_target_e2e)
     if output_a_target_blend is not None:
       candidates.append((output_a_target_blend, LongitudinalPlanSource.blend, output_should_stop_e2e))
     else:
