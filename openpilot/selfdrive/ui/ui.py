@@ -28,14 +28,15 @@ def set_core_affinity(cores: set[int]):
 
 
 def main():
-  # cores = {5, }
-  cores = set(range(os.cpu_count()))
+  cores = {5, }
   # the threads it starts don't inherit realtime priority, so they can't hold off the renderer
   config_realtime_process(0, Priority.CTRL_HIGH)
   if COMMA_HARDWARE:
     os.sched_setscheduler(0, os.SCHED_FIFO | os.SCHED_RESET_ON_FORK, os.sched_param(Priority.CTRL_HIGH))
     try:
-      set_core_affinity(cores)
+      total_cpus = os.cpu_count()
+      big_cores = set(range(4, total_cpus))
+      set_core_affinity(big_cores)
     except OSError:  # offline in power save, the render loop moves us once it's back
       pass
   # a thread waiting for the GIL takes it from the one holding it after this long
