@@ -10,8 +10,8 @@ from openpilot.system.ui.lib.multilang import tr
 from openpilot.system.ui.widgets import Widget
 
 
-ROAD_PATH_HALF_WIDTH = 0.22  # m（道路中心線條半寬，避免遮蔽 modelV2 主路徑）
-ROAD_PATH_COLOR = rl.Color(0, 195, 255, 170)
+ROAD_PATH_HALF_WIDTH = 0.4  # m（道路中心線條半寬，避免遮蔽 modelV2 主路徑）
+ROAD_PATH_COLOR = rl.Color(120, 250, 120, 200)
 
 SIGN_RED = rl.Color(220, 38, 38, 255)
 SIGN_WHITE = rl.Color(250, 250, 250, 255)
@@ -222,16 +222,6 @@ class OSM_Map_Renderer(Widget):
     if poly.size > 0:
       draw_polygon(rect, poly, ROAD_PATH_COLOR)
       return
-
-    # 若多邊形投影因畫面裁剪為空，改以折線逐段投影繪製
-    prev_pt = None
-    for p in pts:
-      if p[0] < 0.0:
-        continue
-      cur_pt = self.map(float(p[0]), float(p[1]), float(p[2]))
-      if prev_pt is not None and cur_pt is not None:
-        rl.draw_line_ex(rl.Vector2(prev_pt[0], prev_pt[1]), rl.Vector2(cur_pt[0], cur_pt[1]), 4.0, ROAD_PATH_COLOR)
-      prev_pt = cur_pt
 
   def _speed_camera_render(self) -> None:
     """測速照相：紅圈白底黑字圓圈，顯示速限數字。"""
