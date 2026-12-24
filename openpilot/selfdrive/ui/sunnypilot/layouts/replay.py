@@ -11,6 +11,7 @@ import time
 from collections.abc import Callable
 
 import raylib_nb as rl
+from msgq.visionipc import VisionIpcClient
 from openpilot.cereal.visionipc import VisionStreamType
 from openpilot.selfdrive.ui.onroad.augmented_road_view import AugmentedRoadView
 from openpilot.selfdrive.ui.sunnypilot.onroad.replay_overlay import ReplayOverlay
@@ -98,21 +99,19 @@ class ReplayLayout(Widget):
     self._road_view.available_streams.clear()
 
   def _refresh_live_streams(self, force: bool = False) -> set[VisionStreamType]:
-    """Re-query VisionIpc available streams because tools/replay registers cameras dynamically."""
+    """Re-query VisionIpc available streams directly (does not depend on old client.is_connected())."""
     if self._reloading or self._pending_relaunch is not None or not self._controller.status.connected:
       return self._road_view.available_streams
     now = time.monotonic()
     if not force and (now - self._last_stream_probe_t) < 0.5:
       return self._road_view.available_streams
     self._last_stream_probe_t = now
-    client = getattr(self._road_view, "client", None)
-    if client is not None and client.is_connected():
-      try:
-        live = {VisionStreamType(s) for s in client.available_streams("camerad", block=False)}
-        if live:
-          self._road_view.available_streams = live
-      except Exception:
-        pass
+    try:
+      live = {VisionStreamType(s) for s in VisionIpcClient.available_streams("camerad", block=False)}
+      if live:
+        self._road_view.available_streams = live
+    except Exception:
+      pass
     return self._road_view.available_streams
 
   def _route_camera_streams(self) -> list[VisionStreamType]:
@@ -214,6 +213,13 @@ class ReplayLayout(Widget):
     if self._pending_stream is not None and not self._reloading and self._pending_stream in live:
       target = self._pending_stream
       self._pending_stream = None
+      # Force reconnect target VisionIpcClient to the newly launched tools/replay server
+      target_client = getattr(self._road_view, "_clients", {}).get(target)
+      if target_client is not None:
+        try:
+          target_client.connect(False)
+        except Exception:
+          pass
       self._road_view.switch_stream(target)
 
     rl.draw_rectangle_rec(rect, rl.BLACK)
