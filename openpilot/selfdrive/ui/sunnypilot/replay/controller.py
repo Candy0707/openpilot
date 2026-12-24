@@ -6,13 +6,13 @@ See the LICENSE.md file in the root directory for more details.
 """
 from __future__ import annotations
 
-import ctypes
 import json
 import os
 import re
 import shutil
 import signal
 import subprocess
+import sys
 import threading
 import time
 from dataclasses import dataclass, field
@@ -36,22 +36,15 @@ def _find_replay_binary() -> str:
 
 
 
-# Linux prctl constant: deliver signal to child if parent UI thread/process dies
-_PR_SET_PDEATHSIG = 1
-
-
-def _make_pdeathsig_preexec(parent_pid: int):
-  """Return a preexec_fn that asks the Linux kernel to SIGTERM the child when UI exits."""
-  def _preexec() -> None:
-    try:
-      libc = ctypes.CDLL("libc.so.6")
-      libc.prctl(_PR_SET_PDEATHSIG, signal.SIGTERM)
-      # Close the fork-to-prctl race window if parent already exited
-      if os.getppid() != parent_pid:
-        os.kill(os.getpid(), signal.SIGTERM)
-    except Exception:
-      pass
-  return _preexec
+# Single-threaded bootstrapper run in the child process after posix_spawn (avoids unsafe
+# preexec_fn/dlopen inside multithreaded UI), sets Linux PR_SET_PDEATHSIG(SIGTERM),
+# and execv()s tools/replay in place with the same PID.
+_PDEATHSIG_EXEC_WRAPPER = (
+  "import ctypes, os, signal, sys; "
+  "ctypes.CDLL('libc.so.6').prctl(1, signal.SIGTERM, 0, 0, 0); "
+  "os.getppid() != int(sys.argv[1]) and os.kill(os.getpid(), signal.SIGTERM); "
+  "os.execv(sys.argv[2], sys.argv[2:])"
+)
 
 
 REPLAY_BINARY = _find_replay_binary()
@@ -347,14 +340,15 @@ class ReplayController:
     try:
       # Start in its own session so we can cleanly terminate the process group
       self._log_file = open(REPLAY_LOG_PATH, "w", encoding="utf-8")
-      # Must be called from the UI main thread so PR_SET_PDEATHSIG tracks UI lifetime
+      # Launch via thread-safe posix_spawn (no preexec_fn) + execv wrapper so PR_SET_PDEATHSIG
+      # is set safely in the single-threaded child and survives execv into tools/replay.
       parent_pid = os.getpid()
+      launch_cmd = [sys.executable, "-c", _PDEATHSIG_EXEC_WRAPPER, str(parent_pid), *cmd]
       self._proc = subprocess.Popen(
-        cmd,
+        launch_cmd,
         stdout=subprocess.DEVNULL,
         stderr=self._log_file,
         start_new_session=True,
-        preexec_fn=_make_pdeathsig_preexec(parent_pid),
       )
       # Clear any inherited single-core affinity from UI so the Linux scheduler can place
       # tools/replay on idle cores automatically (works across C3X, C4, and PC).

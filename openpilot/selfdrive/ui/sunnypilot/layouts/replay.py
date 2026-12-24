@@ -79,6 +79,7 @@ class ReplayLayout(Widget):
     self._reloading = False
     self._pending_relaunch = None
     if self._controller.is_running or ui_state.replay_active:
+      self._reset_road_view_state()
       self._controller.stop(wait=False)
       ui_state.replay_active = False
       self._road_view.set_replay_mode(False)
@@ -88,14 +89,24 @@ class ReplayLayout(Widget):
     if self._on_exit_callback:
       self._on_exit_callback()
 
+  def _reset_road_view_state(self) -> None:
+    """Release current VisionBuf reference before stopping/restarting tools/replay."""
+    self._road_view.frame = None
+    self._road_view._switching = False
+    self._road_view._target_client = None
+    self._road_view._target_stream_type = None
+    self._road_view.available_streams.clear()
+
   def _refresh_live_streams(self, force: bool = False) -> set[VisionStreamType]:
     """Re-query VisionIpc available streams because tools/replay registers cameras dynamically."""
+    if self._reloading or self._pending_relaunch is not None or not self._controller.status.connected:
+      return self._road_view.available_streams
     now = time.monotonic()
     if not force and (now - self._last_stream_probe_t) < 0.5:
       return self._road_view.available_streams
     self._last_stream_probe_t = now
     client = getattr(self._road_view, "client", None)
-    if client is not None:
+    if client is not None and client.is_connected():
       try:
         live = {VisionStreamType(s) for s in client.available_streams("camerad", block=False)}
         if live:
@@ -153,6 +164,8 @@ class ReplayLayout(Widget):
       cache_segments=self._controller.active_options.cache_segments,
     )
     resume_sec = max(0, int(self._controller.status.current_sec))
+    # Release mmap VisionBuf BEFORE terminating tools/replay to prevent segfaults
+    self._reset_road_view_state()
     self._pending_stream = next_stream
     self._reloading = True
 
@@ -204,7 +217,8 @@ class ReplayLayout(Widget):
       self._road_view.switch_stream(target)
 
     rl.draw_rectangle_rec(rect, rl.BLACK)
-    self._road_view.render(rect)
+    if not self._reloading and self._pending_relaunch is None:
+      self._road_view.render(rect)
 
     can_switch_cam = len(self._route_camera_streams()) > 1
     shown_stream = self._pending_stream or self._road_view.stream_type
