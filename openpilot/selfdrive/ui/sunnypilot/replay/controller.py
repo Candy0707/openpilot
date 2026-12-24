@@ -328,6 +328,11 @@ class ReplayController:
         stderr=self._log_file,
         start_new_session=True,
       )
+      # on idle cores automatically
+      total_cpus = os.cpu_count()
+      all_cores = set(range(total_cpus))
+      if all_cores:
+        os.sched_setaffinity(self._proc.pid, all_cores)
       self.status.running = True
       return True
     except OSError as e:
