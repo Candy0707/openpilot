@@ -37,12 +37,16 @@ class OSMLayout(Widget):
     self._current_percent = 0
     self._last_map_size_update = 0
     self._mem_params = Params("/dev/shm/params") if platform.system() != "Darwin" else ui_state.params
+    self._file_items = []
+    self._last_file_snapshot = None
+    self._pending_files = None
     self._initialize_items()
     self._update_map_size()
     self._progress.set_visible(False)
     self._state_btn.set_visible(False)
     self._mapd_version.action_item.set_text(ui_state.params.get("MapdVersion") or "Loading...")
     self._scroller = Scroller(self.items, line_separator=True, spacing=0)
+    self._update_file_item()
 
   def _initialize_items(self):
     self._mapd_version = text_item(tr("Mapd Version"), lambda: ui_state.params.get("MapdVersion") or "Loading...")
@@ -71,14 +75,76 @@ class OSMLayout(Widget):
         pass
     self._delete_maps_btn.action_item.set_value(f"{total_size / 1024 ** 2:.2f} MB" if total_size < 1024 ** 3 else f"{total_size / 1024 ** 3:.2f} GB")
 
+  def file_item(self) -> None:
+    files = []
+    directories_to_scan = [str(MAP_PATH)] if MAP_PATH.exists() else []
+    while directories_to_scan:
+      try:
+        for entry in os.scandir(directories_to_scan.pop()):
+          if entry.is_file():
+            stat = entry.stat()
+            size = stat.st_size
+            ts = stat.st_mtime
+            dt: datetime.datetime | None = None
+            if ts:
+              try:
+                ts_f = float(ts)
+                if ts_f > 0:
+                  dt = datetime.datetime.fromtimestamp(ts_f, tz=datetime.UTC)
+              except (ValueError, TypeError):
+                dt = None
+            formatted = time_ago(dt)
+            files.append((entry.path, entry.name, formatted, size))
+          elif entry.is_dir():
+            directories_to_scan.append(entry.path)
+      except OSError:
+        pass
+    files.sort(key=lambda f: f[1].lower())
+    self._pending_files = files
+
+  def _apply_pending_files(self):
+    files = self._pending_files
+    if files is None:
+      return
+    self._pending_files = None
+    if files == self._last_file_snapshot:
+      return
+    self._last_file_snapshot = files
+    items = []
+    for path, name, formatted, size in files:
+      item = ListItemSP(
+        tr("File Name {}").format(name),
+        None,
+        tr("Updated {}").format(formatted),
+        True,
+        action_item=NoElideButtonAction(tr("DELETE"), enabled=True),
+        callback=lambda p=path: self._delete_file(p),
+      )
+      item.action_item.set_value(f"{size / 1024 ** 2:.2f} MB" if size < 1024 ** 3 else f"{size / 1024 ** 3:.2f} GB")
+      items.append(item)
+    self._file_items = items
+    self._scroller = Scroller(self.items + self._file_items, line_separator=True, spacing=0)
+
   def _update_map_size(self):
     threading.Thread(target=self.calculate_size, daemon=True).start()
+
+  def _update_file_item(self):
+    threading.Thread(target=self.file_item, daemon=True).start()
 
   def _on_confirm_delete_maps(self):
     ui_state.params.put_bool("Mapd_ClearCache", True)
     self._delete_maps_btn.action_item.set_enabled(True)
     self._delete_maps_btn.action_item.set_text(tr("DELETE"))
     self._update_map_size()
+    self._update_file_item()
+
+  def _delete_file(self, path: str) -> None:
+    try:
+      os.remove(path)
+    except OSError:
+      pass
+    self._update_map_size()
+    self._update_file_item()
 
   def _delete_maps(self):
     self._show_confirm(tr("This will delete ALL downloaded maps\n\nAre you sure you want to delete all maps?"),
@@ -210,8 +276,10 @@ class OSMLayout(Widget):
 
   def show_event(self):
     self._scroller.show_event()
+    self._update_file_item()
 
   def _update_state(self):
+    self._apply_pending_files()
     now = monotonic()
     if now - self._last_map_size_update >= 1.0:
       self._last_map_size_update = now
