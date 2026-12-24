@@ -6,295 +6,375 @@ See the LICENSE.md file in the root directory for more details.
 """
 from __future__ import annotations
 
-import datetime
-import math
-from collections.abc import Callable
+import json
+import os
+import re
+import signal
+import subprocess
+from dataclasses import dataclass, field
+from pathlib import Path
 
-import raylib_nb as rl
+from openpilot.common.basedir import BASEDIR
+from openpilot.common.params import Params
 from openpilot.common.swaglog import cloudlog
-from openpilot.selfdrive.ui.sunnypilot.replay.controller import (
-  DEMO_ROUTE,
-  ReplayOptions,
-  ReplayRouteInfo,
-  scan_local_routes,
-)
-from openpilot.system.ui.lib.application import FONT_SCALE, FontWeight, gui_app
-from openpilot.system.ui.lib.multilang import tr
-from openpilot.system.ui.lib.text_measure import measure_text_cached
-from openpilot.system.ui.widgets import Widget
 
-CARD_BG = rl.Color(28, 30, 36, 255)
-CARD_BG_PRESSED = rl.Color(52, 58, 72, 255)
-CARD_BORDER = rl.Color(48, 52, 62, 255)
-TOGGLE_ON = rl.Color(26, 130, 82, 255)
-TOGGLE_OFF = rl.Color(55, 58, 68, 255)
-ACCENT_BLUE = rl.Color(42, 98, 210, 255)
-TEXT_MUTED = rl.Color(165, 170, 180, 255)
-
-CARD_HEIGHT = 128
-CARD_SPACING = 14
-TAP_MAX_MOVE_PX = 36.0
-SCROLL_FRICTION = 0.88
+# Default route storage directory on comma devices (C3X / C4)
+DEFAULT_DATA_DIR = "/data/media/0/realdata"
+def _find_replay_binary() -> str:
+  # On C3X/C4, BASEDIR is /data/openpilot and SCons outputs to openpilot/tools/replay/replay
+  candidates = (
+    os.path.join(BASEDIR, "openpilot", "tools", "replay", "replay"),
+    os.path.join(BASEDIR, "tools", "replay", "replay"),
+  )
+  for path in candidates:
+    if os.path.isfile(path):
+      return path
+  return candidates[0]
 
 
-class _DisplayItem:
-  """Pre-formatted strings cached once on refresh to keep software rendering fast."""
-  __slots__ = ("route", "title", "subtitle")
+REPLAY_BINARY = _find_replay_binary()
+DEMO_ROUTE = "5beb9b58bd12b691/0000010a--a51155e496"
 
-  def __init__(self, route: ReplayRouteInfo):
-    self.route = route
-    if route.is_demo:
-      self.title = tr("Demo Route") + f" ({DEMO_ROUTE.split('/')[1]})"
-      self.subtitle = tr("Stream comma demo route (requires Wi-Fi)")
-    else:
-      self.title = route.route_name
-      dt_str = datetime.datetime.fromtimestamp(route.latest_mtime).strftime("%Y-%m-%d %H:%M") if route.latest_mtime else ""
-      mins = max(1, route.duration_approx_sec // 60)
-      self.subtitle = f"{dt_str}  •  {route.segment_count} seg (~{mins}m)  •  {route.camera_badges}"
+# Shared-memory Params keys exchanged directly with tools/replay --headless
+REPLAY_CMD_PARAM = "ReplayCmd"
+REPLAY_STATUS_PARAM = "ReplayStatus"
+
+# Segment folder name pattern: e.g. 2026-12-20--10-20-30--0 or 0000010a--a51155e496--0
+_SEG_DIR_RE = re.compile(r"^(.+)--(\d+)$")
+
+SPEED_OPTIONS = (0.2, 0.5, 1.0, 2.0, 4.0)
 
 
-class ReplayListLayout(Widget):
-  """Settings panel listing local routes under /data/media/0/realdata for on-device replay.
+@dataclass
+class ReplayRouteInfo:
+  """Metadata for a single local route discovered under realdata."""
+  route_name: str
+  data_dir: str
+  segments: list[int] = field(default_factory=list)
+  has_rlog: bool = False
+  has_qlog: bool = False
+  has_fcam: bool = False
+  has_ecam: bool = False
+  has_dcam: bool = False
+  has_qcam: bool = False
+  latest_mtime: float = 0.0
+  is_demo: bool = False
 
-  Optimized for software rendering on C3X / C4:
-  - Uses fast flat draw_rectangle_rec instead of many rounded rectangles per frame
-  - Pre-formats route labels once in refresh_routes()
-  - Includes smooth inertial drag scrolling and responsive tap detection
+  @property
+  def segment_count(self) -> int:
+    return len(self.segments)
+
+  @property
+  def duration_approx_sec(self) -> int:
+    return self.segment_count * 60
+
+  @property
+  def camera_badges(self) -> str:
+    badges = []
+    if self.has_fcam:
+      badges.append("F")
+    if self.has_ecam:
+      badges.append("E")
+    if self.has_dcam:
+      badges.append("D")
+    if self.has_qcam:
+      badges.append("Q")
+    return "/".join(badges) if badges else "NO VID"
+
+
+@dataclass
+class ReplayOptions:
+  """Launch flags selected from the Raylib UI.
+
+  Multi-camera streams are enabled by default so the UI can switch
+  between Road / Wide / Cabin streams instantaneously via VisionIpc
+  without restarting tools/replay.
   """
+  load_wide_road: bool = True
+  load_cabin: bool = True
+  use_qcam: bool = False
+  no_hw_decoder: bool = False
+  loop: bool = False
+  cache_segments: int = 3
 
-  def __init__(self):
-    super().__init__()
-    self._options = ReplayOptions()
-    self._on_start_replay: Callable[[ReplayRouteInfo, ReplayOptions], None] | None = None
-    self._routes: list[ReplayRouteInfo] = []
-    self._items: list[_DisplayItem] = []
 
-    # Touch / inertial scroll state
-    self._press_pos: rl.Vector2 | None = None
-    self._last_drag_y: float = 0.0
-    self._dragging_list: bool = False
-    self._drag_moved: bool = False
-    self._scroll_y: float = 0.0
-    self._scroll_vel: float = 0.0
-    self._max_scroll_y: float = 0.0
-    self._status_msg: str = ""
+@dataclass
+class ReplayStatus:
+  """Latest state snapshot read from Params('ReplayStatus')."""
+  running: bool = False
+  connected: bool = False
+  route: str = ""
+  current_sec: float = 0.0
+  min_sec: float = 0.0
+  max_sec: float = 0.0
+  paused: bool = False
+  speed: float = 1.0
+  loop: bool = False
+  error: str = ""
 
-    # Button hit rectangles
-    self._btn_refresh = rl.Rectangle(0, 0, 0, 0)
-    self._btn_wide = rl.Rectangle(0, 0, 0, 0)
-    self._btn_cabin = rl.Rectangle(0, 0, 0, 0)
-    self._btn_qcam = rl.Rectangle(0, 0, 0, 0)
-    self._btn_sw = rl.Rectangle(0, 0, 0, 0)
-    self._list_rect = rl.Rectangle(0, 0, 0, 0)
+  @property
+  def duration_sec(self) -> float:
+    return max(0.0, self.max_sec - self.min_sec)
 
-  def set_start_callback(self, callback: Callable[[ReplayRouteInfo, ReplayOptions], None]) -> None:
-    self._on_start_replay = callback
+  @property
+  def progress(self) -> float:
+    dur = self.duration_sec
+    if dur <= 0.0:
+      return 0.0
+    return max(0.0, min(1.0, (self.current_sec - self.min_sec) / dur))
 
-  def show_event(self) -> None:
-    super().show_event()
-    self._press_pos = None
-    self._dragging_list = False
-    self._drag_moved = False
-    self._scroll_vel = 0.0
-    self._status_msg = ""
-    self.refresh_routes()
 
-  def refresh_routes(self) -> None:
-    self._routes = scan_local_routes()
-    demo = ReplayRouteInfo(
-      route_name=DEMO_ROUTE,
-      data_dir="",
-      has_rlog=True,
-      has_fcam=True,
-      has_ecam=True,
-      has_dcam=True,
-      has_qcam=True,
-      is_demo=True,
-    )
-    self._items = [_DisplayItem(r) for r in self._routes] + [_DisplayItem(demo)]
-    self._scroll_y = 0.0
-    self._scroll_vel = 0.0
+def scan_local_routes(data_dir: str = DEFAULT_DATA_DIR) -> list[ReplayRouteInfo]:
+  """Scan realdata directory and group segment folders into route entries."""
+  routes: dict[str, ReplayRouteInfo] = {}
+  root = Path(data_dir)
+  if not root.exists() or not root.is_dir():
+    return []
 
-  def _start_route(self, route: ReplayRouteInfo) -> None:
-    if not self._on_start_replay:
-      self._status_msg = "ERROR: callback missing"
-      cloudlog.warning("ReplayListLayout: start callback is not set")
-      return
-    opts = ReplayOptions(
-      load_wide_road=self._options.load_wide_road,
-      load_cabin=self._options.load_cabin,
-      use_qcam=self._options.use_qcam,
-      no_hw_decoder=self._options.no_hw_decoder,
-      loop=self._options.loop,
-      cache_segments=self._options.cache_segments,
-    )
-    self._status_msg = f"Starting: {route.route_name}"
-    cloudlog.info(f"ReplayListLayout: selected route {route.route_name}")
-    self._on_start_replay(route, opts)
+  try:
+    entries = list(root.iterdir())
+  except OSError as e:
+    cloudlog.warning(f"Failed to list route directory {data_dir}: {e}")
+    return []
 
-  def _handle_tap(self, pt: rl.Vector2) -> None:
-    if rl.check_collision_point_rec(pt, self._btn_refresh):
-      self.refresh_routes()
-      self._status_msg = f"Refreshed ({len(self._routes)})"
-      return
-    if rl.check_collision_point_rec(pt, self._btn_wide):
-      self._options.load_wide_road = not self._options.load_wide_road
-      return
-    if rl.check_collision_point_rec(pt, self._btn_cabin):
-      self._options.load_cabin = not self._options.load_cabin
-      return
-    if rl.check_collision_point_rec(pt, self._btn_qcam):
-      self._options.use_qcam = not self._options.use_qcam
-      return
-    if rl.check_collision_point_rec(pt, self._btn_sw):
-      self._options.no_hw_decoder = not self._options.no_hw_decoder
-      return
+  for entry in entries:
+    if not entry.is_dir():
+      continue
+    match = _SEG_DIR_RE.match(entry.name)
+    if not match:
+      continue
 
-    if rl.check_collision_point_rec(pt, self._list_rect):
-      # O(1) index calculation from scroll offset instead of scanning all rects
-      step = CARD_HEIGHT + CARD_SPACING
-      local_y = (pt.y - self._list_rect.y) + self._scroll_y
-      idx = int(local_y // step)
-      offset_in_card = local_y - idx * step
-      if 0 <= idx < len(self._items) and offset_in_card <= CARD_HEIGHT:
-        self._start_route(self._items[idx].route)
+    route_name = match.group(1)
+    seg_num = int(match.group(2))
+    info = routes.get(route_name)
+    if info is None:
+      info = ReplayRouteInfo(route_name=route_name, data_dir=data_dir)
+      routes[route_name] = info
 
-  def _poll_touch(self) -> None:
-    mouse = rl.get_mouse_position()
+    info.segments.append(seg_num)
+    try:
+      mtime = entry.stat().st_mtime
+      if mtime > info.latest_mtime:
+        info.latest_mtime = mtime
+    except OSError:
+      pass
 
-    if rl.is_mouse_button_pressed(rl.MouseButton.MOUSE_BUTTON_LEFT):
-      self._press_pos = mouse
-      self._last_drag_y = mouse.y
-      self._scroll_vel = 0.0
-      self._drag_moved = False
-      self._dragging_list = rl.check_collision_point_rec(mouse, self._list_rect)
+    # Inspect files inside segment folder to display accurate camera/log availability
+    try:
+      for f in entry.iterdir():
+        if not f.is_file():
+          continue
+        fname = f.name
+        if fname in ("rlog", "rlog.bz2", "rlog.zst"):
+          info.has_rlog = True
+        elif fname in ("qlog", "qlog.bz2", "qlog.zst"):
+          info.has_qlog = True
+        elif fname == "fcamera.hevc":
+          info.has_fcam = True
+        elif fname == "ecamera.hevc":
+          info.has_ecam = True
+        elif fname == "dcamera.hevc":
+          info.has_dcam = True
+        elif fname == "qcamera.ts":
+          info.has_qcam = True
+    except OSError:
+      pass
 
-    if self._dragging_list and rl.is_mouse_button_down(rl.MouseButton.MOUSE_BUTTON_LEFT):
-      dy = mouse.y - self._last_drag_y
-      self._last_drag_y = mouse.y
-      if self._press_pos is not None and math.hypot(mouse.x - self._press_pos.x, mouse.y - self._press_pos.y) > TAP_MAX_MOVE_PX:
-        self._drag_moved = True
-      if dy != 0.0:
-        self._scroll_y = max(0.0, min(self._max_scroll_y, self._scroll_y - dy))
-        self._scroll_vel = -dy
-    elif not self._dragging_list and abs(self._scroll_vel) > 0.5:
-      self._scroll_y += self._scroll_vel
-      self._scroll_vel *= SCROLL_FRICTION
-      if self._scroll_y < 0.0:
-        self._scroll_y = 0.0
-        self._scroll_vel = 0.0
-      elif self._scroll_y > self._max_scroll_y:
-        self._scroll_y = self._max_scroll_y
-        self._scroll_vel = 0.0
+  # Keep only routes that have at least one log file
+  valid_routes = [r for r in routes.values() if r.has_rlog or r.has_qlog]
+  for r in valid_routes:
+    r.segments.sort()
+  valid_routes.sort(key=lambda r: r.latest_mtime, reverse=True)
+  return valid_routes
 
-    # Also support mouse wheel on desktop / testing
-    wheel = rl.get_mouse_wheel_move()
-    if wheel != 0.0 and rl.check_collision_point_rec(mouse, self._list_rect):
-      self._scroll_y = max(0.0, min(self._max_scroll_y, self._scroll_y - wheel * 80.0))
 
-    if rl.is_mouse_button_released(rl.MouseButton.MOUSE_BUTTON_LEFT):
-      press = self._press_pos
-      moved = self._drag_moved
-      self._press_pos = None
-      self._dragging_list = False
-      self._drag_moved = False
-      if press is not None and not moved:
-        self._handle_tap(mouse)
+class ReplayController:
+  """Manages tools/replay subprocess lifecycle and Params-based IPC control."""
 
-  def _render(self, rect: rl.Rectangle) -> None:
-    font_bold = gui_app.font(FontWeight.BOLD)
-    font_norm = gui_app.font(FontWeight.NORMAL)
+  def __init__(self, binary_path: str = REPLAY_BINARY):
+    self._binary_path = binary_path
+    self._params = Params()
+    self._proc: subprocess.Popen[bytes] | None = None
+    self._last_status_raw = ""
+    self.status = ReplayStatus()
+    self.active_options = ReplayOptions()
+    self.active_route: ReplayRouteInfo | None = None
 
-    # Header row
-    title = tr("Local Routes") + f" ({len(self._routes)})"
-    rl.draw_text_ex(font_bold, title, rl.Vector2(rect.x, rect.y + 12), 46 * FONT_SCALE, 0, rl.WHITE)
+  @property
+  def is_running(self) -> bool:
+    return self._proc is not None and self._proc.poll() is None
 
-    if self._status_msg:
-      rl.draw_text_ex(
-        font_norm,
-        self._status_msg,
-        rl.Vector2(rect.x + 420, rect.y + 22),
-        26 * FONT_SCALE,
-        0,
-        rl.Color(255, 200, 90, 255),
+  def start(self, route: ReplayRouteInfo, options: ReplayOptions) -> bool:
+    """Launch tools/replay in headless mode using native Params for control/status."""
+    self.stop()
+    self.status = ReplayStatus(route=route.route_name, loop=options.loop)
+    self.active_options = options
+    self.active_route = route
+    self._last_status_raw = ""
+
+    if not os.path.isfile(self._binary_path):
+      self._binary_path = _find_replay_binary()
+    if not os.path.isfile(self._binary_path):
+      msg = f"replay binary not found: {self._binary_path}"
+      cloudlog.error(msg)
+      self.status.error = msg
+      return False
+
+    # Clear stale Params entries before launching
+    self._clear_params()
+
+    cmd = [
+      self._binary_path,
+      "--headless",
+      "-c", str(max(1, options.cache_segments)),
+    ]
+
+    if route.is_demo:
+      cmd.append("--demo")
+    else:
+      cmd.extend(["-d", route.data_dir, route.route_name])
+
+    # Load all available cameras upfront so UI can switch VisionStreamType instantaneously
+    if options.load_wide_road and (route.has_ecam or route.is_demo):
+      cmd.append("--wide-road")
+    if options.load_cabin and (route.has_dcam or route.is_demo):
+      cmd.append("--cabin")
+    if options.use_qcam or (not route.has_fcam and route.has_qcam and not route.is_demo):
+      cmd.append("--qcam")
+    if options.no_hw_decoder:
+      cmd.append("--no-hw-decoder")
+    if not options.loop:
+      cmd.append("--no-loop")
+
+    cloudlog.info(f"Starting replay: {' '.join(cmd)}")
+    try:
+      # Start in its own session so we can cleanly terminate the process group
+      self._proc = subprocess.Popen(
+        cmd,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        start_new_session=True,
       )
+      self.status.running = True
+      return True
+    except OSError as e:
+      msg = f"Failed to start replay: {e}"
+      cloudlog.error(msg)
+      self.status.error = msg
+      self._proc = None
+      return False
 
-    ref_w = 170
-    self._btn_refresh = rl.Rectangle(rect.x + rect.width - ref_w, rect.y, ref_w, 68)
-    rl.draw_rectangle_rec(self._btn_refresh, ACCENT_BLUE)
-    self._draw_btn_text(font_bold, tr("Refresh"), self._btn_refresh, 30)
+  def stop(self) -> None:
+    """Gracefully stop tools/replay and guarantee VisionIpcServer cleanup."""
+    if self._proc is not None:
+      self._send_cmd({"cmd": "quit"})
+      proc = self._proc
+      self._proc = None
+      if proc.poll() is None:
+        try:
+          os.killpg(proc.pid, signal.SIGTERM)
+        except OSError:
+          pass
+        try:
+          proc.wait(timeout=2.0)
+        except subprocess.TimeoutExpired:
+          cloudlog.warning("replay did not exit on SIGTERM; sending SIGKILL")
+          try:
+            os.killpg(proc.pid, signal.SIGKILL)
+          except OSError:
+            pass
+          try:
+            proc.wait(timeout=1.0)
+          except subprocess.TimeoutExpired:
+            pass
+      if proc.stderr is not None:
+        try:
+          proc.stderr.close()
+        except OSError:
+          pass
 
-    # Toggle pills row
-    pill_y = rect.y + 84
-    pill_h = 62
-    gap = 16
-    px = rect.x
+    self._clear_params()
+    self._last_status_raw = ""
+    self.status.running = False
+    self.status.connected = False
 
-    pills = (
-      ("wide", "Wide", self._options.load_wide_road, 145),
-      ("cabin", "Cabin", self._options.load_cabin, 150),
-      ("qcam", "QCam", self._options.use_qcam, 150),
-      ("sw", "SW Decode", self._options.no_hw_decoder, 210),
-    )
-    for key, label, enabled, w in pills:
-      r = rl.Rectangle(px, pill_y, w, pill_h)
-      rl.draw_rectangle_rec(r, TOGGLE_ON if enabled else TOGGLE_OFF)
-      self._draw_btn_text(font_norm, label, r, 28)
-      if key == "wide":
-        self._btn_wide = r
-      elif key == "cabin":
-        self._btn_cabin = r
-      elif key == "qcam":
-        self._btn_qcam = r
-      elif key == "sw":
-        self._btn_sw = r
-      px += w + gap
+  def poll(self) -> None:
+    """Non-blocking poll called once per UI render frame."""
+    if self._proc is None:
+      return
 
-    # Update list bounds and process input before drawing so scroll feels immediate
-    list_y = pill_y + pill_h + 24
-    list_h = max(100.0, rect.height - (list_y - rect.y))
-    self._list_rect = rl.Rectangle(rect.x, list_y, rect.width, list_h)
+    rc = self._proc.poll()
+    if rc is not None:
+      err_text = ""
+      if rc != 0 and self._proc.stderr is not None:
+        try:
+          err_text = self._proc.stderr.read().decode("utf-8", errors="replace").strip()[-240:]
+        except OSError:
+          pass
+      self.status.running = False
+      self.status.connected = False
+      if rc != 0 and not self.status.error:
+        self.status.error = err_text or f"replay exited with code {rc}"
+      self._proc = None
+      return
 
-    step = CARD_HEIGHT + CARD_SPACING
-    total_h = len(self._items) * step
-    self._max_scroll_y = max(0.0, total_h - list_h)
-    self._poll_touch()
+    # Read latest JSON status snapshot written by tools/replay into Params
+    raw = self._params.get(REPLAY_STATUS_PARAM, encoding="utf8")
+    if raw and raw != self._last_status_raw:
+      self._last_status_raw = raw
+      self._handle_status_json(raw)
 
-    # Draw only the visible slice of cards inside scissor rect
-    mouse = rl.get_mouse_position()
-    is_down = rl.is_mouse_button_down(rl.MouseButton.MOUSE_BUTTON_LEFT)
-    play_lbl = tr("Play")
+  def pause(self, paused: bool) -> None:
+    self._send_cmd({"cmd": "pause" if paused else "resume"})
 
-    first_idx = max(0, int(self._scroll_y // step))
-    last_idx = min(len(self._items), int((self._scroll_y + list_h) // step) + 2)
+  def toggle_pause(self) -> None:
+    self._send_cmd({"cmd": "toggle_pause"})
 
-    rl.begin_scissor_mode(int(self._list_rect.x), int(self._list_rect.y), int(self._list_rect.width), int(self._list_rect.height))
-    for i in range(first_idx, last_idx):
-      item = self._items[i]
-      y = self._list_rect.y + i * step - self._scroll_y
-      card_rect = rl.Rectangle(self._list_rect.x, y, self._list_rect.width, CARD_HEIGHT)
+  def seek(self, seconds: float) -> None:
+    self._send_cmd({"cmd": "seek", "sec": float(seconds)})
 
-      pressed = is_down and not self._drag_moved and rl.check_collision_point_rec(mouse, card_rect) and rl.check_collision_point_rec(mouse, self._list_rect)
-      rl.draw_rectangle_rec(card_rect, CARD_BG_PRESSED if pressed else CARD_BG)
-      rl.draw_rectangle_lines_ex(card_rect, 2, CARD_BORDER)
+  def seek_relative(self, delta_seconds: float) -> None:
+    self._send_cmd({"cmd": "seek_rel", "sec": float(delta_seconds)})
 
-      rl.draw_text_ex(font_bold, item.title, rl.Vector2(card_rect.x + 28, card_rect.y + 20), 38 * FONT_SCALE, 0, rl.WHITE)
-      rl.draw_text_ex(font_norm, item.subtitle, rl.Vector2(card_rect.x + 28, card_rect.y + 74), 28 * FONT_SCALE, 0, TEXT_MUTED)
+  def set_speed(self, speed: float) -> None:
+    self._send_cmd({"cmd": "speed", "value": float(speed)})
 
-      play_rect = rl.Rectangle(card_rect.x + card_rect.width - 166, card_rect.y + 26, 140, 76)
-      rl.draw_rectangle_rec(play_rect, TOGGLE_ON)
-      self._draw_btn_text(font_bold, play_lbl, play_rect, 32)
-    rl.end_scissor_mode()
+  def cycle_speed(self) -> None:
+    cur = self.status.speed
+    next_speed = SPEED_OPTIONS[0]
+    for s in SPEED_OPTIONS:
+      if s > cur + 0.05:
+        next_speed = s
+        break
+    self.set_speed(next_speed)
 
-    # Thin scrollbar indicator when list overflows
-    if self._max_scroll_y > 1.0:
-      bar_h = max(40.0, list_h * (list_h / total_h))
-      bar_y = self._list_rect.y + (self._scroll_y / self._max_scroll_y) * (list_h - bar_h)
-      rl.draw_rectangle_rec(rl.Rectangle(self._list_rect.x + self._list_rect.width - 6, bar_y, 6, bar_h), rl.Color(130, 140, 155, 190))
+  def _clear_params(self) -> None:
+    for key in (REPLAY_CMD_PARAM, REPLAY_STATUS_PARAM):
+      try:
+        self._params.remove(key)
+      except Exception:
+        pass
 
-  @staticmethod
-  def _draw_btn_text(font: rl.Font, text: str, rect: rl.Rectangle, base_size: int) -> None:
-    measured = measure_text_cached(font, text, base_size)
-    tx = rect.x + (rect.width - measured.x) / 2
-    ty = rect.y + (rect.height - measured.y) / 2
-    rl.draw_text_ex(font, text, rl.Vector2(tx, ty), base_size * FONT_SCALE, 0, rl.WHITE)
+  def _send_cmd(self, payload: dict) -> bool:
+    try:
+      self._params.put(REPLAY_CMD_PARAM, json.dumps(payload))
+      return True
+    except Exception as e:
+      cloudlog.warning(f"Failed to send replay command: {e}")
+      return False
+
+  def _handle_status_json(self, raw: str) -> None:
+    try:
+      msg = json.loads(raw)
+    except json.JSONDecodeError:
+      return
+    if msg.get("type") != "status":
+      return
+    self.status.connected = True
+    self.status.route = str(msg.get("route", self.status.route))
+    self.status.current_sec = float(msg.get("current_sec", self.status.current_sec))
+    self.status.min_sec = float(msg.get("min_sec", self.status.min_sec))
+    self.status.max_sec = float(msg.get("max_sec", self.status.max_sec))
+    self.status.paused = bool(msg.get("paused", self.status.paused))
+    self.status.speed = float(msg.get("speed", self.status.speed))
+    self.status.loop = bool(msg.get("loop", self.status.loop))
