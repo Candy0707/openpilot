@@ -225,7 +225,7 @@ struct LongitudinalPlanSP @0xf35cc4560bbf6ec2 {
   }
 
   struct Target {
-    longitudinalPlanSource @0 :LongitudinalPlanSource;
+    source @0 :LongitudinalPlanSource;
     available @1: Bool;
     enable @2: Bool;
     action @3: Bool;
