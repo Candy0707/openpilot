@@ -207,19 +207,12 @@ class ReplayOverlay:
     self._top_bar = rl.Rectangle(rect.x, rect.y, rect.width, TOP_BAR_HEIGHT)
     rl.draw_rectangle_rec(self._top_bar, BAR_BG)
 
-    badge_rect = rl.Rectangle(rect.x + MARGIN, rect.y + 34, 160, 60)
+    badge_rect = rl.Rectangle(rect.x + MARGIN, rect.y + MARGIN, 160, 60)
     rl.draw_rectangle_rec(badge_rect, BADGE_BG)
     self._draw_centered_text(font_bold, "REPLAY", badge_rect, 30, rl.BLACK)
 
     title = status.route or tr("Loading...")
-    rl.draw_text_ex(
-      font_med,
-      title,
-      rl.Vector2(badge_rect.x + badge_rect.width + 24, rect.y + 42),
-      36 * FONT_SCALE,
-      0,
-      rl.WHITE,
-    )
+    rl.draw_text_ex(font_med, title, rl.Vector2(badge_rect.x + badge_rect.width + 24, rect.y + 42), 36 * FONT_SCALE, 0, rl.WHITE)
 
     exit_w = 210
     self._btn_exit = rl.Rectangle(rect.x + rect.width - MARGIN - exit_w, rect.y + 18, exit_w, 92)
@@ -302,7 +295,7 @@ class ReplayOverlay:
   @staticmethod
   def _draw_centered_text(font: rl.Font, text: str, rect: rl.Rectangle, base_size: int, color: rl.Color) -> None:
     size = base_size * FONT_SCALE
-    measured = measure_text_cached(font, text, base_size)
+    measured = measure_text_cached(font, text, size)
     tx = rect.x + (rect.width - measured.x) / 2
     ty = rect.y + (rect.height - measured.y) / 2
     rl.draw_text_ex(font, text, rl.Vector2(tx, ty), size, 0, color)
