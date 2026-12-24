@@ -55,7 +55,9 @@ DEMO_ROUTE = "5beb9b58bd12b691/0000010a--a51155e496"
 REPLAY_CMD_PATH = "/dev/shm/op_replay_cmd"
 REPLAY_CMD_TMP_PATH = "/dev/shm/op_replay_cmd.tmp"
 REPLAY_STATUS_PATH = "/dev/shm/op_replay_status"
+REPLAY_STATUS_TMP_PATH = "/dev/shm/op_replay_status.tmp"
 REPLAY_LOG_PATH = "/dev/shm/op_replay.log"
+REPLAY_CACHE_DIR = "/data/tmp/replay_cache"
 
 # Services owned by live offroad processes (manager, hardwared, pandad, timed, etc.).
 # Blocking these in tools/replay prevents MultiplePublishersError from killing them!
@@ -340,6 +342,12 @@ class ReplayController:
     try:
       # Start in its own session so we can cleanly terminate the process group
       self._log_file = open(REPLAY_LOG_PATH, "w", encoding="utf-8")
+      # Clean old replay cache and point COMMA_CACHE to /data/tmp/replay_cache (avoids 150MB /tmp ENOSPC)
+      self._clear_cache()
+      os.makedirs(REPLAY_CACHE_DIR, exist_ok=True)
+      child_env = os.environ.copy()
+      child_env["COMMA_CACHE"] = REPLAY_CACHE_DIR
+
       # Launch via thread-safe posix_spawn (no preexec_fn) + execv wrapper so PR_SET_PDEATHSIG
       # is set safely in the single-threaded child and survives execv into tools/replay.
       parent_pid = os.getpid()
@@ -348,6 +356,7 @@ class ReplayController:
         launch_cmd,
         stdout=subprocess.DEVNULL,
         stderr=self._log_file,
+        env=child_env,
         start_new_session=True,
       )
       # Clear any inherited single-core affinity from UI so the Linux scheduler can place
@@ -404,6 +413,10 @@ class ReplayController:
               lf.close()
             except OSError:
               pass
+          # Only remove shared /dev/shm & cache files if no newer replay was started
+          if self._proc is None:
+            self._clear_params()
+            self._clear_cache()
 
       if wait:
         _reap(proc, log_file)
@@ -486,8 +499,23 @@ class ReplayController:
         break
     self.set_speed(next_speed)
 
+  @staticmethod
+  def _clear_cache() -> None:
+    for cache_dir in (REPLAY_CACHE_DIR, "/tmp/comma_download_cache"):
+      try:
+        if os.path.isdir(cache_dir):
+          shutil.rmtree(cache_dir, ignore_errors=True)
+      except OSError:
+        pass
+
   def _clear_params(self) -> None:
-    for path in (REPLAY_CMD_PATH, REPLAY_CMD_TMP_PATH, REPLAY_STATUS_PATH):
+    for path in (
+      REPLAY_CMD_PATH,
+      REPLAY_CMD_TMP_PATH,
+      REPLAY_STATUS_PATH,
+      REPLAY_STATUS_TMP_PATH,
+      REPLAY_LOG_PATH,
+    ):
       try:
         if os.path.exists(path):
           os.unlink(path)
