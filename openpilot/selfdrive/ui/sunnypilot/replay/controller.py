@@ -114,12 +114,12 @@ class ReplayOptions:
   between Road / Wide / Cabin streams instantaneously via VisionIpc
   without restarting tools/replay.
   """
-  load_wide_road: bool = True
-  load_cabin: bool = True
+  load_wide_road: bool = False
+  load_cabin: bool = False
   use_qcam: bool = False
   no_hw_decoder: bool = False
   loop: bool = False
-  cache_segments: int = 3
+  cache_segments: int = 1
 
 
 @dataclass

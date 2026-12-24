@@ -34,15 +34,16 @@ class MainLayout(Widget):
     self._current_mode = MainState.HOME
     self._prev_onroad = False
 
-    # Initialize layouts
+    # Initialize layouts (share one AugmentedRoadView between ONROAD and REPLAY to save RAM/buffers)
     self._home_layout = HomeLayout()
     self._home_body_layout = BodyLayout()
     self._settings_layout = SettingsLayout()
-    self._replay_layout = ReplayLayout() if gui_app.sunnypilot_ui() else None
+    self._onroad_view = AugmentedRoadView()
+    self._replay_layout = ReplayLayout(road_view=self._onroad_view) if gui_app.sunnypilot_ui() else None
     self._layouts: dict[MainState, Widget] = {
       MainState.HOME: self._home_layout,
       MainState.SETTINGS: self._settings_layout,
-      MainState.ONROAD: AugmentedRoadView(),
+      MainState.ONROAD: self._onroad_view,
     }
     if self._replay_layout is not None:
       self._layouts[MainState.REPLAY] = self._replay_layout

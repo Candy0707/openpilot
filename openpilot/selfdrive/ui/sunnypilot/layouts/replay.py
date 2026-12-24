@@ -24,11 +24,10 @@ from openpilot.system.ui.widgets import Widget
 class ReplayLayout(Widget):
   """Hosts AugmentedRoadView + ReplayOverlay + ReplayController cleanly isolated from real ONROAD."""
 
-  def __init__(self):
+  def __init__(self, road_view: AugmentedRoadView | None = None):
     super().__init__()
     self._controller = ReplayController()
-    self._road_view = AugmentedRoadView()
-    self._road_view.set_replay_mode(True)
+    self._road_view = road_view if road_view is not None else AugmentedRoadView()
     self._overlay = ReplayOverlay()
     self._on_exit_callback: Callable[[], None] | None = None
 
@@ -50,8 +49,9 @@ class ReplayLayout(Widget):
 
   def start_replay(self, route: ReplayRouteInfo, options: ReplayOptions) -> bool:
     ui_state.replay_active = True
+    self._road_view.set_replay_mode(True)
     self._overlay.show()
-    # Start from road stream; user can cycle loaded streams via overlay
+    # Start from road stream; user can cycle loaded streams via overlay if enabled
     self._road_view.switch_stream(VisionStreamType.VISION_STREAM_NARROW_ROAD)
     ok = self._controller.start(route, options)
     if not ok:
@@ -63,6 +63,7 @@ class ReplayLayout(Widget):
     if self._controller.is_running or ui_state.replay_active:
       self._controller.stop()
       ui_state.replay_active = False
+      self._road_view.set_replay_mode(False)
 
   def _handle_exit(self) -> None:
     self.stop_replay()

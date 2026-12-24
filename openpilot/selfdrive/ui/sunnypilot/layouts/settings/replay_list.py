@@ -29,8 +29,22 @@ from openpilot.system.ui.widgets.scroller_tici import Scroller
 
 
 
-def _get_display_tz() -> datetime.tzinfo | None:
-  """Resolve device display timezone from TZ env, /data/params/d/TimeZone, or system localtime."""
+GMT_OFFSET_FILE = "/data/media/0/.replay_gmt_offset"
+GMT_MIN_OFFSET = -12
+GMT_MAX_OFFSET = 14
+
+
+def _load_gmt_offset() -> int:
+  """Load saved integer GMT offset (hours), or fall back to OS/system timezone offset."""
+  try:
+    if os.path.isfile(GMT_OFFSET_FILE):
+      with open(GMT_OFFSET_FILE, "r", encoding="utf-8") as f:
+        val = int(f.read().strip())
+      return max(GMT_MIN_OFFSET, min(GMT_MAX_OFFSET, val))
+  except (OSError, ValueError):
+    pass
+
+  # Fallback to TZ env / openpilot TimeZone param / /etc/localtime
   tz_candidates: list[str] = []
   env_tz = os.environ.get("TZ", "").strip()
   if env_tz:
@@ -44,7 +58,6 @@ def _get_display_tz() -> datetime.tzinfo | None:
           tz_candidates.append(val)
     except OSError:
       pass
-  # Check /etc/localtime symlink target (e.g. /usr/share/zoneinfo/Asia/Taipei)
   try:
     if os.path.islink("/etc/localtime"):
       target = os.path.realpath("/etc/localtime")
@@ -55,11 +68,35 @@ def _get_display_tz() -> datetime.tzinfo | None:
     pass
   for tz_name in tz_candidates:
     try:
-      return ZoneInfo(tz_name)
+      off = datetime.datetime.now(ZoneInfo(tz_name)).utcoffset()
+      if off is not None:
+        return max(GMT_MIN_OFFSET, min(GMT_MAX_OFFSET, round(off.total_seconds() / 3600)))
     except Exception:
       continue
-  return datetime.datetime.now().astimezone().tzinfo
+  try:
+    off = datetime.datetime.now().astimezone().utcoffset()
+    if off is not None:
+      return max(GMT_MIN_OFFSET, min(GMT_MAX_OFFSET, round(off.total_seconds() / 3600)))
+  except Exception:
+    pass
+  return 0
 
+
+def _save_gmt_offset(offset_hours: int) -> None:
+  try:
+    with open(GMT_OFFSET_FILE, "w", encoding="utf-8") as f:
+      f.write(f"{int(offset_hours)}\n")
+  except OSError as e:
+    cloudlog.warning(f"Failed to save GMT offset: {e}")
+
+
+def _gmt_tz(offset_hours: int) -> datetime.timezone:
+  return datetime.timezone(datetime.timedelta(hours=int(offset_hours)))
+
+
+def _format_gmt_label(offset_hours: int) -> str:
+  sign = "+" if offset_hours >= 0 else ""
+  return f"GMT{sign}{offset_hours}"
 
 CARD_BG = rl.Color(28, 30, 36, 255)
 CARD_BG_PRESSED = rl.Color(48, 54, 68, 255)
@@ -81,6 +118,7 @@ class _RouteCard(Widget):
     on_play: Callable[[ReplayRouteInfo], None],
     on_delete: Callable[[ReplayRouteInfo], None],
     list_bounds_fn: Callable[[], rl.Rectangle],
+    gmt_offset: int = 0,
   ):
     super().__init__()
     self.route = route
@@ -99,10 +137,21 @@ class _RouteCard(Widget):
       self._subtitle = tr("Stream comma demo route (requires Wi-Fi)")
     else:
       self._title = route.route_name
-      tz = _get_display_tz()
-      dt_str = datetime.datetime.fromtimestamp(route.latest_mtime, tz=datetime.UTC).astimezone(tz).strftime("%Y-%m-%d %H:%M") if route.latest_mtime else ""
-      mins = max(1, route.duration_approx_sec // 60)
-      self._subtitle = f"{dt_str}  •  {route.segment_count} seg (~{mins}m)  •  {route.camera_badges}"
+      self.update_gmt_offset(gmt_offset)
+
+  def update_gmt_offset(self, gmt_offset: int) -> None:
+    if self.route.is_demo:
+      return
+    tz = _gmt_tz(gmt_offset)
+    dt_str = (
+      datetime.datetime.fromtimestamp(self.route.latest_mtime, tz=datetime.UTC)
+      .astimezone(tz)
+      .strftime("%Y-%m-%d %H:%M")
+      if self.route.latest_mtime
+      else ""
+    )
+    mins = max(1, self.route.duration_approx_sec // 60)
+    self._subtitle = f"{dt_str}  •  {self.route.segment_count} seg (~{mins}m)  •  {self.route.camera_badges}"
 
   def set_parent_rect(self, parent_rect: rl.Rectangle) -> None:
     super().set_parent_rect(parent_rect)
@@ -193,6 +242,10 @@ class ReplayListLayout(Widget):
     self._btn_cabin = rl.Rectangle(0, 0, 0, 0)
     self._btn_qcam = rl.Rectangle(0, 0, 0, 0)
     self._btn_sw = rl.Rectangle(0, 0, 0, 0)
+    self._gmt_offset: int = _load_gmt_offset()
+    self._cards: list[_RouteCard] = []
+    self._btn_gmt_minus = rl.Rectangle(0, 0, 0, 0)
+    self._btn_gmt_plus = rl.Rectangle(0, 0, 0, 0)
     self._list_rect = rl.Rectangle(0, 0, 0, 0)
 
   def set_start_callback(self, callback: Callable[[ReplayRouteInfo, ReplayOptions], None]) -> None:
@@ -205,11 +258,18 @@ class ReplayListLayout(Widget):
 
   def refresh_routes(self) -> None:
     self._routes = scan_local_routes()
+    self._cards = []
     self._scroller = Scroller([], spacing=16, line_separator=False, pad_end=True)
     for route in self._routes:
-      self._scroller.add_widget(
-        _RouteCard(route, self._handle_select_route, self._handle_delete_route, lambda: self._list_rect)
+      card = _RouteCard(
+        route,
+        self._handle_select_route,
+        self._handle_delete_route,
+        lambda: self._list_rect,
+        gmt_offset=self._gmt_offset,
       )
+      self._cards.append(card)
+      self._scroller.add_widget(card)
 
     demo = ReplayRouteInfo(
       route_name=DEMO_ROUTE,
@@ -263,6 +323,20 @@ class ReplayListLayout(Widget):
       self._options.use_qcam = not self._options.use_qcam
     elif rl.check_collision_point_rec(pt, self._btn_sw):
       self._options.no_hw_decoder = not self._options.no_hw_decoder
+    elif rl.check_collision_point_rec(pt, self._btn_gmt_minus):
+      self._adjust_gmt_offset(-1)
+    elif rl.check_collision_point_rec(pt, self._btn_gmt_plus):
+      self._adjust_gmt_offset(1)
+
+  def _adjust_gmt_offset(self, delta: int) -> None:
+    new_offset = max(GMT_MIN_OFFSET, min(GMT_MAX_OFFSET, self._gmt_offset + delta))
+    if new_offset == self._gmt_offset:
+      return
+    self._gmt_offset = new_offset
+    _save_gmt_offset(new_offset)
+    for card in self._cards:
+      card.update_gmt_offset(new_offset)
+    self._status_msg = _format_gmt_label(new_offset)
 
   def _render(self, rect: rl.Rectangle) -> None:
     if self._pending_refresh:
@@ -316,6 +390,26 @@ class ReplayListLayout(Widget):
       elif key == "sw":
         self._btn_sw = r
       px += w + gap
+
+    # Right-aligned GMT +/- timezone adjustment controls
+    gmt_btn_w = 68
+    gmt_lbl_w = 136
+    gmt_gap = 8
+    plus_x = rect.x + rect.width - gmt_btn_w
+    lbl_x = plus_x - gmt_gap - gmt_lbl_w
+    minus_x = lbl_x - gmt_gap - gmt_btn_w
+
+    self._btn_gmt_minus = rl.Rectangle(minus_x, pill_y, gmt_btn_w, pill_h)
+    self._btn_gmt_plus = rl.Rectangle(plus_x, pill_y, gmt_btn_w, pill_h)
+    gmt_lbl_rect = rl.Rectangle(lbl_x, pill_y, gmt_lbl_w, pill_h)
+
+    rl.draw_rectangle_rec(self._btn_gmt_minus, TOGGLE_OFF)
+    rl.draw_rectangle_rec(gmt_lbl_rect, CARD_BG)
+    rl.draw_rectangle_lines_ex(gmt_lbl_rect, 2, CARD_BORDER)
+    rl.draw_rectangle_rec(self._btn_gmt_plus, TOGGLE_OFF)
+    self._draw_btn_text(font_bold, "-", self._btn_gmt_minus, 36)
+    self._draw_btn_text(font_bold, _format_gmt_label(self._gmt_offset), gmt_lbl_rect, 28)
+    self._draw_btn_text(font_bold, "+", self._btn_gmt_plus, 36)
 
     # Route list scroller
     list_y = pill_y + pill_h + 24
