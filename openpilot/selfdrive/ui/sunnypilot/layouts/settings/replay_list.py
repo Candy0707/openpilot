@@ -241,10 +241,6 @@ class ReplayListLayout(Widget):
     self._scanning: bool = False
     self._scanned_routes: list[ReplayRouteInfo] | None = None
     self._btn_refresh = rl.Rectangle(0, 0, 0, 0)
-    self._btn_wide = rl.Rectangle(0, 0, 0, 0)
-    self._btn_cabin = rl.Rectangle(0, 0, 0, 0)
-    self._btn_qcam = rl.Rectangle(0, 0, 0, 0)
-    self._btn_sw = rl.Rectangle(0, 0, 0, 0)
     self._gmt_offset: int = _load_gmt_offset()
     self._cards: list[_RouteCard] = []
     self._btn_gmt_minus = rl.Rectangle(0, 0, 0, 0)
@@ -338,14 +334,7 @@ class ReplayListLayout(Widget):
     if rl.check_collision_point_rec(pt, self._btn_refresh):
       self.refresh_routes()
       self._status_msg = f"Refreshed ({len(self._routes)})"
-    elif rl.check_collision_point_rec(pt, self._btn_wide):
-      self._options.load_wide_road = not self._options.load_wide_road
-    elif rl.check_collision_point_rec(pt, self._btn_cabin):
-      self._options.load_cabin = not self._options.load_cabin
-    elif rl.check_collision_point_rec(pt, self._btn_qcam):
-      self._options.use_qcam = not self._options.use_qcam
-    elif rl.check_collision_point_rec(pt, self._btn_sw):
-      self._options.no_hw_decoder = not self._options.no_hw_decoder
+
     elif rl.check_collision_point_rec(pt, self._btn_gmt_minus):
       self._adjust_gmt_offset(-1)
     elif rl.check_collision_point_rec(pt, self._btn_gmt_plus):
@@ -388,47 +377,22 @@ class ReplayListLayout(Widget):
       )
 
     ref_w = 170
-    self._btn_refresh = rl.Rectangle(rect.x + rect.width - ref_w, rect.y, ref_w, 68)
+    header_h = 68
+    self._btn_refresh = rl.Rectangle(rect.x + rect.width - ref_w, rect.y, ref_w, header_h)
     rl.draw_rectangle_rec(self._btn_refresh, ACCENT_BLUE)
     self._draw_btn_text(font_bold, tr("Refresh"), self._btn_refresh, 30)
 
-    # Toggle pills row
-    pill_y = rect.y + 84
-    pill_h = 62
-    gap = 16
-    px = rect.x
-
-    pills = (
-      ("wide", "Wide", self._options.load_wide_road, 145),
-      ("cabin", "Cabin", self._options.load_cabin, 150),
-      ("qcam", "QCam", self._options.use_qcam, 150),
-      ("sw", "SW Decode", self._options.no_hw_decoder, 210),
-    )
-    for key, label, enabled, w in pills:
-      r = rl.Rectangle(px, pill_y, w, pill_h)
-      rl.draw_rectangle_rec(r, TOGGLE_ON if enabled else TOGGLE_OFF)
-      self._draw_btn_text(font_norm, label, r, 28)
-      if key == "wide":
-        self._btn_wide = r
-      elif key == "cabin":
-        self._btn_cabin = r
-      elif key == "qcam":
-        self._btn_qcam = r
-      elif key == "sw":
-        self._btn_sw = r
-      px += w + gap
-
-    # Right-aligned GMT +/- timezone adjustment controls
+    # GMT +/- timezone controls placed cleanly to the left of Refresh
     gmt_btn_w = 68
     gmt_lbl_w = 136
     gmt_gap = 8
-    plus_x = rect.x + rect.width - gmt_btn_w
+    plus_x = self._btn_refresh.x - 20 - gmt_btn_w
     lbl_x = plus_x - gmt_gap - gmt_lbl_w
     minus_x = lbl_x - gmt_gap - gmt_btn_w
 
-    self._btn_gmt_minus = rl.Rectangle(minus_x, pill_y, gmt_btn_w, pill_h)
-    self._btn_gmt_plus = rl.Rectangle(plus_x, pill_y, gmt_btn_w, pill_h)
-    gmt_lbl_rect = rl.Rectangle(lbl_x, pill_y, gmt_lbl_w, pill_h)
+    self._btn_gmt_minus = rl.Rectangle(minus_x, rect.y, gmt_btn_w, header_h)
+    self._btn_gmt_plus = rl.Rectangle(plus_x, rect.y, gmt_btn_w, header_h)
+    gmt_lbl_rect = rl.Rectangle(lbl_x, rect.y, gmt_lbl_w, header_h)
 
     rl.draw_rectangle_rec(self._btn_gmt_minus, TOGGLE_OFF)
     rl.draw_rectangle_rec(gmt_lbl_rect, CARD_BG)
@@ -438,8 +402,8 @@ class ReplayListLayout(Widget):
     self._draw_btn_text(font_bold, _format_gmt_label(self._gmt_offset), gmt_lbl_rect, 28)
     self._draw_btn_text(font_bold, "+", self._btn_gmt_plus, 36)
 
+    list_y = rect.y + header_h + 24
     # Route list scroller
-    list_y = pill_y + pill_h + 24
     self._list_rect = rl.Rectangle(rect.x, list_y, rect.width, max(100.0, rect.height - (list_y - rect.y)))
     self._scroller.render(self._list_rect)
 
