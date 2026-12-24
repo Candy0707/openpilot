@@ -40,6 +40,7 @@ DEMO_ROUTE = "5beb9b58bd12b691/0000010a--a51155e496"
 REPLAY_CMD_PATH = "/dev/shm/op_replay_cmd"
 REPLAY_CMD_TMP_PATH = "/dev/shm/op_replay_cmd.tmp"
 REPLAY_STATUS_PATH = "/dev/shm/op_replay_status"
+REPLAY_LOG_PATH = "/dev/shm/op_replay.log"
 
 # Services owned by live offroad processes (manager, hardwared, pandad, timed, etc.).
 # Blocking these in tools/replay prevents MultiplePublishersError from killing them!
@@ -264,6 +265,7 @@ class ReplayController:
   def __init__(self, binary_path: str = REPLAY_BINARY):
     self._binary_path = binary_path
     self._proc: subprocess.Popen[bytes] | None = None
+    self._log_file = None
     self._last_status_raw = ""
     self.status = ReplayStatus()
     self.active_options = ReplayOptions()
@@ -319,10 +321,11 @@ class ReplayController:
     cloudlog.info(f"Starting replay: {' '.join(cmd)}")
     try:
       # Start in its own session so we can cleanly terminate the process group
+      self._log_file = open(REPLAY_LOG_PATH, "w", encoding="utf-8")
       self._proc = subprocess.Popen(
         cmd,
         stdout=subprocess.DEVNULL,
-        stderr=subprocess.PIPE,
+        stderr=self._log_file,
         start_new_session=True,
       )
       self.status.running = True
@@ -357,11 +360,12 @@ class ReplayController:
             proc.wait(timeout=1.0)
           except subprocess.TimeoutExpired:
             pass
-      if proc.stderr is not None:
+      if self._log_file is not None:
         try:
-          proc.stderr.close()
+          self._log_file.close()
         except OSError:
           pass
+        self._log_file = None
 
     self._clear_params()
     self._last_status_raw = ""
@@ -376,9 +380,16 @@ class ReplayController:
     rc = self._proc.poll()
     if rc is not None:
       err_text = ""
-      if rc != 0 and self._proc.stderr is not None:
+      if self._log_file is not None:
         try:
-          err_text = self._proc.stderr.read().decode("utf-8", errors="replace").strip()[-240:]
+          self._log_file.close()
+        except OSError:
+          pass
+        self._log_file = None
+      if rc != 0 and os.path.isfile(REPLAY_LOG_PATH):
+        try:
+          with open(REPLAY_LOG_PATH, "r", encoding="utf-8", errors="replace") as lf:
+            err_text = lf.read().strip()[-240:]
         except OSError:
           pass
       self.status.running = False

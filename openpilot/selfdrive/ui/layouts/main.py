@@ -98,6 +98,10 @@ class MainLayout(Widget):
       self._set_mode_for_state()
 
   def _set_mode_for_state(self):
+    # Keep Replay screen open on interactive timeout while replay is active
+    if self._current_mode == MainState.REPLAY and ui_state.replay_active:
+      return
+
     # Don't go onroad if body, home is onroad
     if ui_state.is_body:
       self._set_current_layout(MainState.HOME)
