@@ -6,7 +6,9 @@ from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.lib.application import gui_app, FontWeight
 from openpilot.system.ui.lib.polygon import draw_polygon
 from openpilot.system.ui.lib.text_measure import measure_text_cached
+from openpilot.system.ui.lib.multilang import tr
 from openpilot.system.ui.widgets import Widget
+
 
 ROAD_PATH_HALF_WIDTH = 0.22  # m（道路中心線條半寬，避免遮蔽 modelV2 主路徑）
 ROAD_PATH_COLOR = rl.Color(0, 195, 255, 170)
@@ -44,6 +46,10 @@ class OSM_Map_Renderer(Widget):
     self._cam_valid = False
     self._cam_dist = 0.0
     self._cam_speed_limit = 0.0
+
+    self._vd_valid = False
+    self._vd_dist = 0.0
+    self._vd_speed = 0.0
 
   def map_to_screen(self, dRel: float, yRel: float, z: float = 0.0):
     try:
@@ -110,6 +116,12 @@ class OSM_Map_Renderer(Widget):
     self._cam_dist = float(sc.distance)
     self._cam_speed_limit = float(sc.speedLimit)
 
+    vd = live_map.vdAhead
+    self._vd_valid = bool(vd.valid)
+    self._vd_dist = float(vd.distance)
+    self._vd_speed = float(vd.speedMps)
+
+
   @staticmethod
   def _scale_for_distance(dist_m: float) -> float:
     return float(np.interp(dist_m, [0, 500], [2.0, 0.1]))
@@ -139,14 +151,54 @@ class OSM_Map_Renderer(Widget):
     rl.draw_text_ex(self._font_bold, text, rl.Vector2(cx - ts.x / 2.0, cy - ts.y / 2.0), font_size, 0, SIGN_BLACK)
     self._draw_distance_tag(cx + radius + 6.0 * scale, cy + radius + 4.0 * scale, dist_m, scale)
 
+  def _draw_vd_card(self,rect: rl.Rectangle, speed: str, dist_m: float):
+    # 1. 定義固定尺寸與卡片位置
+    card_width = 200   # 固定卡片寬度（可依 UI 比例調整）
+    card_height = 204  # 固定卡片高度（可依 UI 比例調整）
+
+    # 水平置中於畫面 rect，Y 軸定位在目前速度下方
+    card_x = rect.x + 40 + (200 - card_width) // 2
+    card_y = rect.y + 280
+    bg_rect = rl.Rectangle(card_x, card_y, card_width, card_height)
+
+    rl.draw_rectangle_rounded(bg_rect, 0.35, 10, rl.Color(0, 0, 0, 166))
+    rl.draw_rectangle_rounded_lines_ex(bg_rect, 0.35, 10, 6, rl.Color(255, 255, 255, 75))
+
+    text_max = tr("MAX")
+    text_max_width = measure_text_cached(self._font_semi_bold, text_max, 60).x
+    rl.draw_text_ex(self._font_semi_bold, text_max,
+                    rl.Vector2(bg_rect.x + (bg_rect.width - text_max_width) / 2, bg_rect.y),
+                    60, 0, rl.Color(255, 255, 255, 255))
+
+    text_speed = tr(f'{round(speed)}')
+    text_speed_measure = measure_text_cached(self._font_bold, text_speed, 80)
+    text_speed_width = text_speed_measure.x
+    text_speed_height = text_speed_measure.y
+    rl.draw_text_ex(self._font_bold, text_speed,
+                    rl.Vector2(bg_rect.x + (bg_rect.width - text_speed_width) / 2, bg_rect.y + 10 + (bg_rect.height - text_speed_height) / 2),
+                    80, 0, rl.Color(255, 255, 255, 255))
+
+    text_dist = tr(f'{round(dist_m)}m')
+    text_dist_measure = measure_text_cached(self._font_semi_bold, text_dist, 40)
+    text_dist_width = text_dist_measure.x
+    text_dist_height = text_dist_measure.y
+    rl.draw_text_ex(self._font_semi_bold, text_dist,
+                    rl.Vector2(bg_rect.x - 10 + (bg_rect.width - text_dist_width), bg_rect.y + bg_rect.height - text_dist_height),
+                    40, 0, rl.Color(255, 255, 255, 255))
+
+
   def _render(self, rect: rl.Rectangle) -> None:
     if not self._has_data or not ui_state.received_since_started("extrinsicsCalibration"):
       return
 
-    # 1. 先繪製道路線條（最底層）
+    # 繪製VD動態車速
+    if self._vd_valid:
+      self._draw_vd_card(rect, self._vd_speed, self._vd_dist)
+
+    # 繪製道路線條（最底層）
     self._road_path_render(rect)
 
-    # 2. 依距離由遠到近繪製路標圖示，近處優先覆蓋遠處
+    # 依距離由遠到近繪製路標圖示，近處優先覆蓋遠處
     markers = []
     if self._cam_valid:
       markers.append((self._cam_dist, self._speed_camera_render))
