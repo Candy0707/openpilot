@@ -68,6 +68,10 @@ msgstr "五指"
 msgid "5G"
 msgstr "5G"
 
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/connect_phone.py
+msgid "8 phones already connected"
+msgstr "已有 8 支手機連線"
+
 #: openpilot/selfdrive/ui/layouts/settings/device.py
 msgid "<br><br>Steering lag calibration is complete."
 msgstr "<br><br>轉向延遲校正完成。"
@@ -95,6 +99,10 @@ msgstr "新增"
 #: selfdrive/selfdrived/events.py
 msgid "AEB: Risk of Collision"
 msgstr "AEB：碰撞風險"
+
+#: openpilot/selfdrive/ui/sunnypilot/onroad/osm_map_ui/osm_map.py
+msgid "AHEAD {} {}"
+msgstr "前方 {} {}"
 
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/trips.py
 msgid "ALL TIME"
@@ -182,9 +190,17 @@ msgstr "全部"
 msgid "All states (~6.0 GB)"
 msgstr "所有州（約 6.0 GB）"
 
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/connect_phone.py
+msgid "Allow"
+msgstr "允許"
+
 #: openpilot/selfdrive/ui/mici/layouts/settings/network/network_layout.py
 msgid "Allow cellular data roaming."
 msgstr "允許行動數據漫遊。"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/bluetooth.py
+msgid "Allow phones to connect to this device over Bluetooth."
+msgstr "允許手機透過藍牙連線至此裝置"
 
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/vehicle/brands/tesla.py
 msgid "Allows the driver to provide limited steering input while openpilot is engaged."
@@ -378,6 +394,19 @@ msgstr "阻擋變換車道：路緣偵測"
 msgid "Blocks the lane change if the model sees a road edge on your signaled side."
 msgstr "若模型在方向燈所指的一側偵測到路緣，將阻擋變換車道。"
 
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/bluetooth.py
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/settings.py
+msgid "Bluetooth"
+msgstr "藍芽"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/connect_phone.py
+msgid "Bluetooth did not start"
+msgstr "藍牙未啟動"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/connect_phone.py
+msgid "Bluetooth is off. Turn Bluetooth on to connect a phone."
+msgstr "藍牙已關閉。請開啟藍牙以連接手機。"
+
 #: selfdrive/selfdrived/events.py
 msgid "Bookmark Saved"
 msgstr "已收藏"
@@ -461,6 +490,7 @@ msgstr "相機幀率低：請重新啟動設備"
 msgid "Camera Malfunction: Reboot Your Device"
 msgstr "相機故障：請重新啟動設備"
 
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/bluetooth.py
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
 #: openpilot/system/ui/widgets/confirm_dialog.py
 #: openpilot/system/ui/widgets/keyboard.py
@@ -530,6 +560,10 @@ msgstr "切換車道"
 msgid "Changing this setting will restart sunnypilot if the car is powered on."
 msgstr "若車輛通電，變更此設定將重新啟動 sunnypilot。"
 
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/connect_phone.py
+msgid "Check that both screens show the same code, then tap Allow"
+msgstr "確認兩個螢幕顯示相同的代碼，然後點選「允許」"
+
 #: openpilot/selfdrive/ui/mici/layouts/onboarding.py
 msgid "Check the lane is clear. Once started, sunnypilot won't stop for other cars."
 msgstr "請確認車道淨空。一旦啟動，sunnypilot 不會為了其他車輛而停止。"
@@ -562,6 +596,14 @@ msgstr "點選「贊助」按鈕以查看詳細資訊"
 msgid "Close"
 msgstr "關閉"
 
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/connect_phone.py
+msgid ""
+"Code {}\n"
+"Is the same code on your phone?"
+msgstr ""
+"Code {}\n"
+"你的手機上有相同的代碼嗎？"
+
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/vehicle/platform_selector.py
 msgid "Colors represent vehicle fingerprint status:"
 msgstr "顏色代表車輛指紋辨識狀態："
@@ -579,13 +621,29 @@ msgstr "綜合：使用結合車輛與 OpenStreetMaps 的速限資料"
 msgid "Confirm"
 msgstr "確認"
 
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/replay_list.py
+msgid "Confirm?"
+msgstr "確認？"
+
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Congratulations! You have completed openpilot training."
 msgstr "恭喜！您已完成 openpilot 訓練"
 
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/connect_phone.py
+msgid "Connect a phone to {}"
+msgstr "將手機連接至 {}"
+
 #: openpilot/selfdrive/ui/mici/layouts/settings/firehose.py
 msgid "Connect it to a good USB-C adapter and Wi-Fi."
 msgstr "請接上品質良好的 USB-C 電源與 Wi-Fi。"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/bluetooth.py
+msgid "Connect phone"
+msgstr "連接手機"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/connect_phone.py
+msgid "Connecting phone"
+msgstr "正在連接手機"
 
 #: selfdrive/selfdrived/events.py
 msgid "Contact comma.ai/support"
@@ -723,6 +781,18 @@ msgstr "預設設定：裝置將正常啟動/喚醒，並準備好投入使用�
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/steering.py
 msgid "Delay before lateral control resumes after the turn signal ends."
 msgstr "方向燈關閉後，恢復橫向控制前的延遲時間。"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/replay_list.py
+msgid "Delete"
+msgstr "刪除"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/replay_list.py
+msgid "Demo Route"
+msgstr "示範路段"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/connect_phone.py
+msgid "Deny"
+msgstr "拒絕"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Determine a path to drive."
@@ -1141,6 +1211,10 @@ msgstr "錯誤：下載無效，請重試。"
 msgid "Excessive Actuation"
 msgstr "過度驅動"
 
+#: openpilot/selfdrive/ui/sunnypilot/onroad/replay_overlay.py
+msgid "Exit"
+msgstr "離開"
+
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/device.py
 msgid "Exit Always Offroad"
 msgstr "離開 保持 Offroad"
@@ -1169,6 +1243,10 @@ msgstr "無法取得可用的分支。請確認已連上網路後再試一次。
 #: selfdrive/selfdrived/events.py
 msgid "Fan Malfunction"
 msgstr "風扇故障"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/osm.py
+msgid "File Name {}"
+msgstr "檔案名稱 {}"
 
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/vehicle/platform_selector.py
 msgid "Fingerprinted automatically"
@@ -1503,6 +1581,18 @@ msgstr "即時學習轉向延遲"
 msgid "Live Steer Delay:"
 msgstr "即時轉向延遲："
 
+#: openpilot/selfdrive/ui/sunnypilot/onroad/replay_overlay.py
+msgid "Loading route..."
+msgstr "載入路段..."
+
+#: openpilot/selfdrive/ui/sunnypilot/onroad/replay_overlay.py
+msgid "Loading..."
+msgstr "載入..."
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/replay_list.py
+msgid "Local Routes"
+msgstr "本地路段清單"
+
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/cruise.py
 msgid "Long Press Increment"
 msgstr "長按增量"
@@ -1532,6 +1622,7 @@ msgstr "MADS 螢幕啟動方式"
 #: openpilot/selfdrive/ui/mici/onroad/hud_renderer.py
 #: openpilot/selfdrive/ui/onroad/hud_renderer.py
 #: openpilot/selfdrive/ui/sunnypilot/onroad/hud_renderer.py
+#: openpilot/selfdrive/ui/sunnypilot/onroad/osm_map_ui/osm_map.py
 msgid "MAX"
 msgstr "最大"
 
@@ -1742,6 +1833,7 @@ msgstr "關閉"
 msgid "OFFLINE"
 msgstr "離線"
 
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/connect_phone.py
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/sunnylink.py
 #: openpilot/system/ui/widgets/confirm_dialog.py
 #: openpilot/system/ui/widgets/html_render.py
@@ -1821,6 +1913,10 @@ msgstr "Onroad 允許上傳"
 msgid "Open"
 msgstr "開啟"
 
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/connect_phone.py
+msgid "Open the sunnylink app and tap Connect phone"
+msgstr "開啟 Sunnylink App，並點選「連接手機」"
+
 #: selfdrive/selfdrived/events.py
 msgid "Out of Storage"
 msgstr "儲存空間不足"
@@ -1888,6 +1984,7 @@ msgid "Parking Brake Engaged"
 msgstr "駐車煞車(手煞車)未解除"
 
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/steering_sub_layouts/mads_settings.py
+#: openpilot/selfdrive/ui/sunnypilot/onroad/replay_overlay.py
 msgid "Pause"
 msgstr "暫停"
 
@@ -1920,6 +2017,35 @@ msgstr "百分比：增加百分比偏移值 [速限 + (偏移值 % 速限)]"
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Perform Lane Change"
 msgstr "執行變換車道"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/connect_phone.py
+msgid "Phone connected."
+msgstr "手機已連線"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/connect_phone.py
+msgid "Phone not connected."
+msgstr "手機未連線"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/connect_phone.py
+msgid "Phone not connected: 8 phones are already connected. Remove one first."
+msgstr "手機未連線：已有 8 支手機連線。請先移除其中一支"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/connect_phone.py
+msgid "Phone not connected: Allow was not tapped in time."
+msgstr "手機未連線：未及時點選「允許」"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/connect_phone.py
+msgid "Phone not connected: the phone disconnected."
+msgstr "手機未連線：手機已中斷連線"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/connect_phone.py
+msgid "Phone not connected: too many wrong codes. Try again."
+msgstr "手機未連線：輸入錯誤密碼次數過多。請再試一次。"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/replay_list.py
+#: openpilot/selfdrive/ui/sunnypilot/onroad/replay_overlay.py
+msgid "Play"
+msgstr "播放"
 
 #: openpilot/selfdrive/ui/widgets/setup.py
 msgid "Please connect to Wi-Fi to complete initial pairing"
@@ -2026,6 +2152,7 @@ msgstr "刷新"
 msgid "REGIST..."
 msgstr "註冊中..."
 
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/bluetooth.py
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/vehicle/__init__.py
 #: openpilot/selfdrive/ui/widgets/ssh_key.py
 msgid "REMOVE"
@@ -2107,6 +2234,10 @@ msgid ""
 msgstr ""
 "駕駛時錄製麥克風音訊\n"
 
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/replay_list.py
+msgid "Refresh"
+msgstr "刷新"
+
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
 msgid "Refresh Model List"
 msgstr "刷新模型列表"
@@ -2153,6 +2284,18 @@ msgstr "偵測到重新安裝：重新校正中"
 #: openpilot/selfdrive/ui/mici/layouts/onboarding.py
 msgid "Remount if your face is blocked, or driver monitoring has difficulty tracking your face."
 msgstr "若您的臉部遭到遮擋，或是駕駛監控系統難以追蹤您的臉部，請重新安裝裝置。"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/bluetooth.py
+msgid "Remove"
+msgstr "移除"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/bluetooth.py
+msgid "Remove \"{}\"?"
+msgstr "移除 \"{}\"?"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/settings.py
+msgid "Replay"
+msgstr "重播"
 
 #: openpilot/selfdrive/ui/widgets/ssh_key.py
 msgid "Request timed out"
@@ -2272,6 +2415,14 @@ msgstr "SUNNYLINK"
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/network.py
 msgid "Scan"
 msgstr "掃描"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/connect_phone.py
+msgid "Scan the QR code on the right"
+msgstr "掃描右側的 QR Code"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/connect_phone.py
+msgid "Scan the QR code on the right, or type {}"
+msgstr "掃描右側 QR Code，或輸入 {}"
 
 #: openpilot/system/ui/sunnypilot/widgets/sunnylink_pairing_dialog.py
 msgid "Scan the QR code to login to your GitHub account"
@@ -2539,6 +2690,10 @@ msgstr "開始下載"
 msgid "Start the vehicle to check vehicle compatibility."
 msgstr "啟動車輛以檢查車輛相容性。"
 
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/connect_phone.py
+msgid "Starting Bluetooth"
+msgstr "正在啟動藍牙"
+
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/osm.py
 msgid "State"
 msgstr "州／地區"
@@ -2598,6 +2753,10 @@ msgstr "走走停停修改功能（Alpha）"
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/vehicle/brands/subaru.py
 msgid "Stop and Go for Manual Parking Brake (Beta)"
 msgstr "手動駐車煞車走走停停（測試版）"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/replay_list.py
+msgid "Stream comma demo route (requires Wi-Fi)"
+msgstr "串流 comma 示範路線（需使用 Wi-Fi）"
 
 #: selfdrive/selfdrived/events.py
 msgid "System Initializing"
@@ -2688,6 +2847,14 @@ msgstr "行駛路徑"
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "The Lead Car Indicator"
 msgstr "前車指示圖示"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/connect_phone.py
+msgid "The connect window timed out. Try again."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/connect_phone.py
+msgid "The device key is unavailable. Reboot and try again."
+msgstr "裝置金鑰無法使用。請重新開機後再試一次"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "The lead car indicator is displayed as a triangle under the lead car."
@@ -2808,6 +2975,10 @@ msgstr "即將開始下載，可能需要一段時間才能完成。"
 msgid "Time"
 msgstr "時間"
 
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/connect_phone.py
+msgid "Time left {}:{:02d}"
+msgstr "剩餘時間 {}:{:02d}"
+
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "To read more about openpilot, visit github.com/commaai/openpilot and join the community at discord.comma.ai."
 msgstr "想了解更多關於 openpilot 的資訊，請造訪 github.com/commaai/openpilot，並加入 discord.comma.ai 社群。"
@@ -2905,6 +3076,10 @@ msgstr "未辨識的車輛"
 #: openpilot/selfdrive/ui/mici/layouts/offroad_alerts.py
 msgid "Update available. {}Tap to update. Read the release notes at blog.comma.ai."
 msgstr "有可用更新。{}點擊以更新。版本說明請見 blog.comma.ai。"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/osm.py
+msgid "Updated {}"
+msgstr "已更新 {}"
 
 #: openpilot/selfdrive/ui/layouts/settings/software.py
 msgid "Updates are only downloaded while the car is off."
@@ -3168,9 +3343,21 @@ msgstr "新增個人檔案"
 msgid "aggressive"
 msgstr "積進"
 
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/connect_phone.py
+msgid ""
+"allow\n"
+"this phone"
+msgstr ""
+"允許\n"
+"這支手機"
+
 #: openpilot/selfdrive/ui/mici/layouts/onboarding.py
 msgid "allow data uploading"
 msgstr "允許上傳資料"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/connect_phone.py
+msgid "allow not tapped in time"
+msgstr "允許未及時刷卡"
 
 #: openpilot/selfdrive/ui/mici/layouts/settings/developer.py
 msgid "alpha longitudinal"
@@ -3219,6 +3406,15 @@ msgstr "大模型"
 #: openpilot/selfdrive/ui/sunnypilot/mici/layouts/models.py
 msgid "blendful (alpha)"
 msgstr "Blendful（測試版）"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/bluetooth.py
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/settings.py
+msgid "bluetooth"
+msgstr "藍芽"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/connect_phone.py
+msgid "bluetooth did not start"
+msgstr "藍牙未啟動"
 
 #: openpilot/selfdrive/ui/mici/layouts/onboarding.py
 #: openpilot/selfdrive/ui/mici/layouts/settings/network/esim_ui.py
@@ -3292,6 +3488,15 @@ msgstr "連接"
 msgid "connect lets you review recent driving footage and bookmark events."
 msgstr "Connect 讓您可以檢視近期的行車影像，並將特定事件加入書籤。"
 
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/bluetooth.py
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/connect_phone.py
+msgid "connect phone"
+msgstr "連接手機"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/connect_phone.py
+msgid "connect timed out"
+msgstr "連線逾時"
+
 #: openpilot/selfdrive/ui/mici/layouts/settings/firehose.py
 msgid ""
 "connect to an\n"
@@ -3307,6 +3512,10 @@ msgstr "connect.comma.ai"
 #: openpilot/selfdrive/ui/mici/layouts/settings/network/wifi_ui.py
 msgid "connected"
 msgstr "已連線"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/connect_phone.py
+msgid "connecting phone"
+msgstr "正在連接手機"
 
 #: openpilot/selfdrive/ui/mici/layouts/settings/network/__init__.py
 #: openpilot/selfdrive/ui/mici/layouts/settings/network/wifi_ui.py
@@ -3338,7 +3547,12 @@ msgstr ""
 msgid "default"
 msgstr "預設"
 
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/connect_phone.py
+msgid "deny"
+msgstr "拒絕"
+
 #: openpilot/selfdrive/ui/mici/layouts/settings/settings.py
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/settings.py
 msgid "developer"
 msgstr "開發人員"
 
@@ -3349,6 +3563,10 @@ msgstr "裝置"
 #: openpilot/selfdrive/ui/sunnypilot/mici/layouts/sunnylink.py
 msgid "device id"
 msgstr "裝置 ID"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/connect_phone.py
+msgid "device key unavailable"
+msgstr "裝置金鑰無法使用"
 
 #: openpilot/selfdrive/ui/sunnypilot/mici/layouts/onboarding.py
 msgid ""
@@ -3490,6 +3708,10 @@ msgstr "錯誤"
 #: openpilot/selfdrive/ui/mici/layouts/settings/network/esim_ui.py
 msgid "esim error"
 msgstr "eSIM 錯誤"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/connect_phone.py
+msgid "expires in"
+msgstr "即將到期"
 
 #: openpilot/selfdrive/ui/sunnypilot/mici/layouts/sunnylink.py
 msgid "failed"
@@ -3661,9 +3883,17 @@ msgstr "沒有警示"
 msgid "no internet"
 msgstr "無網路連線"
 
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/bluetooth.py
+msgid "no phones connected yet"
+msgstr "尚未連接任何手機"
+
 #: openpilot/selfdrive/ui/mici/layouts/onboarding.py
 msgid "no, don't upload"
 msgstr "不，不要上傳"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/bluetooth.py
+msgid "none connected"
+msgstr "未連線"
 
 #: openpilot/selfdrive/ui/mici/layouts/onboarding.py
 msgid "not a self-driving car"
@@ -3771,6 +4001,22 @@ msgstr "已配對"
 msgid "pairing device"
 msgstr "配對裝置"
 
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/connect_phone.py
+msgid "phone connected"
+msgstr "手機已連線"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/connect_phone.py
+msgid "phone disconnected"
+msgstr "手機已斷線"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/connect_phone.py
+msgid "phone not connected"
+msgstr "手機未連線"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/bluetooth.py
+msgid "phones"
+msgstr "手機"
+
 #: openpilot/selfdrive/ui/sunnypilot/mici/layouts/sunnylink.py
 msgid "please connect to WiFi & try again"
 msgstr "請連線至 Wi-Fi 並重試"
@@ -3846,6 +4092,10 @@ msgstr "法規資訊"
 msgid "relaxed"
 msgstr "輕鬆"
 
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/bluetooth.py
+msgid "remove"
+msgstr "移除"
+
 #: openpilot/selfdrive/ui/mici/layouts/settings/device/device_layout.py
 msgid "reset calibration"
 msgstr "重設校正"
@@ -3883,6 +4133,10 @@ msgstr "右"
 msgid "s"
 msgstr "秒"
 
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/connect_phone.py
+msgid "same code on your phone?"
+msgstr "手機上也是一樣的 code 嗎？"
+
 #: openpilot/selfdrive/ui/mici/layouts/settings/network/esim_ui.py
 msgid "scan QR code"
 msgstr "掃描 QR Code"
@@ -3890,6 +4144,10 @@ msgstr "掃描 QR Code"
 #: openpilot/selfdrive/ui/mici/layouts/settings/device/prime.py
 msgid "scan QR code or visit connect.comma.ai"
 msgstr "掃描 QR Code 或造訪 connect.comma.ai"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/connect_phone.py
+msgid "scan or type"
+msgstr "掃描或輸入"
 
 #: openpilot/selfdrive/ui/mici/layouts/settings/device/prime.py
 msgid "scan to claim trial"
@@ -3957,6 +4215,10 @@ msgstr "滑動以強制 Offroad"
 msgid "slide to forget"
 msgstr "滑動以遺忘"
 
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/bluetooth.py
+msgid "slide to remove"
+msgstr "滑動以移除"
+
 #: openpilot/selfdrive/ui/sunnypilot/mici/layouts/sunnylink.py
 msgid "slide to restart"
 msgstr "滑動以重新啟動"
@@ -4004,6 +4266,10 @@ msgstr "請啟動車輛"
 #: openpilot/selfdrive/ui/mici/layouts/settings/network/__init__.py
 msgid "starting"
 msgstr "開始"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/connect_phone.py
+msgid "starting bluetooth"
+msgstr "正在啟動藍牙"
 
 #: openpilot/selfdrive/ui/mici/layouts/settings/network/wifi_ui.py
 msgid "starting..."
@@ -4127,6 +4393,10 @@ msgstr "謝謝"
 msgid "to use sunnypilot"
 msgstr "以使用 sunnypilot"
 
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/connect_phone.py
+msgid "too many wrong codes"
+msgstr "錯誤代碼太多"
+
 #: openpilot/selfdrive/ui/sunnypilot/mici/layouts/sunnylink.py
 msgid "try again later."
 msgstr "請稍後再試。"
@@ -4138,6 +4408,10 @@ msgid ""
 msgstr ""
 "試用 Prime\n"
 "30 天"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/connect_phone.py
+msgid "turn on bluetooth"
+msgstr "開啟藍牙"
 
 #: openpilot/selfdrive/ui/mici/layouts/settings/developer.py
 msgid "ui debug mode"
@@ -4224,6 +4498,10 @@ msgid "{} ALERT"
 msgid_plural "{} ALERTS"
 msgstr[0] "{} 則警示"
 msgstr[1] "{} 則警示"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/bluetooth.py
+msgid "{} connected"
+msgstr "{} 已連線"
 
 #: openpilot/selfdrive/ui/layouts/settings/software.py
 msgid "{} day ago"

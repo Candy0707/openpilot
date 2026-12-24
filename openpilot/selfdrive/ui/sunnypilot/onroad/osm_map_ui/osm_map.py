@@ -124,7 +124,7 @@ class OSM_Map_Renderer(Widget):
 
   @staticmethod
   def _scale_for_distance(dist_m: float) -> float:
-    return float(np.interp(dist_m, [0, 500], [2.0, 0.1]))
+    return float(np.interp(dist_m, [0, 300], [2.0, 0.1]))
 
   def _draw_distance_tag(self, right_x: float, bottom_y: float, dist_m: float, scale: float) -> None:
     """於圖示右下角繪製剩餘距離標籤（m）。"""
@@ -178,7 +178,8 @@ class OSM_Map_Renderer(Widget):
                     rl.Vector2(bg_rect.x + (bg_rect.width - text_speed_width) / 2, bg_rect.y + 10 + (bg_rect.height - text_speed_height) / 2),
                     80, 0, rl.Color(255, 255, 255, 255))
 
-    text_dist = tr(f'{round(dist_m)}m')
+    dist = dist_m if dist_m < 1000.0 else round(dist_m / 1000.0, 1)
+    text_dist = tr("AHEAD {} {}").format(round(dist), "m" if dist_m < 1000.0 else "km")
     text_dist_measure = measure_text_cached(self._font_semi_bold, text_dist, 40)
     text_dist_width = text_dist_measure.x
     text_dist_height = text_dist_measure.y
@@ -251,18 +252,18 @@ class OSM_Map_Renderer(Widget):
     scale = self._scale_for_distance(self._tl_dist)
     w = 50.0 * scale
     h = 120.0 * scale
-    body = rl.Rectangle(cx - w / 2.0, cy - h / 2.0, w, h)
+    body = rl.Rectangle(cx - w / 2.0 - 200, cy - h / 2.0 - 100, w, h)
 
     rl.draw_rectangle_rounded(body, 0.38, 8, TL_BODY_COLOR)
     rl.draw_rectangle_rounded_lines_ex(body, 0.38, 8, max(2.0, 2.2 * scale), TL_BORDER_COLOR)
-
+    x, y = body.x + body.width / 2.0, body.y + body.height / 2.0
     light_r = 16.0 * scale
     gap = 36.0 * scale
-    rl.draw_circle(int(cx), int(cy - gap), light_r, TL_RED)
-    rl.draw_circle(int(cx), int(cy), light_r, TL_YELLOW)
-    rl.draw_circle(int(cx), int(cy + gap), light_r, TL_GREEN)
+    rl.draw_circle(int(x), int(y - gap), light_r, TL_RED)
+    rl.draw_circle(int(x), int(y), light_r, TL_YELLOW)
+    rl.draw_circle(int(x), int(y + gap), light_r, TL_GREEN)
 
-    self._draw_distance_tag(cx + w / 2.0 + 8.0 * scale, cy + h / 2.0 + 4.0 * scale, self._tl_dist, scale)
+    self._draw_distance_tag(body.x + body.width + body.width / 2.0, body.y + body.height + body.height / 8.0, self._tl_dist, scale)
 
   def trafficStop_render(self) -> None:
     """停止牌：紅圈白底黑字圓圈，顯示 STOP。"""
