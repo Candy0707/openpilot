@@ -28,6 +28,8 @@ from openpilot.system.ui.lib.application import gui_app
 from openpilot.system.ui.lib.multilang import tr
 from openpilot.system.ui.lib.text_measure import measure_text_cached
 
+from openpilot.sunnypilot.selfdrive.controls.lib.longitudinal_planner import LongitudinalPlanSource as LongitudinalPlanSourceSP
+
 SLA_ACTIVE_COLOR = rl.Color(0x91, 0x9B, 0x95, 0xFF)
 
 
@@ -165,7 +167,11 @@ class HudRendererSP(HudRenderer):
 
     long_plan = ui_state.sm['longitudinalPlan']
     long_planSP = ui_state.sm['longitudinalPlanSP']
-    text = f'{str(long_plan.longitudinalPlanSource)}\n{str(long_planSP.longitudinalPlanSource)}'
+    text = f'{long_plan.longitudinalPlanSource}\n{long_planSP.longitudinalPlanSource}\n'
+    for target in long_planSP.targets:
+      if target.source == LongitudinalPlanSourceSP.dtsc:
+        text += target.msg
+        break
     rl.draw_text_ex(self._font_bold, text, rl.Vector2(rect.x + rect.width / 4, rect.y), 100, 10, rl.Color(255, 255, 255, 255))
 
   def set_model_renderer(self, model_renderer):
