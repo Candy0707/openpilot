@@ -10,6 +10,7 @@ import datetime
 from collections.abc import Callable
 
 import raylib_nb as rl
+from openpilot.common.swaglog import cloudlog
 from openpilot.selfdrive.ui.sunnypilot.replay.controller import (
   DEMO_ROUTE,
   ReplayOptions,
@@ -31,13 +32,15 @@ TEXT_MUTED = rl.Color(165, 170, 180, 255)
 
 
 class _RouteCard(Widget):
-  def __init__(self, route: ReplayRouteInfo, on_select: Callable[[ReplayRouteInfo], None]):
+  def __init__(self, route: ReplayRouteInfo):
     super().__init__()
     self.route = route
-    self._on_select = on_select
     self.rect.height = 132
+    # Remember the exact rendered rectangle for parent hit-testing (same pattern as SettingsLayoutSP)
+    self.last_rect = rl.Rectangle(0, 0, 0, 0)
 
   def _render(self, rect: rl.Rectangle) -> None:
+    self.last_rect = rl.Rectangle(rect.x, rect.y, rect.width, rect.height)
     pressed = (
       rl.is_mouse_button_down(rl.MouseButton.MOUSE_BUTTON_LEFT)
       and rl.check_collision_point_rec(rl.get_mouse_position(), rect)
@@ -75,10 +78,6 @@ class _RouteCard(Widget):
       rl.WHITE,
     )
 
-  def _handle_mouse_release(self, _mouse_pos: MousePos) -> None:
-    if self._on_select:
-      self._on_select(self.route)
-
 
 class ReplayListLayout(Widget):
   """Settings panel listing local routes under /data/media/0/realdata for on-device replay."""
@@ -88,6 +87,7 @@ class ReplayListLayout(Widget):
     self._options = ReplayOptions()
     self._on_start_replay: Callable[[ReplayRouteInfo, ReplayOptions], None] | None = None
     self._routes: list[ReplayRouteInfo] = []
+    self._cards: list[_RouteCard] = []
     self._scroller = Scroller([], spacing=16, line_separator=False, pad_end=True)
 
     self._btn_refresh = rl.Rectangle(0, 0, 0, 0)
@@ -95,6 +95,7 @@ class ReplayListLayout(Widget):
     self._btn_cabin = rl.Rectangle(0, 0, 0, 0)
     self._btn_qcam = rl.Rectangle(0, 0, 0, 0)
     self._btn_sw = rl.Rectangle(0, 0, 0, 0)
+    self._list_rect = rl.Rectangle(0, 0, 0, 0)
 
   def set_start_callback(self, callback: Callable[[ReplayRouteInfo, ReplayOptions], None]) -> None:
     self._on_start_replay = callback
@@ -102,14 +103,16 @@ class ReplayListLayout(Widget):
   def show_event(self) -> None:
     super().show_event()
     self.refresh_routes()
-    self._scroller.show_event()
 
   def refresh_routes(self) -> None:
     self._routes = scan_local_routes()
+    self._cards = []
     # Rebuild scroller with fresh route cards + demo route entry at the bottom
     self._scroller = Scroller([], spacing=16, line_separator=False, pad_end=True)
     for route in self._routes:
-      self._scroller.add_widget(_RouteCard(route, self._handle_select_route))
+      card = _RouteCard(route)
+      self._cards.append(card)
+      self._scroller.add_widget(card)
 
     demo = ReplayRouteInfo(
       route_name=DEMO_ROUTE,
@@ -121,32 +124,50 @@ class ReplayListLayout(Widget):
       has_qcam=True,
       is_demo=True,
     )
-    self._scroller.add_widget(_RouteCard(demo, self._handle_select_route))
+    demo_card = _RouteCard(demo)
+    self._cards.append(demo_card)
+    self._scroller.add_widget(demo_card)
+    self._scroller.show_event()
 
-  def _handle_select_route(self, route: ReplayRouteInfo) -> None:
-    if self._on_start_replay and self._scroller.scroll_panel.is_touch_valid():
-      opts = ReplayOptions(
-        load_wide_road=self._options.load_wide_road,
-        load_cabin=self._options.load_cabin,
-        use_qcam=self._options.use_qcam,
-        no_hw_decoder=self._options.no_hw_decoder,
-        loop=self._options.loop,
-        cache_segments=self._options.cache_segments,
-      )
-      self._on_start_replay(route, opts)
+  def _start_route(self, route: ReplayRouteInfo) -> None:
+    if not self._on_start_replay:
+      cloudlog.warning("ReplayListLayout: start callback is not set")
+      return
+    opts = ReplayOptions(
+      load_wide_road=self._options.load_wide_road,
+      load_cabin=self._options.load_cabin,
+      use_qcam=self._options.use_qcam,
+      no_hw_decoder=self._options.no_hw_decoder,
+      loop=self._options.loop,
+      cache_segments=self._options.cache_segments,
+    )
+    cloudlog.info(f"ReplayListLayout: selected route {route.route_name}")
+    self._on_start_replay(route, opts)
 
   def _handle_mouse_release(self, mouse_pos: MousePos) -> None:
     pt = rl.Vector2(mouse_pos.x, mouse_pos.y)
     if rl.check_collision_point_rec(pt, self._btn_refresh):
       self.refresh_routes()
-    elif rl.check_collision_point_rec(pt, self._btn_wide):
+      return
+    if rl.check_collision_point_rec(pt, self._btn_wide):
       self._options.load_wide_road = not self._options.load_wide_road
-    elif rl.check_collision_point_rec(pt, self._btn_cabin):
+      return
+    if rl.check_collision_point_rec(pt, self._btn_cabin):
       self._options.load_cabin = not self._options.load_cabin
-    elif rl.check_collision_point_rec(pt, self._btn_qcam):
+      return
+    if rl.check_collision_point_rec(pt, self._btn_qcam):
       self._options.use_qcam = not self._options.use_qcam
-    elif rl.check_collision_point_rec(pt, self._btn_sw):
+      return
+    if rl.check_collision_point_rec(pt, self._btn_sw):
       self._options.no_hw_decoder = not self._options.no_hw_decoder
+      return
+
+    # Hit-test route cards in the parent handler (matching SettingsLayoutSP._handle_mouse_release)
+    if rl.check_collision_point_rec(pt, self._list_rect) and self._scroller.scroll_panel.is_touch_valid():
+      for card in self._cards:
+        if rl.check_collision_point_rec(pt, card.last_rect):
+          self._start_route(card.route)
+          return
 
   def _render(self, rect: rl.Rectangle) -> None:
     font_bold = gui_app.font(FontWeight.BOLD)
@@ -189,8 +210,8 @@ class ReplayListLayout(Widget):
 
     # Route list scroller
     list_y = pill_y + pill_h + 24
-    list_rect = rl.Rectangle(rect.x, list_y, rect.width, max(100.0, rect.height - (list_y - rect.y)))
-    self._scroller.render(list_rect)
+    self._list_rect = rl.Rectangle(rect.x, list_y, rect.width, max(100.0, rect.height - (list_y - rect.y)))
+    self._scroller.render(self._list_rect)
 
   @staticmethod
   def _draw_btn_text(font: rl.Font, text: str, rect: rl.Rectangle, base_size: int) -> None:
