@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import signal
 import subprocess
 from dataclasses import dataclass, field
@@ -204,6 +205,53 @@ def scan_local_routes(data_dir: str = DEFAULT_DATA_DIR) -> list[ReplayRouteInfo]
     r.segments.sort()
   valid_routes.sort(key=lambda r: r.latest_mtime, reverse=True)
   return valid_routes
+
+
+
+
+def delete_local_route(route: ReplayRouteInfo) -> tuple[bool, str]:
+  """Safely delete all segment directories belonging to a local route."""
+  if route.is_demo or not route.data_dir:
+    return False, "Cannot delete demo route"
+
+  root = Path(route.data_dir).resolve()
+  if not root.exists() or not root.is_dir():
+    return False, f"Directory not found: {root}"
+
+  prefix = f"{route.route_name}--"
+  deleted = 0
+  errors: list[str] = []
+
+  try:
+    entries = list(root.iterdir())
+  except OSError as e:
+    return False, f"Failed to scan {root}: {e}"
+
+  for entry in entries:
+    if not entry.is_dir():
+      continue
+    name = entry.name
+    if not name.startswith(prefix):
+      continue
+    suffix = name[len(prefix):]
+    if not suffix.isdigit():
+      continue
+    try:
+      # Ensure target is strictly inside data_dir before removing
+      resolved = entry.resolve()
+      if resolved.parent != root:
+        continue
+      shutil.rmtree(resolved)
+      deleted += 1
+    except OSError as e:
+      errors.append(f"{name}: {e}")
+
+  if errors:
+    return False, f"Deleted {deleted}, errors: {'; '.join(errors)[:120]}"
+  if deleted == 0:
+    return False, f"No segment folders found for {route.route_name}"
+  cloudlog.info(f"Deleted local route {route.route_name} ({deleted} segments)")
+  return True, f"Deleted {route.route_name} ({deleted} seg)"
 
 
 class ReplayController:
