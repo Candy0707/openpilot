@@ -7,7 +7,6 @@ See the LICENSE.md file in the root directory for more details.
 from __future__ import annotations
 
 import datetime
-import math
 import time
 from collections.abc import Callable
 
@@ -20,7 +19,7 @@ from openpilot.selfdrive.ui.sunnypilot.replay.controller import (
   delete_local_route,
   scan_local_routes,
 )
-from openpilot.system.ui.lib.application import FONT_SCALE, FontWeight, gui_app
+from openpilot.system.ui.lib.application import FONT_SCALE, FontWeight, MousePos, gui_app
 from openpilot.system.ui.lib.multilang import tr
 from openpilot.system.ui.lib.text_measure import measure_text_cached
 from openpilot.system.ui.widgets import Widget
@@ -36,7 +35,6 @@ BTN_CONFIRM = rl.Color(225, 40, 40, 255)
 ACCENT_BLUE = rl.Color(42, 98, 210, 255)
 TEXT_MUTED = rl.Color(165, 170, 180, 255)
 
-TAP_MAX_MOVE_PX = 32.0
 CONFIRM_TIMEOUT_SEC = 4.0
 
 
@@ -55,8 +53,6 @@ class _RouteCard(Widget):
     self._list_bounds_fn = list_bounds_fn
     self.rect.height = 132
 
-    # Direct raylib tap tracking per button (bypasses Scroller.is_touch_valid quirks)
-    self._press_pos: rl.Vector2 | None = None
     self._confirm_deadline: float = 0.0
     self._play_rect = rl.Rectangle(0, 0, 0, 0)
     self._delete_rect = rl.Rectangle(0, 0, 0, 0)
@@ -78,54 +74,36 @@ class _RouteCard(Widget):
   def _is_confirming_delete(self) -> bool:
     return self._confirm_deadline > 0.0 and time.monotonic() < self._confirm_deadline
 
-  def _poll_buttons(self, card_rect: rl.Rectangle) -> None:
+  def _handle_mouse_release(self, mouse_pos: MousePos) -> None:
+    # Uses Widget's native touch event (same mechanism as Refresh/Wide & SettingsLayoutSP).
+    # Scroller already sets touch_valid_callback=self.scroll_panel.is_touch_valid.
+    pt = rl.Vector2(mouse_pos.x, mouse_pos.y)
     list_rect = self._list_bounds_fn()
-    mouse = rl.get_mouse_position()
+    if not rl.check_collision_point_rec(pt, list_rect):
+      return
 
-    if rl.is_mouse_button_pressed(rl.MouseButton.MOUSE_BUTTON_LEFT):
-      if rl.check_collision_point_rec(mouse, list_rect) and rl.check_collision_point_rec(mouse, card_rect):
-        self._press_pos = mouse
+    if rl.check_collision_point_rec(pt, self._play_rect):
+      self._confirm_deadline = 0.0
+      self._on_play(self.route)
+    elif not self.route.is_demo and rl.check_collision_point_rec(pt, self._delete_rect):
+      if self._is_confirming_delete():
+        self._confirm_deadline = 0.0
+        self._on_delete(self.route)
       else:
-        self._press_pos = None
-
-    if rl.is_mouse_button_released(rl.MouseButton.MOUSE_BUTTON_LEFT):
-      press = self._press_pos
-      self._press_pos = None
-      if press is None:
-        return
-      if not rl.check_collision_point_rec(mouse, list_rect):
-        return
-      if math.hypot(mouse.x - press.x, mouse.y - press.y) > TAP_MAX_MOVE_PX:
-        # User dragged to scroll — ignore tap
-        return
-
-      if rl.check_collision_point_rec(mouse, self._play_rect):
-        self._confirm_deadline = 0.0
-        self._on_play(self.route)
-      elif not self.route.is_demo and rl.check_collision_point_rec(mouse, self._delete_rect):
-        if self._is_confirming_delete():
-          self._confirm_deadline = 0.0
-          self._on_delete(self.route)
-        else:
-          # First tap arms confirmation to prevent accidental deletes
-          self._confirm_deadline = time.monotonic() + CONFIRM_TIMEOUT_SEC
-      elif self._is_confirming_delete():
-        self._confirm_deadline = 0.0
+        # First tap arms confirmation to prevent accidental deletes
+        self._confirm_deadline = time.monotonic() + CONFIRM_TIMEOUT_SEC
+    elif self._is_confirming_delete():
+      self._confirm_deadline = 0.0
 
   def _render(self, rect: rl.Rectangle) -> None:
     list_rect = self._list_bounds_fn()
     if rect.y + rect.height < list_rect.y or rect.y > list_rect.y + list_rect.height:
-      self._press_pos = None
       return
 
     if self._confirm_deadline > 0.0 and time.monotonic() >= self._confirm_deadline:
       self._confirm_deadline = 0.0
 
-    mouse = rl.get_mouse_position()
-    is_down = rl.is_mouse_button_down(rl.MouseButton.MOUSE_BUTTON_LEFT)
-    pressed = is_down and rl.check_collision_point_rec(mouse, rect)
-
-    rl.draw_rectangle_rec(rect, CARD_BG_PRESSED if pressed else CARD_BG)
+    rl.draw_rectangle_rec(rect, CARD_BG_PRESSED if self.is_pressed else CARD_BG)
     rl.draw_rectangle_lines_ex(rect, 2, CARD_BORDER)
 
     font_bold = gui_app.font(FontWeight.BOLD)
@@ -152,8 +130,6 @@ class _RouteCard(Widget):
       self._draw_centered(font_bold, tr("Confirm?") if confirming else tr("Delete"), self._delete_rect, 28)
     else:
       self._delete_rect = rl.Rectangle(0, 0, 0, 0)
-
-    self._poll_buttons(rect)
 
   @staticmethod
   def _draw_centered(font: rl.Font, text: str, rect: rl.Rectangle, base_size: int) -> None:
@@ -281,19 +257,19 @@ class ReplayListLayout(Widget):
     # Toggle pills row
     pill_y = rect.y + 84
     pill_h = 62
-    gap = 16
+    gap = 20
     px = rect.x
 
     pills = (
-      ("wide", "Wide", self._options.load_wide_road, 145),
-      ("cabin", "Cabin", self._options.load_cabin, 150),
-      ("qcam", "QCam", self._options.use_qcam, 150),
-      ("sw", "SW Decode", self._options.no_hw_decoder, 210),
+      ("wide", "Wide", self._options.load_wide_road, 200),
+      ("cabin", "Cabin", self._options.load_cabin, 200),
+      ("qcam", "QCam", self._options.use_qcam, 200),
+      ("sw", "SW Decode", self._options.no_hw_decoder, 200),
     )
     for key, label, enabled, w in pills:
       r = rl.Rectangle(px, pill_y, w, pill_h)
       rl.draw_rectangle_rec(r, TOGGLE_ON if enabled else TOGGLE_OFF)
-      self._draw_btn_text(font_norm, label, r, 28)
+      self._draw_btn_text(font_norm, label, r, 36)
       if key == "wide":
         self._btn_wide = r
       elif key == "cabin":

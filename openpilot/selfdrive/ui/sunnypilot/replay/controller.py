@@ -16,7 +16,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from openpilot.common.basedir import BASEDIR
-from openpilot.common.params import Params
 from openpilot.common.swaglog import cloudlog
 
 # Default route storage directory on comma devices (C3X / C4)
@@ -36,9 +35,11 @@ def _find_replay_binary() -> str:
 REPLAY_BINARY = _find_replay_binary()
 DEMO_ROUTE = "5beb9b58bd12b691/0000010a--a51155e496"
 
-# Shared-memory Params keys exchanged directly with tools/replay --headless
-REPLAY_CMD_PARAM = "ReplayCmd"
-REPLAY_STATUS_PARAM = "ReplayStatus"
+# Shared-memory (tmpfs) files exchanged directly with tools/replay --headless
+# Avoids UnknownKeyName when custom keys are not registered in common/params_keys.h
+REPLAY_CMD_PATH = "/dev/shm/op_replay_cmd"
+REPLAY_CMD_TMP_PATH = "/dev/shm/op_replay_cmd.tmp"
+REPLAY_STATUS_PATH = "/dev/shm/op_replay_status"
 
 # Services owned by live offroad processes (manager, hardwared, pandad, timed, etc.).
 # Blocking these in tools/replay prevents MultiplePublishersError from killing them!
@@ -48,8 +49,10 @@ BLOCKED_OFFROAD_SERVICES = (
   "pandaStates",
   "peripheralState",
   "can",
+  "sendcan",
   "clocks",
   "logMessage",
+  "errorLogMessage",
   "liveMapDataSP",
   "modelManagerSP",
   "backupManagerSP",
@@ -259,7 +262,6 @@ class ReplayController:
 
   def __init__(self, binary_path: str = REPLAY_BINARY):
     self._binary_path = binary_path
-    self._params = Params()
     self._proc: subprocess.Popen[bytes] | None = None
     self._last_status_raw = ""
     self.status = ReplayStatus()
@@ -385,13 +387,16 @@ class ReplayController:
       self._proc = None
       return
 
-    # Read latest JSON status snapshot written by tools/replay into Params
-    raw = self._params.get(REPLAY_STATUS_PARAM)
-    if isinstance(raw, (bytes, bytearray)):
-      raw = raw.decode("utf-8", errors="replace")
-    if isinstance(raw, str) and raw and raw != self._last_status_raw:
-      self._last_status_raw = raw
-      self._handle_status_json(raw)
+    # Read latest JSON status snapshot written by tools/replay to /dev/shm
+    try:
+      if os.path.isfile(REPLAY_STATUS_PATH):
+        with open(REPLAY_STATUS_PATH, "r", encoding="utf-8") as f:
+          raw = f.read()
+        if raw and raw != self._last_status_raw:
+          self._last_status_raw = raw
+          self._handle_status_json(raw)
+    except OSError:
+      pass
 
   def pause(self, paused: bool) -> None:
     self._send_cmd({"cmd": "pause" if paused else "resume"})
@@ -418,17 +423,20 @@ class ReplayController:
     self.set_speed(next_speed)
 
   def _clear_params(self) -> None:
-    for key in (REPLAY_CMD_PARAM, REPLAY_STATUS_PARAM):
+    for path in (REPLAY_CMD_PATH, REPLAY_CMD_TMP_PATH, REPLAY_STATUS_PATH):
       try:
-        self._params.remove(key)
-      except Exception:
+        if os.path.exists(path):
+          os.unlink(path)
+      except OSError:
         pass
 
   def _send_cmd(self, payload: dict) -> bool:
     try:
-      self._params.put(REPLAY_CMD_PARAM, json.dumps(payload))
+      with open(REPLAY_CMD_TMP_PATH, "w", encoding="utf-8") as f:
+        f.write(json.dumps(payload))
+      os.replace(REPLAY_CMD_TMP_PATH, REPLAY_CMD_PATH)
       return True
-    except Exception as e:
+    except OSError as e:
       cloudlog.warning(f"Failed to send replay command: {e}")
       return False
 

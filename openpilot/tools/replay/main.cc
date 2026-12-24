@@ -3,15 +3,17 @@
 
 #include <atomic>
 #include <csignal>
+#include <cstdio>
 #include <cstdlib>
+#include <fstream>
 #include <iomanip>
 #include <iostream>
 #include <map>
+#include <sstream>
 #include <string>
 #include <vector>
 
 #include "json11/json11.hpp"
-#include "common/params.h"
 #include "common/prefix.h"
 #include "common/timing.h"
 #include "tools/replay/consoleui.h"
@@ -20,10 +22,11 @@
 
 namespace {
 
-// Control/status keys exchanged with the Raylib UI via openpilot's native Params
-// (backed by shared memory / tmpfs under /dev/shm/params, no extra socket needed).
-constexpr const char *REPLAY_CMD_PARAM = "ReplayCmd";
-constexpr const char *REPLAY_STATUS_PARAM = "ReplayStatus";
+// Shared-memory (tmpfs) control/status files under /dev/shm.
+// Avoids modifying common/params_keys.h or triggering UnknownKeyName.
+constexpr const char *REPLAY_CMD_PATH = "/dev/shm/op_replay_cmd";
+constexpr const char *REPLAY_STATUS_PATH = "/dev/shm/op_replay_status";
+constexpr const char *REPLAY_STATUS_TMP_PATH = "/dev/shm/op_replay_status.tmp";
 
 // Global shutdown flag set by SIGINT / SIGTERM in headless mode
 std::atomic<bool> g_headless_exit{false};
@@ -32,7 +35,25 @@ void headlessSignalHandler(int /*sig*/) {
   g_headless_exit = true;
 }
 
-// Serialize current Replay state as a JSON string for Params("ReplayStatus").
+void writeStatusAtomic(const std::string &json_str) {
+  std::ofstream ofs(REPLAY_STATUS_TMP_PATH, std::ios::out | std::ios::trunc);
+  if (!ofs) return;
+  ofs << json_str;
+  ofs.close();
+  std::rename(REPLAY_STATUS_TMP_PATH, REPLAY_STATUS_PATH);
+}
+
+std::string consumeCmdFile() {
+  std::ifstream ifs(REPLAY_CMD_PATH);
+  if (!ifs) return "";
+  std::ostringstream oss;
+  oss << ifs.rdbuf();
+  ifs.close();
+  ::unlink(REPLAY_CMD_PATH);
+  return oss.str();
+}
+
+// Serialize current Replay state as a JSON string.
 std::string formatStatusJson(const Replay &replay, const std::string &route_name) {
   json11::Json status = json11::Json::object{
       {"type", "status"},
@@ -47,7 +68,7 @@ std::string formatStatusJson(const Replay &replay, const std::string &route_name
   return status.dump();
 }
 
-// Execute a single JSON command read from Params("ReplayCmd").
+// Execute a single JSON command read from /dev/shm/op_replay_cmd.
 // Returns false if the process should terminate (e.g., {"cmd": "quit"}).
 bool handleControlCommand(const std::string &raw, Replay &replay) {
   std::string err;
@@ -80,45 +101,40 @@ bool handleControlCommand(const std::string &raw, Replay &replay) {
   return true;
 }
 
-// Run replay without ncurses ConsoleUI, communicating with Raylib UI via Params.
+// Run replay without ncurses ConsoleUI, communicating with Raylib UI via /dev/shm files.
 int runHeadlessLoop(Replay &replay, const std::string &route_name) {
   std::signal(SIGINT, headlessSignalHandler);
   std::signal(SIGTERM, headlessSignalHandler);
 
-  Params params;
-  // Clear any stale command left over from a previous session
-  params.remove(REPLAY_CMD_PARAM);
-  params.put(REPLAY_STATUS_PARAM, formatStatusJson(replay, route_name));
+  ::unlink(REPLAY_CMD_PATH);
+  writeStatusAtomic(formatStatusJson(replay, route_name));
 
   uint64_t last_status_ns = 0;
   constexpr uint64_t STATUS_INTERVAL_NS = 100'000'000ULL;  // 10 Hz status updates
 
   while (!g_headless_exit.load()) {
-    // Poll pending command from UI via Params
-    std::string cmd_raw = params.get(REPLAY_CMD_PARAM);
+    std::string cmd_raw = consumeCmdFile();
     if (!cmd_raw.empty()) {
-      params.remove(REPLAY_CMD_PARAM);
       if (!handleControlCommand(cmd_raw, replay)) {
         break;
       }
-      // Push updated status immediately after handling a command
-      params.put(REPLAY_STATUS_PARAM, formatStatusJson(replay, route_name));
+      writeStatusAtomic(formatStatusJson(replay, route_name));
       last_status_ns = nanos_since_boot();
     }
 
-    // Periodically publish playback status to UI
     uint64_t now_ns = nanos_since_boot();
     if ((now_ns - last_status_ns) >= STATUS_INTERVAL_NS) {
       last_status_ns = now_ns;
-      params.put(REPLAY_STATUS_PARAM, formatStatusJson(replay, route_name));
+      writeStatusAtomic(formatStatusJson(replay, route_name));
     }
 
-    ::usleep(20'000);  // 20 ms poll interval keeps UI controls responsive with negligible CPU
+    ::usleep(20'000);  // 20 ms poll interval
   }
 
   replay.stop();
-  params.remove(REPLAY_CMD_PARAM);
-  params.remove(REPLAY_STATUS_PARAM);
+  ::unlink(REPLAY_CMD_PATH);
+  ::unlink(REPLAY_STATUS_PATH);
+  ::unlink(REPLAY_STATUS_TMP_PATH);
   return 0;
 }
 
@@ -146,7 +162,7 @@ Options:
       --no-vipc      Do not output video
       --all          Output all messages including bookmarkButton, uiDebug, userBookmark
       --benchmark    Run in benchmark mode (process all events then exit with stats)
-      --headless     Run without ncurses ConsoleUI; exchange control/status via Params
+      --headless     Run without ncurses ConsoleUI; exchange control/status via /dev/shm
   -h, --help         Show this help message
 )";
 
