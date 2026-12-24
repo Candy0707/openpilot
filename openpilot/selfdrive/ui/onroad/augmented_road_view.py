@@ -58,13 +58,19 @@ class AugmentedRoadView(CameraView, AugmentedRoadViewSP):
       self._hud_renderer.set_model_renderer(self.model_renderer)
     self.alert_renderer = AlertRenderer()
     self.driver_state_renderer = DriverStateRenderer()
+    self._replay_mode: bool = False  # When True, ReplayOverlay handles taps and manual stream selection
+
+  def set_replay_mode(self, enabled: bool) -> None:
+    # Disable automatic speed-based stream switching and sidebar click callback during replay
+    self._replay_mode = enabled
 
   def _render(self, rect):
-    # Only render when system is started to avoid invalid data access
-    if not ui_state.started:
+    # Only render when system is started (or replaying a recorded route) to avoid invalid data access
+    if not ui_state.started and not (self._replay_mode and ui_state.replay_active):
       return
 
-    self._switch_stream_if_needed(ui_state.sm)
+    if not self._replay_mode:
+      self._switch_stream_if_needed(ui_state.sm)
 
     # Update calibration before rendering
     self._update_calibration()
@@ -103,7 +109,7 @@ class AugmentedRoadView(CameraView, AugmentedRoadViewSP):
     AugmentedRoadViewSP._draw_system_monitor(self, rect)
 
   def _handle_mouse_press(self, _):
-    if self._click_callback is not None:
+    if not self._replay_mode and self._click_callback is not None:
       self._click_callback()
 
   def _handle_mouse_release(self, _):

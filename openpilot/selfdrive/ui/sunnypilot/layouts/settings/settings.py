@@ -22,6 +22,7 @@ from openpilot.selfdrive.ui.sunnypilot.layouts.settings.navigation import Naviga
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.software import SoftwareLayoutSP
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.steering import SteeringLayout
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.sunnylink import SunnylinkLayout
+from openpilot.selfdrive.ui.sunnypilot.layouts.settings.replay_list import ReplayListLayout
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.trips import TripsLayout
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.vehicle import VehicleLayout
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.visuals import VisualsLayout
@@ -49,6 +50,7 @@ PanelType = IntEnum(
     "OSM",
     "NAVIGATION",
     "TRIPS",
+    "REPLAY",
     "VEHICLE",
   ],
   start=0,
@@ -123,6 +125,7 @@ class SettingsLayoutSP(OP.SettingsLayout):
       PanelType.OSM: PanelInfo(tr_noop("OSM"), OSMLayout(), icon="../../sunnypilot/selfdrive/assets/offroad/icon_map.png"),
       PanelType.NAVIGATION: PanelInfo(tr_noop("Navigation"), NavigationLayout(), icon="../../sunnypilot/selfdrive/assets/offroad/icon_map.png"),
       PanelType.TRIPS: PanelInfo(tr_noop("Trips"), TripsLayout(), icon="../../sunnypilot/selfdrive/assets/offroad/icon_trips.png"),
+      PanelType.REPLAY: PanelInfo(tr_noop("Replay"), ReplayListLayout(), icon="../../sunnypilot/selfdrive/assets/icons/clock.png"),
       PanelType.VEHICLE: PanelInfo(tr_noop("Vehicle"), VehicleLayout(), icon="../../sunnypilot/selfdrive/assets/offroad/icon_vehicle.png"),
       PanelType.FIREHOSE: PanelInfo(tr_noop("Firehose"), FirehoseLayout(), icon="../../sunnypilot/selfdrive/assets/offroad/icon_firehose.png"),
       PanelType.DEVELOPER: PanelInfo(tr_noop("Developer"), DeveloperLayoutSP(), icon="icons/shell.png"),
@@ -193,6 +196,12 @@ class SettingsLayoutSP(OP.SettingsLayout):
       if rl.check_collision_point_rec(rl.Vector2(mouse_pos.x, mouse_pos.y), panel_info.button_rect) and self._sidebar_scroller.scroll_panel.is_touch_valid():
         self.set_current_panel(panel_type)
         return
+
+  def set_replay_callback(self, callback):
+    # Forward route selection callback from ReplayListLayout to MainLayout
+    replay_panel = self._panels.get(PanelType.REPLAY)
+    if replay_panel and hasattr(replay_panel.instance, "set_start_callback"):
+      replay_panel.instance.set_start_callback(callback)
 
   def show_event(self):
     super().show_event()

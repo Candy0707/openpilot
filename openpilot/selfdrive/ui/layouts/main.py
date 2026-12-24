@@ -14,12 +14,14 @@ from openpilot.selfdrive.ui.body.layouts.onroad import BodyLayout
 if gui_app.sunnypilot_ui():
   from openpilot.selfdrive.ui.sunnypilot.layouts.settings.settings import SettingsLayoutSP as SettingsLayout
   from openpilot.selfdrive.ui.sunnypilot.layouts.home import HomeLayoutSP as HomeLayout
+  from openpilot.selfdrive.ui.sunnypilot.layouts.replay import ReplayLayout
 
 
 class MainState(IntEnum):
   HOME = 0
   SETTINGS = 1
   ONROAD = 2
+  REPLAY = 3
 
 
 class MainLayout(Widget):
@@ -36,11 +38,14 @@ class MainLayout(Widget):
     self._home_layout = HomeLayout()
     self._home_body_layout = BodyLayout()
     self._settings_layout = SettingsLayout()
+    self._replay_layout = ReplayLayout() if gui_app.sunnypilot_ui() else None
     self._layouts: dict[MainState, Widget] = {
       MainState.HOME: self._home_layout,
       MainState.SETTINGS: self._settings_layout,
       MainState.ONROAD: AugmentedRoadView(),
     }
+    if self._replay_layout is not None:
+      self._layouts[MainState.REPLAY] = self._replay_layout
 
     self._sidebar_rect = rl.Rectangle(0, 0, 0, 0)
     self._content_rect = rl.Rectangle(0, 0, 0, 0)
@@ -65,6 +70,9 @@ class MainLayout(Widget):
                                 open_settings=lambda: self.open_settings(PanelType.TOGGLES))
     self._home_layout._setup_widget.set_open_settings_callback(lambda: self.open_settings(PanelType.FIREHOSE))
     self._settings_layout.set_callbacks(on_close=self._set_mode_for_state)
+    if self._replay_layout is not None and hasattr(self._settings_layout, "set_replay_callback"):
+      self._settings_layout.set_replay_callback(self._on_start_replay)
+      self._replay_layout.set_exit_callback(self._on_exit_replay)
 
     for layout in (self._layouts[MainState.ONROAD], self._home_body_layout):
       layout.set_click_callback(self._on_onroad_clicked)
@@ -79,6 +87,11 @@ class MainLayout(Widget):
     self._content_rect = rl.Rectangle(self._rect.x + x_offset, self._rect.y, self._rect.width - x_offset, self._rect.height)
 
   def _handle_onroad_transition(self):
+    # During replay, tools/replay broadcasts recorded deviceState/pandaStates which can
+    # toggle ui_state.started; keep MainState.REPLAY isolated until the user exits.
+    if self._current_mode == MainState.REPLAY and ui_state.replay_active:
+      return
+
     if ui_state.started != self._prev_onroad:
       self._prev_onroad = ui_state.started
 
@@ -118,6 +131,17 @@ class MainLayout(Widget):
     for service in ('bookmarkButton', 'userBookmark'):
       msg = messaging.new_message(service, valid=True)
       self._pm.send(service, msg)
+
+  def _on_start_replay(self, route, options):
+    if self._replay_layout is None:
+      return
+    self._sidebar.set_visible(False)
+    self._set_current_layout(MainState.REPLAY)
+    self._replay_layout.start_replay(route, options)
+
+  def _on_exit_replay(self):
+    self._prev_onroad = ui_state.started
+    self._set_mode_for_state()
 
   def _on_onroad_clicked(self):
     self._sidebar.set_visible(not self._sidebar.is_visible)

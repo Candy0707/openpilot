@@ -113,6 +113,7 @@ class UIState(UIStateSP):
     self.chestnut_state = ChestnutState.DISCONNECTED
     self.started: bool = False
     self.ignition: bool = False
+    self.replay_active: bool = False  # True while tools/replay UI playback is active
     self.recording_audio: bool = False
     self.panda_type: log.PandaState.PandaType = log.PandaState.PandaType.unknown
     self.personality: log.LongitudinalPersonality = log.LongitudinalPersonality.standard
@@ -143,10 +144,10 @@ class UIState(UIStateSP):
     return self.started and (self.sm["selfdriveState"].enabled or self.sm["selfdriveStateSP"].mads.enabled)
 
   def is_onroad(self) -> bool:
-    return self.started
+    return self.started or self.replay_active
 
   def is_offroad(self) -> bool:
-    return not self.started
+    return not self.started and not self.replay_active
 
   def received_since_started(self, service: str) -> bool:
     return self.sm.recv_frame[service] > self._started_frame
@@ -202,7 +203,7 @@ class UIState(UIStateSP):
         callback()
 
   def _update_status(self) -> None:
-    if self.started and self.sm.updated["selfdriveState"]:
+    if (self.started or self.replay_active) and self.sm.updated["selfdriveState"]:
       ss = self.sm["selfdriveState"]
       state = ss.state
 

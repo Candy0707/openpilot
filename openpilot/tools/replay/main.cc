@@ -1,5 +1,8 @@
 #include <getopt.h>
+#include <unistd.h>
 
+#include <atomic>
+#include <csignal>
 #include <cstdlib>
 #include <iomanip>
 #include <iostream>
@@ -7,11 +10,119 @@
 #include <string>
 #include <vector>
 
+#include "json11/json11.hpp"
+#include "common/params.h"
 #include "common/prefix.h"
 #include "common/timing.h"
 #include "tools/replay/consoleui.h"
 #include "tools/replay/replay.h"
 #include "tools/replay/util.h"
+
+namespace {
+
+// Control/status keys exchanged with the Raylib UI via openpilot's native Params
+// (backed by shared memory / tmpfs under /dev/shm/params, no extra socket needed).
+constexpr const char *REPLAY_CMD_PARAM = "ReplayCmd";
+constexpr const char *REPLAY_STATUS_PARAM = "ReplayStatus";
+
+// Global shutdown flag set by SIGINT / SIGTERM in headless mode
+std::atomic<bool> g_headless_exit{false};
+
+void headlessSignalHandler(int /*sig*/) {
+  g_headless_exit = true;
+}
+
+// Serialize current Replay state as a JSON string for Params("ReplayStatus").
+std::string formatStatusJson(const Replay &replay, const std::string &route_name) {
+  json11::Json status = json11::Json::object{
+      {"type", "status"},
+      {"route", route_name},
+      {"current_sec", replay.currentSeconds()},
+      {"min_sec", replay.minSeconds()},
+      {"max_sec", replay.maxSeconds()},
+      {"paused", replay.isPaused()},
+      {"speed", replay.getSpeed()},
+      {"loop", replay.loop()},
+  };
+  return status.dump();
+}
+
+// Execute a single JSON command read from Params("ReplayCmd").
+// Returns false if the process should terminate (e.g., {"cmd": "quit"}).
+bool handleControlCommand(const std::string &raw, Replay &replay) {
+  std::string err;
+  auto json = json11::Json::parse(raw, err);
+  if (!err.empty() || !json.is_object()) {
+    return true;
+  }
+
+  const std::string cmd = json["cmd"].string_value();
+  if (cmd == "pause") {
+    replay.pause(true);
+  } else if (cmd == "resume") {
+    replay.pause(false);
+  } else if (cmd == "toggle_pause") {
+    replay.pause(!replay.isPaused());
+  } else if (cmd == "seek" && json["sec"].is_number()) {
+    replay.seekTo(json["sec"].number_value(), false);
+  } else if (cmd == "seek_rel" && json["sec"].is_number()) {
+    replay.seekTo(json["sec"].number_value(), true);
+  } else if (cmd == "speed" && json["value"].is_number()) {
+    float clamped = std::clamp(static_cast<float>(json["value"].number_value()),
+                               ConsoleUI::speed_array.front(),
+                               ConsoleUI::speed_array.back());
+    replay.setSpeed(clamped);
+  } else if (cmd == "loop" && json["enabled"].is_bool()) {
+    replay.setLoop(json["enabled"].bool_value());
+  } else if (cmd == "quit") {
+    return false;
+  }
+  return true;
+}
+
+// Run replay without ncurses ConsoleUI, communicating with Raylib UI via Params.
+int runHeadlessLoop(Replay &replay, const std::string &route_name) {
+  std::signal(SIGINT, headlessSignalHandler);
+  std::signal(SIGTERM, headlessSignalHandler);
+
+  Params params;
+  // Clear any stale command left over from a previous session
+  params.remove(REPLAY_CMD_PARAM);
+  params.put(REPLAY_STATUS_PARAM, formatStatusJson(replay, route_name));
+
+  uint64_t last_status_ns = 0;
+  constexpr uint64_t STATUS_INTERVAL_NS = 100'000'000ULL;  // 10 Hz status updates
+
+  while (!g_headless_exit.load()) {
+    // Poll pending command from UI via Params
+    std::string cmd_raw = params.get(REPLAY_CMD_PARAM);
+    if (!cmd_raw.empty()) {
+      params.remove(REPLAY_CMD_PARAM);
+      if (!handleControlCommand(cmd_raw, replay)) {
+        break;
+      }
+      // Push updated status immediately after handling a command
+      params.put(REPLAY_STATUS_PARAM, formatStatusJson(replay, route_name));
+      last_status_ns = nanos_since_boot();
+    }
+
+    // Periodically publish playback status to UI
+    uint64_t now_ns = nanos_since_boot();
+    if ((now_ns - last_status_ns) >= STATUS_INTERVAL_NS) {
+      last_status_ns = now_ns;
+      params.put(REPLAY_STATUS_PARAM, formatStatusJson(replay, route_name));
+    }
+
+    ::usleep(20'000);  // 20 ms poll interval keeps UI controls responsive with negligible CPU
+  }
+
+  replay.stop();
+  params.remove(REPLAY_CMD_PARAM);
+  params.remove(REPLAY_STATUS_PARAM);
+  return 0;
+}
+
+}  // namespace
 
 const std::string helpText =
 R"(Usage: replay [options] [route]
@@ -35,6 +146,7 @@ Options:
       --no-vipc      Do not output video
       --all          Output all messages including bookmarkButton, uiDebug, userBookmark
       --benchmark    Run in benchmark mode (process all events then exit with stats)
+      --headless     Run without ncurses ConsoleUI; exchange control/status via Params
   -h, --help         Show this help message
 )";
 
@@ -46,6 +158,7 @@ struct ReplayConfig {
   std::string prefix;
   uint32_t flags = REPLAY_FLAG_NONE;
   bool auto_source = false;
+  bool headless = false;
   int start_seconds = 0;
   int cache_segments = -1;
   float playback_speed = -1;
@@ -73,6 +186,7 @@ bool parseArgs(int argc, char *argv[], ReplayConfig &config) {
       {"no-vipc", no_argument, nullptr, 0},
       {"all", no_argument, nullptr, 0},
       {"benchmark", no_argument, nullptr, 0},
+      {"headless", no_argument, nullptr, 0},
       {"help", no_argument, nullptr, 'h'},
       {nullptr, 0, nullptr, 0},  // Terminating entry
   };
@@ -110,6 +224,7 @@ bool parseArgs(int argc, char *argv[], ReplayConfig &config) {
         std::string name = cli_options[option_index].name;
         if (name == "demo") config.route = DEMO_ROUTE;
         else if (name == "auto") config.auto_source = true;
+        else if (name == "headless") config.headless = true;
         else config.flags |= flag_map.at(name);
         break;
       }
@@ -183,6 +298,11 @@ int main(int argc, char *argv[]) {
     }
 
     return 0;
+  }
+
+  if (config.headless) {
+    replay.start(config.start_seconds);
+    return runHeadlessLoop(replay, replay.route().name());
   }
 
   ConsoleUI console_ui(&replay);

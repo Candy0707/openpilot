@@ -1,0 +1,366 @@
+"""
+Copyright (c) 2021-, Haibin Wen, sunnypilot, and a number of other contributors.
+
+This file is part of sunnypilot and is licensed under the MIT License.
+See the LICENSE.md file in the root directory for more details.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import signal
+import subprocess
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from openpilot.common.basedir import BASEDIR
+from openpilot.common.params import Params
+from openpilot.common.swaglog import cloudlog
+
+# Default route storage directory on comma devices (C3X / C4)
+DEFAULT_DATA_DIR = "/data/media/0/realdata"
+REPLAY_BINARY = os.path.join(BASEDIR, "tools", "replay", "replay")
+DEMO_ROUTE = "5beb9b58bd12b691/0000010a--a51155e496"
+
+# Shared-memory Params keys exchanged directly with tools/replay --headless
+REPLAY_CMD_PARAM = "ReplayCmd"
+REPLAY_STATUS_PARAM = "ReplayStatus"
+
+# Segment folder name pattern: e.g. 2026-12-20--10-20-30--0 or 0000010a--a51155e496--0
+_SEG_DIR_RE = re.compile(r"^(.+)--(\d+)$")
+
+SPEED_OPTIONS = (0.2, 0.5, 1.0, 2.0, 4.0)
+
+
+@dataclass
+class ReplayRouteInfo:
+  """Metadata for a single local route discovered under realdata."""
+  route_name: str
+  data_dir: str
+  segments: list[int] = field(default_factory=list)
+  has_rlog: bool = False
+  has_qlog: bool = False
+  has_fcam: bool = False
+  has_ecam: bool = False
+  has_dcam: bool = False
+  has_qcam: bool = False
+  latest_mtime: float = 0.0
+  is_demo: bool = False
+
+  @property
+  def segment_count(self) -> int:
+    return len(self.segments)
+
+  @property
+  def duration_approx_sec(self) -> int:
+    return self.segment_count * 60
+
+  @property
+  def camera_badges(self) -> str:
+    badges = []
+    if self.has_fcam:
+      badges.append("F")
+    if self.has_ecam:
+      badges.append("E")
+    if self.has_dcam:
+      badges.append("D")
+    if self.has_qcam:
+      badges.append("Q")
+    return "/".join(badges) if badges else "NO VID"
+
+
+@dataclass
+class ReplayOptions:
+  """Launch flags selected from the Raylib UI.
+
+  Multi-camera streams are enabled by default so the UI can switch
+  between Road / Wide / Cabin streams instantaneously via VisionIpc
+  without restarting tools/replay.
+  """
+  load_wide_road: bool = True
+  load_cabin: bool = True
+  use_qcam: bool = False
+  no_hw_decoder: bool = False
+  loop: bool = False
+  cache_segments: int = 3
+
+
+@dataclass
+class ReplayStatus:
+  """Latest state snapshot read from Params('ReplayStatus')."""
+  running: bool = False
+  connected: bool = False
+  route: str = ""
+  current_sec: float = 0.0
+  min_sec: float = 0.0
+  max_sec: float = 0.0
+  paused: bool = False
+  speed: float = 1.0
+  loop: bool = False
+  error: str = ""
+
+  @property
+  def duration_sec(self) -> float:
+    return max(0.0, self.max_sec - self.min_sec)
+
+  @property
+  def progress(self) -> float:
+    dur = self.duration_sec
+    if dur <= 0.0:
+      return 0.0
+    return max(0.0, min(1.0, (self.current_sec - self.min_sec) / dur))
+
+
+def scan_local_routes(data_dir: str = DEFAULT_DATA_DIR) -> list[ReplayRouteInfo]:
+  """Scan realdata directory and group segment folders into route entries."""
+  routes: dict[str, ReplayRouteInfo] = {}
+  root = Path(data_dir)
+  if not root.exists() or not root.is_dir():
+    return []
+
+  try:
+    entries = list(root.iterdir())
+  except OSError as e:
+    cloudlog.warning(f"Failed to list route directory {data_dir}: {e}")
+    return []
+
+  for entry in entries:
+    if not entry.is_dir():
+      continue
+    match = _SEG_DIR_RE.match(entry.name)
+    if not match:
+      continue
+
+    route_name = match.group(1)
+    seg_num = int(match.group(2))
+    info = routes.get(route_name)
+    if info is None:
+      info = ReplayRouteInfo(route_name=route_name, data_dir=data_dir)
+      routes[route_name] = info
+
+    info.segments.append(seg_num)
+    try:
+      mtime = entry.stat().st_mtime
+      if mtime > info.latest_mtime:
+        info.latest_mtime = mtime
+    except OSError:
+      pass
+
+    # Inspect files inside segment folder to display accurate camera/log availability
+    try:
+      for f in entry.iterdir():
+        if not f.is_file():
+          continue
+        fname = f.name
+        if fname in ("rlog", "rlog.bz2", "rlog.zst"):
+          info.has_rlog = True
+        elif fname in ("qlog", "qlog.bz2", "qlog.zst"):
+          info.has_qlog = True
+        elif fname == "fcamera.hevc":
+          info.has_fcam = True
+        elif fname == "ecamera.hevc":
+          info.has_ecam = True
+        elif fname == "dcamera.hevc":
+          info.has_dcam = True
+        elif fname == "qcamera.ts":
+          info.has_qcam = True
+    except OSError:
+      pass
+
+  # Keep only routes that have at least one log file
+  valid_routes = [r for r in routes.values() if r.has_rlog or r.has_qlog]
+  for r in valid_routes:
+    r.segments.sort()
+  valid_routes.sort(key=lambda r: r.latest_mtime, reverse=True)
+  return valid_routes
+
+
+class ReplayController:
+  """Manages tools/replay subprocess lifecycle and Params-based IPC control."""
+
+  def __init__(self, binary_path: str = REPLAY_BINARY):
+    self._binary_path = binary_path
+    self._params = Params()
+    self._proc: subprocess.Popen[bytes] | None = None
+    self._last_status_raw = ""
+    self.status = ReplayStatus()
+    self.active_options = ReplayOptions()
+    self.active_route: ReplayRouteInfo | None = None
+
+  @property
+  def is_running(self) -> bool:
+    return self._proc is not None and self._proc.poll() is None
+
+  def start(self, route: ReplayRouteInfo, options: ReplayOptions) -> bool:
+    """Launch tools/replay in headless mode using native Params for control/status."""
+    self.stop()
+    self.status = ReplayStatus(route=route.route_name, loop=options.loop)
+    self.active_options = options
+    self.active_route = route
+    self._last_status_raw = ""
+
+    if not os.path.isfile(self._binary_path):
+      msg = f"replay binary not found: {self._binary_path}"
+      cloudlog.error(msg)
+      self.status.error = msg
+      return False
+
+    # Clear stale Params entries before launching
+    self._clear_params()
+
+    cmd = [
+      self._binary_path,
+      "--headless",
+      "-c", str(max(1, options.cache_segments)),
+    ]
+
+    if route.is_demo:
+      cmd.append("--demo")
+    else:
+      cmd.extend(["-d", route.data_dir, route.route_name])
+
+    # Load all available cameras upfront so UI can switch VisionStreamType instantaneously
+    if options.load_wide_road and (route.has_ecam or route.is_demo):
+      cmd.append("--wide-road")
+    if options.load_cabin and (route.has_dcam or route.is_demo):
+      cmd.append("--cabin")
+    if options.use_qcam or (not route.has_fcam and route.has_qcam and not route.is_demo):
+      cmd.append("--qcam")
+    if options.no_hw_decoder:
+      cmd.append("--no-hw-decoder")
+    if not options.loop:
+      cmd.append("--no-loop")
+
+    cloudlog.info(f"Starting replay: {' '.join(cmd)}")
+    try:
+      # Start in its own session so we can cleanly terminate the process group
+      self._proc = subprocess.Popen(
+        cmd,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        start_new_session=True,
+      )
+      self.status.running = True
+      return True
+    except OSError as e:
+      msg = f"Failed to start replay: {e}"
+      cloudlog.error(msg)
+      self.status.error = msg
+      self._proc = None
+      return False
+
+  def stop(self) -> None:
+    """Gracefully stop tools/replay and guarantee VisionIpcServer cleanup."""
+    if self._proc is not None:
+      self._send_cmd({"cmd": "quit"})
+      proc = self._proc
+      self._proc = None
+      if proc.poll() is None:
+        try:
+          os.killpg(proc.pid, signal.SIGTERM)
+        except OSError:
+          pass
+        try:
+          proc.wait(timeout=2.0)
+        except subprocess.TimeoutExpired:
+          cloudlog.warning("replay did not exit on SIGTERM; sending SIGKILL")
+          try:
+            os.killpg(proc.pid, signal.SIGKILL)
+          except OSError:
+            pass
+          try:
+            proc.wait(timeout=1.0)
+          except subprocess.TimeoutExpired:
+            pass
+      if proc.stderr is not None:
+        try:
+          proc.stderr.close()
+        except OSError:
+          pass
+
+    self._clear_params()
+    self._last_status_raw = ""
+    self.status.running = False
+    self.status.connected = False
+
+  def poll(self) -> None:
+    """Non-blocking poll called once per UI render frame."""
+    if self._proc is None:
+      return
+
+    rc = self._proc.poll()
+    if rc is not None:
+      err_text = ""
+      if rc != 0 and self._proc.stderr is not None:
+        try:
+          err_text = self._proc.stderr.read().decode("utf-8", errors="replace").strip()[-240:]
+        except OSError:
+          pass
+      self.status.running = False
+      self.status.connected = False
+      if rc != 0 and not self.status.error:
+        self.status.error = err_text or f"replay exited with code {rc}"
+      self._proc = None
+      return
+
+    # Read latest JSON status snapshot written by tools/replay into Params
+    raw = self._params.get(REPLAY_STATUS_PARAM, encoding="utf8")
+    if raw and raw != self._last_status_raw:
+      self._last_status_raw = raw
+      self._handle_status_json(raw)
+
+  def pause(self, paused: bool) -> None:
+    self._send_cmd({"cmd": "pause" if paused else "resume"})
+
+  def toggle_pause(self) -> None:
+    self._send_cmd({"cmd": "toggle_pause"})
+
+  def seek(self, seconds: float) -> None:
+    self._send_cmd({"cmd": "seek", "sec": float(seconds)})
+
+  def seek_relative(self, delta_seconds: float) -> None:
+    self._send_cmd({"cmd": "seek_rel", "sec": float(delta_seconds)})
+
+  def set_speed(self, speed: float) -> None:
+    self._send_cmd({"cmd": "speed", "value": float(speed)})
+
+  def cycle_speed(self) -> None:
+    cur = self.status.speed
+    next_speed = SPEED_OPTIONS[0]
+    for s in SPEED_OPTIONS:
+      if s > cur + 0.05:
+        next_speed = s
+        break
+    self.set_speed(next_speed)
+
+  def _clear_params(self) -> None:
+    for key in (REPLAY_CMD_PARAM, REPLAY_STATUS_PARAM):
+      try:
+        self._params.remove(key)
+      except Exception:
+        pass
+
+  def _send_cmd(self, payload: dict) -> bool:
+    try:
+      self._params.put(REPLAY_CMD_PARAM, json.dumps(payload))
+      return True
+    except Exception as e:
+      cloudlog.warning(f"Failed to send replay command: {e}")
+      return False
+
+  def _handle_status_json(self, raw: str) -> None:
+    try:
+      msg = json.loads(raw)
+    except json.JSONDecodeError:
+      return
+    if msg.get("type") != "status":
+      return
+    self.status.connected = True
+    self.status.route = str(msg.get("route", self.status.route))
+    self.status.current_sec = float(msg.get("current_sec", self.status.current_sec))
+    self.status.min_sec = float(msg.get("min_sec", self.status.min_sec))
+    self.status.max_sec = float(msg.get("max_sec", self.status.max_sec))
+    self.status.paused = bool(msg.get("paused", self.status.paused))
+    self.status.speed = float(msg.get("speed", self.status.speed))
+    self.status.loop = bool(msg.get("loop", self.status.loop))

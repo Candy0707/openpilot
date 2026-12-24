@@ -23,6 +23,11 @@ SetOption('num_jobs', max(1, int(os.cpu_count()/(1 if "CI" in os.environ else 2)
 AddOption('--ccflags', action='store', type='string', default='', help='pass arbitrary flags over the command line')
 AddOption('--verbose', action='store_true', default=False, help='show full build commands')
 AddOption('--installers', action='store_true', default=False, help='build device installers')
+AddOption('--no-replay',
+          action='store_false',
+          dest='build_replay',
+          default=True,
+          help='skip building tools/replay on comma_arm64 hardware')
 release = not os.path.exists(File('#.gitmodules').abspath) # file absent on release branch, see release_files.py
 AddOption('--minimal',
           action='store_false',
@@ -292,6 +297,13 @@ SConscript([
   'openpilot/selfdrive/modeld/SConscript',
   'openpilot/selfdrive/ui/SConscript',
 ])
+
+# Build replay tool on comma hardware (C3X / C4) for on-device Raylib UI playback
+# Use --no-replay to skip building tools/replay on comma_arm64 if desired.
+if arch == "comma_arm64" and GetOption('build_replay'):
+  SConscript([
+    'openpilot/tools/replay/SConscript',
+  ])
 
 # Build desktop-only tools
 if GetOption('extras') and arch != "comma_arm64":
