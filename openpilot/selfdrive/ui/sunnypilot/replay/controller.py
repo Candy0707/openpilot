@@ -39,6 +39,24 @@ DEMO_ROUTE = "5beb9b58bd12b691/0000010a--a51155e496"
 REPLAY_CMD_PARAM = "ReplayCmd"
 REPLAY_STATUS_PARAM = "ReplayStatus"
 
+# Services owned by live offroad processes (manager, hardwared, pandad, timed, etc.).
+# Blocking these in tools/replay prevents MultiplePublishersError from killing them!
+BLOCKED_OFFROAD_SERVICES = (
+  "managerState",
+  "deviceState",
+  "pandaStates",
+  "peripheralState",
+  "can",
+  "clocks",
+  "logMessage",
+  "liveMapDataSP",
+  "modelManagerSP",
+  "backupManagerSP",
+  "uiDebug",
+  "bookmarkButton",
+  "userBookmark",
+)
+
 # Segment folder name pattern: e.g. 2026-12-20--10-20-30--0 or 0000010a--a51155e496--0
 _SEG_DIR_RE = re.compile(r"^(.+)--(\d+)$")
 
@@ -226,6 +244,7 @@ class ReplayController:
     cmd = [
       self._binary_path,
       "--headless",
+      "-b", ",".join(BLOCKED_OFFROAD_SERVICES),
       "-c", str(max(1, options.cache_segments)),
     ]
 
@@ -319,8 +338,10 @@ class ReplayController:
       return
 
     # Read latest JSON status snapshot written by tools/replay into Params
-    raw = self._params.get(REPLAY_STATUS_PARAM, encoding="utf8")
-    if raw and raw != self._last_status_raw:
+    raw = self._params.get(REPLAY_STATUS_PARAM)
+    if isinstance(raw, (bytes, bytearray)):
+      raw = raw.decode("utf-8", errors="replace")
+    if isinstance(raw, str) and raw and raw != self._last_status_raw:
       self._last_status_raw = raw
       self._handle_status_json(raw)
 
