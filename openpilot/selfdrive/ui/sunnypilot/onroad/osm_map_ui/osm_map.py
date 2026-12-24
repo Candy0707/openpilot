@@ -71,7 +71,7 @@ class OSM_Map_Renderer(Widget):
     lane = self.model_renderer._lane_lines[1].raw_points
     if rp.valid:
       pts = lane[lane[:, 0] <= rp.x[-1]].copy()
-      pts[:, 1] = np.interp(pts[:, 0], rp.x, rp.y) + self.model_renderer._camera_offset - lane[0, 1]
+      pts[:, 1] = np.interp(pts[:, 0], rp.x, rp.y) + self.model_renderer._camera_offset - 1.5
       self._road_path_raw = pts
 
     # 2. 更新紅綠燈 / 停止牌 / 測速照相 / VD 車流狀態
