@@ -119,7 +119,7 @@ class OSM_Map_Renderer(Widget):
     vd = live_map.vdAhead
     self._vd_valid = bool(vd.valid)
     self._vd_dist = float(vd.distance)
-    self._vd_speed = float(vd.speedMps)
+    self._vd_speed = float(vd.speedMps * CV.MS_TO_KPH)
 
 
   @staticmethod
