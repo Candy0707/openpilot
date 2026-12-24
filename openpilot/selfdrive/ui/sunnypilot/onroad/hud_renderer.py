@@ -162,7 +162,6 @@ class HudRendererSP(HudRenderer):
     self.trend_ui.render(rect)
     self.live_map_ui.render(rect)
 
-
     long_plan = ui_state.sm['longitudinalPlan']
     long_planSP = ui_state.sm['longitudinalPlanSP']
     text = f'{str(long_plan.longitudinalPlanSource)}\n{str(long_planSP.longitudinalPlanSource)}'

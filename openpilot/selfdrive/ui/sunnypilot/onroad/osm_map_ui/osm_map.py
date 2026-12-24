@@ -79,7 +79,7 @@ class OSM_Map_Renderer(Widget):
         if m_pts.shape[0] > 1:
           rp_z = np.interp(rp_x, m_pts[:, 0], m_pts[:, 2]).astype(np.float32)
 
-      # roadPath 第 0 格為車身後方 -10m；UI 僅取前方 (>= 0m) 計算弧長，確保距離標籤與 _point_at_distance 對齊
+      # roadPath 第 0 格為車身後方 -10m；UI 僅取前方 (>= 0m) 計算弧長
       fwd_mask = rp_x >= 0.0
       fx, fy, fz = rp_x[fwd_mask], rp_y[fwd_mask], rp_z[fwd_mask]
       if fx.size > 0:
@@ -110,21 +110,9 @@ class OSM_Map_Renderer(Widget):
     self._cam_dist = float(sc.distance)
     self._cam_speed_limit = float(sc.speedLimit)
 
-  def _point_at_distance(self, dist_m: float, z_hover: float = 1.8):
-    """沿 roadPath 內插指定距離 dist_m 的車體座標，並投影至螢幕座標。"""
-    if self._road_path_raw.shape[0] > 1 and self._road_path_s.size == self._road_path_raw.shape[0]:
-      x = float(np.interp(dist_m, self._road_path_s, self._road_path_raw[:, 0]))
-      y = float(np.interp(dist_m, self._road_path_s, self._road_path_raw[:, 1]))
-      z = float(np.interp(dist_m, self._road_path_s, self._road_path_raw[:, 2]))
-    else:
-      x = dist_m
-      y = float(self.model_renderer._camera_offset)
-      z = 0.0
-    return self.map(x, y, z + z_hover)
-
   @staticmethod
   def _scale_for_distance(dist_m: float) -> float:
-    return float(np.clip(46.0 / (dist_m / 28.0 + 1.0), 0.72, 1.35))
+    return float(np.interp(dist_m, [0, 500], [2.0, 0.1]))
 
   def _draw_distance_tag(self, right_x: float, bottom_y: float, dist_m: float, scale: float) -> None:
     """於圖示右下角繪製剩餘距離標籤（m）。"""
@@ -195,11 +183,11 @@ class OSM_Map_Renderer(Widget):
 
   def _speed_camera_render(self) -> None:
     """測速照相：紅圈白底黑字圓圈，顯示速限數字。"""
-    pt = self._point_at_distance(self._cam_dist, z_hover=2.2)
+    pt = self.map(self._cam_dist, 0)
     if pt is None:
       return
 
-    cx, cy = pt
+    cx, cy = pt[0], pt[1]
     scale = self._scale_for_distance(self._cam_dist)
     radius = 30.0 * scale
 
@@ -213,21 +201,21 @@ class OSM_Map_Renderer(Widget):
 
   def trafficLight_render(self) -> None:
     """紅綠燈：直立三燈號外殼圖案。"""
-    pt = self._point_at_distance(self._tl_dist, z_hover=3.4)
+    pt = self.map(self._tl_dist, 0)
     if pt is None:
       return
 
-    cx, cy = pt
+    cx, cy = pt[0], pt[1]
     scale = self._scale_for_distance(self._tl_dist)
-    w = 34.0 * scale
-    h = 84.0 * scale
+    w = 50.0 * scale
+    h = 120.0 * scale
     body = rl.Rectangle(cx - w / 2.0, cy - h / 2.0, w, h)
 
     rl.draw_rectangle_rounded(body, 0.38, 8, TL_BODY_COLOR)
     rl.draw_rectangle_rounded_lines_ex(body, 0.38, 8, max(2.0, 2.2 * scale), TL_BORDER_COLOR)
 
-    light_r = 9.0 * scale
-    gap = 22.0 * scale
+    light_r = 16.0 * scale
+    gap = 36.0 * scale
     rl.draw_circle(int(cx), int(cy - gap), light_r, TL_RED)
     rl.draw_circle(int(cx), int(cy), light_r, TL_YELLOW)
     rl.draw_circle(int(cx), int(cy + gap), light_r, TL_GREEN)
@@ -236,7 +224,7 @@ class OSM_Map_Renderer(Widget):
 
   def trafficStop_render(self) -> None:
     """停止牌：紅圈白底黑字圓圈，顯示 STOP。"""
-    pt = self._point_at_distance(self._stop_dist, z_hover=1.9)
+    pt = self.map(self._stop_dist, 0)
     if pt is None:
       return
 
