@@ -147,8 +147,11 @@ class MainLayout(Widget):
   def _on_exit_replay(self):
     self._prev_onroad = ui_state.started
     self._set_mode_for_state()
+    self._update_layout_rects()
 
   def _on_onroad_clicked(self):
+    if self._current_mode == MainState.REPLAY and ui_state.replay_active:
+      return
     self._sidebar.set_visible(not self._sidebar.is_visible)
 
   def _on_body_changed(self):

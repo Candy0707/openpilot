@@ -100,6 +100,8 @@ class ReplayLayout(Widget):
   def _render(self, rect: rl.Rectangle) -> None:
     self._controller.poll()
     self._overlay.handle_input(self._controller.status)
+    if not ui_state.replay_active:
+      return
 
     rl.draw_rectangle_rec(rect, rl.BLACK)
     self._road_view.render(rect)
