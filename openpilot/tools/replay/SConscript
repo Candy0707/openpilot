@@ -9,7 +9,12 @@ base_libs = [common, messaging, cereal, visionipc, 'm', 'pthread']
 replay_lib_src = ["replay.cc", "consoleui.cc", "camera.cc", "filereader.cc", "logreader.cc", "framereader.cc",
                   "route.cc", "util.cc", "seg_mgr.cc", "timeline.cc", "py_process.cc", "py_tools.cc"]
 if arch != "Darwin":
-  replay_lib_src.append("#openpilot/system/loggerd/encoder/v4l_decoder.cc")
+  v4l_decoder_src = "#openpilot/system/loggerd/encoder/v4l_decoder.cc"
+  if arch == "comma_arm64":
+    # Reuse loggerd/SConscript's env so v4l_decoder.o has a single build action
+    replay_lib_src.append(env.Object(v4l_decoder_src))
+  else:
+    replay_lib_src.append(v4l_decoder_src)
 replay_lib = replay_env.Library("replay", replay_lib_src, LIBS=base_libs, FRAMEWORKS=base_frameworks)
 Export('replay_lib')
 replay_libs = [replay_lib] + ffmpeg_libs + ['ncurses'] + base_libs
