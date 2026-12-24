@@ -17,7 +17,7 @@ class RoadNameRenderer(Widget):
     super().__init__()
     self.road_name = ""
     self.is_metric = False
-    self.font_demi = gui_app.font(FontWeight.NORMAL)
+    self.font_demi = gui_app.font(FontWeight.DISPLAY)
 
   def update(self):
     sm = ui_state.sm
