@@ -100,10 +100,6 @@ msgstr "新增"
 msgid "AEB: Risk of Collision"
 msgstr "AEB：碰撞風險"
 
-#: openpilot/selfdrive/ui/sunnypilot/onroad/osm_map_ui/osm_map.py
-msgid "AHEAD {} {}"
-msgstr "前方 {} {}"
-
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/trips.py
 msgid "ALL TIME"
 msgstr "全部時間"
@@ -1232,6 +1228,10 @@ msgstr "故障"
 msgid "FETCHING..."
 msgstr "取得中..."
 
+#: openpilot/selfdrive/ui/sunnypilot/onroad/osm_map_ui/osm_map.py
+msgid "FLOW"
+msgstr "車流"
+
 #: openpilot/system/ui/widgets/network.py
 msgid "FORGETTING..."
 msgstr "正在遺忘..."
@@ -1622,7 +1622,6 @@ msgstr "MADS 螢幕啟動方式"
 #: openpilot/selfdrive/ui/mici/onroad/hud_renderer.py
 #: openpilot/selfdrive/ui/onroad/hud_renderer.py
 #: openpilot/selfdrive/ui/sunnypilot/onroad/hud_renderer.py
-#: openpilot/selfdrive/ui/sunnypilot/onroad/osm_map_ui/osm_map.py
 msgid "MAX"
 msgstr "最大"
 
@@ -3579,6 +3578,10 @@ msgstr ""
 #: openpilot/selfdrive/ui/sunnypilot/mici/layouts/settings.py
 msgid "disengage to enable always offroad"
 msgstr "請先脫離才能啟用保持 Offroad"
+
+#: openpilot/selfdrive/ui/sunnypilot/onroad/osm_map_ui/osm_map.py
+msgid "dist {} {}"
+msgstr "距離 {} {}"
 
 #: openpilot/selfdrive/ui/mici/layouts/onboarding.py
 msgid "do you want to share video data for training?"

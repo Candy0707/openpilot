@@ -21,8 +21,8 @@ class SteeringWheelRenderer(Widget):
     self._font_bold: rl.Font = gui_app.font(FontWeight.BOLD)
 
     # 載入方向盤基礎圖示與發光高光紋理
-    self._txt_wheel: rl.Texture = gui_app.texture('icons_mici/wheel.png', WHEEL_SIZE, WHEEL_SIZE)
-    self._txt_wheel_highlight = self._glow_highlight_texture('icons_mici/wheel.png', WHEEL_SIZE)
+    self._txt_wheel: rl.Texture = gui_app.texture('../../sunnypilot/selfdrive/assets/offroad/icon_lateral.png', WHEEL_SIZE, WHEEL_SIZE)
+    self._txt_wheel_highlight = self._glow_highlight_texture('../../sunnypilot/selfdrive/assets/offroad/icon_lateral.png', WHEEL_SIZE)
 
     # 計算每幀時間間隔（dt），用於一階低通濾波器時間常數初始化
     dt = 1 / gui_app.target_fps

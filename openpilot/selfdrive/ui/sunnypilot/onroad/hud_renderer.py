@@ -143,6 +143,12 @@ class HudRendererSP(HudRenderer):
   def _render(self, rect: rl.Rectangle) -> None:
     super()._render(rect)
 
+    self.trend_ui.render(rect)
+    self.live_map_ui.render(rect)
+    self.road_name_renderer.render(rect)
+    self.radar_ui.render(rect)
+    self.steering_wheel_renderer.render(rect)
+
     if ui_state.torque_bar:
       torque_rect = rect
       if ui_state.developer_ui in (DeveloperUiState.BOTTOM, DeveloperUiState.BOTH):
@@ -150,17 +156,12 @@ class HudRendererSP(HudRenderer):
       self._torque_bar.render(torque_rect)
 
     self.developer_ui.render(rect)
-    self.radar_ui.render(rect)
-    self.road_name_renderer.render(rect)
     self.speed_limit_renderer.render(rect)
     self._draw_set_speed(rect)
     self.smart_cruise_control_renderer.render(rect)
     self.turn_signal_controller.render(rect)
     self.circular_alerts_renderer.render(rect)
-    self.steering_wheel_renderer.render(rect)
     self.rocket_fuel._render(rect)
-    self.trend_ui.render(rect)
-    self.live_map_ui.render(rect)
 
     long_plan = ui_state.sm['longitudinalPlan']
     long_planSP = ui_state.sm['longitudinalPlanSP']

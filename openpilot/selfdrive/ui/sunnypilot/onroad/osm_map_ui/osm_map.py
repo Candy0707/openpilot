@@ -27,15 +27,12 @@ DIST_BG_COLOR = rl.Color(0, 0, 0, 155)
 class OSM_Map_Renderer(Widget):
   def __init__(self, model_renderer):
     super().__init__()
-    # 儲存傳入的 model_renderer，用於將 3D 車體座標與道路線條投影至 2D 螢幕座標
     self.model_renderer = model_renderer
     self._font_bold: rl.Font = gui_app.font(FontWeight.BOLD)
     self._font_semi_bold: rl.Font = gui_app.font(FontWeight.SEMI_BOLD)
 
-    # 快取當前幀 liveMapDataSP 狀態
     self._has_data = False
     self._road_path_raw = np.empty((0, 3), dtype=np.float32)
-    self._road_path_s = np.empty((0,), dtype=np.float32)
 
     self._tl_valid = False
     self._tl_dist = 0.0
@@ -58,8 +55,7 @@ class OSM_Map_Renderer(Widget):
       return None
 
   def map(self, x: float, y: float, z: float = 0.0):
-    offset = self.model_renderer._path_offset_z
-    return self.map_to_screen(x, y, z + offset)
+    return self.map_to_screen(x, y, z + self.model_renderer._path_offset_z)
 
   def _update_state(self) -> None:
     sm = ui_state.sm
@@ -70,39 +66,15 @@ class OSM_Map_Renderer(Widget):
     live_map = sm['liveMapDataSP']
     self._has_data = True
 
-    # 1. 更新 roadPath 3D 點（x 前正、y 左正，與 modelV2.position 同座標系）
+    # 1. 更新 roadPath 3D 點（x 前正、y 左正，z 借 modelV2 貼合坡道）
     rp = live_map.roadPath
-    n_pts = min(len(rp.x), len(rp.y), len(rp.c), len(rp.t))
-    if rp.valid and n_pts > 0:
-      # pycapnp _DynamicListReader 不支援切片 [:n_pts]，需先轉為 numpy 陣列再切片
-      rp_x = np.asarray(rp.x, dtype=np.float32)[:n_pts]
-      rp_y = np.asarray(rp.y, dtype=np.float32)[:n_pts] + float(self.model_renderer._camera_offset)
+    lane = self.model_renderer._lane_lines[1].raw_points
+    if rp.valid:
+      pts = lane[lane[:, 0] <= rp.x[-1]].copy()
+      pts[:, 1] = np.interp(pts[:, 0], rp.x, rp.y) + self.model_renderer._camera_offset - lane[0, 1]
+      self._road_path_raw = pts
 
-      # 若有 modelV2 高度資訊，依 x 線性內插 z，使道路線條在坡道上貼合路面
-      rp_z = np.zeros(n_pts, dtype=np.float32)
-      if sm.valid['modelV2'] and sm.alive['modelV2']:
-        m_pts = self.model_renderer._path.raw_points
-        if m_pts.shape[0] > 1:
-          rp_z = np.interp(rp_x, m_pts[:, 0], m_pts[:, 2]).astype(np.float32)
-
-      # roadPath 第 0 格為車身後方 -10m；UI 僅取前方 (>= 0m) 計算弧長
-      fwd_mask = rp_x >= 0.0
-      fx, fy, fz = rp_x[fwd_mask], rp_y[fwd_mask], rp_z[fwd_mask]
-      if fx.size > 0:
-        self._road_path_raw = np.column_stack((fx, fy, fz)).astype(np.float32)
-        if fx.size > 1:
-          seg_d = np.hypot(np.diff(fx), np.diff(fy))
-          self._road_path_s = np.concatenate(([0.0], np.cumsum(seg_d))).astype(np.float32)
-        else:
-          self._road_path_s = np.array([float(fx[0])], dtype=np.float32)
-      else:
-        self._road_path_raw = np.empty((0, 3), dtype=np.float32)
-        self._road_path_s = np.empty((0,), dtype=np.float32)
-    else:
-      self._road_path_raw = np.empty((0, 3), dtype=np.float32)
-      self._road_path_s = np.empty((0,), dtype=np.float32)
-
-    # 2. 更新紅綠燈 / 停止牌 / 測速照相狀態
+    # 2. 更新紅綠燈 / 停止牌 / 測速照相 / VD 車流狀態
     tl = live_map.trafficLightAhead
     self._tl_valid = bool(tl.valid)
     self._tl_dist = float(tl.distance)
@@ -121,15 +93,21 @@ class OSM_Map_Renderer(Widget):
     self._vd_dist = float(vd.distance)
     self._vd_speed = float(vd.speedMps * CV.MS_TO_KPH)
 
-
   @staticmethod
   def _scale_for_distance(dist_m: float) -> float:
     return float(np.interp(dist_m, [0, 300], [2.0, 0.1]))
 
+  @staticmethod
+  def _draw_converter(dist_m: float) -> str:
+    k = dist_m >= 1000.0
+    dist = int(round(dist_m)) if not k else round(dist_m / 1000.0, 1)
+    unit = "m" if not k else "km"
+    return tr("dist {} {}").format(dist, unit)
+
   def _draw_distance_tag(self, right_x: float, bottom_y: float, dist_m: float, scale: float) -> None:
     """於圖示右下角繪製剩餘距離標籤（m）。"""
-    label = f"{int(round(dist_m))}m"
-    font_size = max(15.0, 19.0 * scale)
+    label = self._draw_converter(dist_m)
+    font_size = max(2.0, 16.0 * scale)
     ts = measure_text_cached(self._font_semi_bold, label, font_size)
     pad_x, pad_y = 5.0 * scale, 2.0 * scale
     bg_w = ts.x + pad_x * 2.0
@@ -144,19 +122,15 @@ class OSM_Map_Renderer(Widget):
     rl.draw_circle(int(cx), int(cy), radius, SIGN_WHITE)
     rl.draw_ring(rl.Vector2(cx, cy), radius - ring_w, radius, 0.0, 360.0, 36, SIGN_RED)
 
-    # 依文字長度自動調整字級，確保 STOP 或三位數速限都能居中塞進白底內
     font_ratio = 0.56 if len(text) <= 2 else (0.48 if len(text) == 3 else 0.40)
     font_size = max(16.0, radius * 2.0 * font_ratio)
     ts = measure_text_cached(self._font_bold, text, font_size)
     rl.draw_text_ex(self._font_bold, text, rl.Vector2(cx - ts.x / 2.0, cy - ts.y / 2.0), font_size, 0, SIGN_BLACK)
     self._draw_distance_tag(cx + radius + 6.0 * scale, cy + radius + 4.0 * scale, dist_m, scale)
 
-  def _draw_vd_card(self,rect: rl.Rectangle, speed: str, dist_m: float):
-    # 1. 定義固定尺寸與卡片位置
-    card_width = 200   # 固定卡片寬度（可依 UI 比例調整）
-    card_height = 204  # 固定卡片高度（可依 UI 比例調整）
-
-    # 水平置中於畫面 rect，Y 軸定位在目前速度下方
+  def _draw_vd_card(self, rect: rl.Rectangle, speed: float, dist_m: float) -> None:
+    card_width = 200
+    card_height = 204
     card_x = rect.x + 40 + (200 - card_width) // 2
     card_y = rect.y + 280
     bg_rect = rl.Rectangle(card_x, card_y, card_width, card_height)
@@ -164,42 +138,35 @@ class OSM_Map_Renderer(Widget):
     rl.draw_rectangle_rounded(bg_rect, 0.35, 10, rl.Color(0, 0, 0, 166))
     rl.draw_rectangle_rounded_lines_ex(bg_rect, 0.35, 10, 6, rl.Color(255, 255, 255, 75))
 
-    text_max = tr("MAX")
-    text_max_width = measure_text_cached(self._font_semi_bold, text_max, 60).x
+    text_max = tr("FLOW")
+    text_max_width = measure_text_cached(self._font_semi_bold, text_max, 40).x
     rl.draw_text_ex(self._font_semi_bold, text_max,
                     rl.Vector2(bg_rect.x + (bg_rect.width - text_max_width) / 2, bg_rect.y),
-                    60, 0, rl.Color(255, 255, 255, 255))
+                    40, 0, rl.Color(255, 255, 255, 255))
 
     text_speed = tr(f'{round(speed)}')
     text_speed_measure = measure_text_cached(self._font_bold, text_speed, 80)
-    text_speed_width = text_speed_measure.x
-    text_speed_height = text_speed_measure.y
     rl.draw_text_ex(self._font_bold, text_speed,
-                    rl.Vector2(bg_rect.x + (bg_rect.width - text_speed_width) / 2, bg_rect.y + 10 + (bg_rect.height - text_speed_height) / 2),
+                    rl.Vector2(bg_rect.x + (bg_rect.width - text_speed_measure.x) / 2,
+                               bg_rect.y + (bg_rect.height - text_speed_measure.y) / 2),
                     80, 0, rl.Color(255, 255, 255, 255))
 
-    dist = dist_m if dist_m < 1000.0 else round(dist_m / 1000.0, 1)
-    text_dist = tr("AHEAD {} {}").format(round(dist), "m" if dist_m < 1000.0 else "km")
+    text_dist = self._draw_converter(dist_m)
     text_dist_measure = measure_text_cached(self._font_semi_bold, text_dist, 40)
-    text_dist_width = text_dist_measure.x
-    text_dist_height = text_dist_measure.y
     rl.draw_text_ex(self._font_semi_bold, text_dist,
-                    rl.Vector2(bg_rect.x - 10 + (bg_rect.width - text_dist_width), bg_rect.y + bg_rect.height - text_dist_height),
+                    rl.Vector2(bg_rect.x - 10 + (bg_rect.width - text_dist_measure.x),
+                               bg_rect.y + bg_rect.height - text_dist_measure.y),
                     40, 0, rl.Color(255, 255, 255, 255))
-
 
   def _render(self, rect: rl.Rectangle) -> None:
     if not self._has_data or not ui_state.received_since_started("extrinsicsCalibration"):
       return
 
-    # 繪製VD動態車速
     if self._vd_valid:
       self._draw_vd_card(rect, self._vd_speed, self._vd_dist)
 
-    # 繪製道路線條（最底層）
     self._road_path_render(rect)
 
-    # 依距離由遠到近繪製路標圖示，近處優先覆蓋遠處
     markers = []
     if self._cam_valid:
       markers.append((self._cam_dist, self._speed_camera_render))
@@ -213,16 +180,17 @@ class OSM_Map_Renderer(Widget):
       draw_fn()
 
   def _road_path_render(self, rect: rl.Rectangle) -> None:
-    """繪製 liveMapDataSP.roadPath 道路中心線條（0..200m）。"""
+    """繪製 liveMapDataSP.roadPath 道路中心線條。"""
     pts = self._road_path_raw
     if pts.shape[0] < 2:
       return
 
-    max_idx = self.model_renderer._get_path_length_idx(pts[:, 0], pts[-1, 0])
-    poly = self.model_renderer._map_line_to_polygon(pts, ROAD_PATH_HALF_WIDTH, self.model_renderer._path_offset_z, max_idx, pts[-1, 0], allow_invert=False)
-    if poly.size > 0:
+    poly = self.model_renderer._map_line_to_polygon(
+      pts, ROAD_PATH_HALF_WIDTH, self.model_renderer._path_offset_z,
+      len(pts) - 1, float(pts[-1, 0]), allow_invert=False,
+    )
+    if poly.size:
       draw_polygon(rect, poly, ROAD_PATH_COLOR)
-      return
 
   def _speed_camera_render(self) -> None:
     """測速照相：紅圈白底黑字圓圈，顯示速限數字。"""
@@ -230,7 +198,7 @@ class OSM_Map_Renderer(Widget):
     if pt is None:
       return
 
-    cx, cy = pt[0], pt[1]
+    cx, cy = pt
     scale = self._scale_for_distance(self._cam_dist)
     radius = 30.0 * scale
 
@@ -248,7 +216,7 @@ class OSM_Map_Renderer(Widget):
     if pt is None:
       return
 
-    cx, cy = pt[0], pt[1]
+    cx, cy = pt
     scale = self._scale_for_distance(self._tl_dist)
     w = 50.0 * scale
     h = 120.0 * scale

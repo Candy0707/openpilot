@@ -441,7 +441,6 @@ msgstr[1] ""
 #: openpilot/selfdrive/ui/mici/onroad/hud_renderer.py
 #: openpilot/selfdrive/ui/onroad/hud_renderer.py
 #: openpilot/selfdrive/ui/sunnypilot/onroad/hud_renderer.py
-#: openpilot/selfdrive/ui/sunnypilot/onroad/osm_map_ui/osm_map.py
 msgid "MAX"
 msgstr ""
 
@@ -2119,7 +2118,11 @@ msgid "Accel"
 msgstr ""
 
 #: openpilot/selfdrive/ui/sunnypilot/onroad/osm_map_ui/osm_map.py
-msgid "AHEAD {} {}"
+msgid "FLOW"
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/onroad/osm_map_ui/osm_map.py
+msgid "dist {} {}"
 msgstr ""
 
 #: openpilot/selfdrive/ui/sunnypilot/layouts/sidebar.py
