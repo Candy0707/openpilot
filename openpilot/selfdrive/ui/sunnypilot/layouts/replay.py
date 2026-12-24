@@ -42,6 +42,7 @@ class ReplayLayout(Widget):
     self._pending_stream: VisionStreamType | None = None
     self._last_stream_probe_t: float = 0.0
     self._reloading: bool = False
+    self._pending_relaunch: tuple[ReplayRouteInfo, ReplayOptions, int] | None = None
 
     self._overlay.set_callbacks(
       on_exit=self._handle_exit,
@@ -63,6 +64,7 @@ class ReplayLayout(Widget):
     ui_state.replay_active = True
     self._pending_stream = None
     self._reloading = False
+    self._pending_relaunch = None
     self._road_view.set_replay_mode(True)
     self._overlay.show()
     # Start from road stream; user can cycle loaded or on-demand streams via overlay
@@ -75,6 +77,7 @@ class ReplayLayout(Widget):
   def stop_replay(self) -> None:
     self._pending_stream = None
     self._reloading = False
+    self._pending_relaunch = None
     if self._controller.is_running or ui_state.replay_active:
       self._controller.stop(wait=False)
       ui_state.replay_active = False
@@ -153,13 +156,16 @@ class ReplayLayout(Widget):
     self._pending_stream = next_stream
     self._reloading = True
 
-    def _reload_worker() -> None:
+    def _stop_then_queue_relaunch() -> None:
       try:
-        self._controller.start(route, opts, start_sec=resume_sec)
+        self._controller.stop(wait=True)
+        if ui_state.replay_active:
+          # Schedule actual Popen on UI main thread so PR_SET_PDEATHSIG binds to UI main thread
+          self._pending_relaunch = (route, opts, resume_sec)
       finally:
         self._reloading = False
 
-    threading.Thread(target=_reload_worker, daemon=True).start()
+    threading.Thread(target=_stop_then_queue_relaunch, daemon=True).start()
 
   def show_event(self) -> None:
     super().show_event()
@@ -185,6 +191,11 @@ class ReplayLayout(Widget):
     self._overlay.update(self._controller.status)
     if not ui_state.replay_active:
       return
+
+    if self._pending_relaunch is not None:
+      relaunch_route, relaunch_opts, relaunch_sec = self._pending_relaunch
+      self._pending_relaunch = None
+      self._controller.start(relaunch_route, relaunch_opts, start_sec=relaunch_sec)
 
     live = self._refresh_live_streams(force=False)
     if self._pending_stream is not None and not self._reloading and self._pending_stream in live:
