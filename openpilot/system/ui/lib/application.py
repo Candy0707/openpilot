@@ -86,8 +86,8 @@ class FontWeight(StrEnum):
   DISPLAY = "NotoSansTC-Bold.ttf"
 
 FontDisplay = {
-  FontWeight.NORMAL,
   FontWeight.DISPLAY,
+  FontWeight.ROMAN,
 }
 
 class TextAlignment(IntEnum):
