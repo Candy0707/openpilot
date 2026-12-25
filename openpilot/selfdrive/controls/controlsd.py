@@ -107,7 +107,6 @@ class Controls(ControlsExt):
       lac_extension.update_limits()
       lac_extension.update_model_v2(self.sm['modelV2'])
       lac_extension.update_lateral_lag(self.lat_delay)
-
     long_plan = self.sm['longitudinalPlan']
     model_v2 = self.sm['modelV2']
 
@@ -156,8 +155,10 @@ class Controls(ControlsExt):
                                                      self.steer_limited_by_safety, self.desired_curvature,
                                                      self.calibrated_pose, curvature_limited, lat_delay)
     actuators.torque = float(steer)
-    actuators.curvature = float(lateral_output)
-    actuators.steeringAngleDeg = float(lateral_output)
+    if actuators.steerControlType == car.CarParams.SteerControlType.curvature:
+      actuators.curvature = float(lateral_output)
+    else:
+      actuators.steeringAngleDeg = float(lateral_output)
     # Ensure no NaNs/Infs
     for p in ACTUATOR_FIELDS:
       attr = getattr(actuators, p)

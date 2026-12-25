@@ -112,19 +112,8 @@ class ControlsExt(ModelStateBase):
       'vTarget': icbm_src.vTarget,
     }
 
-    # speedLimit
-    speedLimit_src = sm['liveMapDataSP']
-    speedLimit = {
-      'speedLimitValid': speedLimit_src.speedLimitValid,
-      'speedLimit': speedLimit_src.speedLimit,
-      'speedLimitAheadValid': speedLimit_src.speedLimitAheadValid,
-      'speedLimitAhead': speedLimit_src.speedLimitAhead,
-      'speedLimitAheadDistance': speedLimit_src.speedLimitAheadDistance,
-      'roadName': speedLimit_src.roadName,
-    }
-
     return custom.CarControlSP.new_message(leadOne=self._leads[0], leadTwo=self._leads[1], mads=mads,
-                                           intelligentCruiseButtonManagement=icbm, speedLimit=speedLimit)
+                                           intelligentCruiseButtonManagement=icbm, speedLimit=sm['liveMapDataSP'])
 
   @staticmethod
   def publish_ext(CC_SP: custom.CarControlSP, sm: messaging.SubMaster, pm: messaging.PubMaster) -> None:
