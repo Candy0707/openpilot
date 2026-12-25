@@ -81,7 +81,7 @@ class SidebarSP:
     #   return
     # alpha = 255 if self._bt_state == "connected" else int(255 * BT_WAITING_OPACITY)
     # rl.draw_texture_ex(self._bt_img, rl.Vector2(rect.x + BT_ICON_X, rect.y + BT_ICON_Y), 0.0, 1.0, rl.Color(255, 255, 255, alpha))
-    color = rl.Color(255, 255, 255, 255) if self._bt_state == "connected" else rl.Color(120, 255, 120, 255)
+    color = rl.Color(120, 255, 120, 255) if self._bt_state == "connected" else rl.Color(255, 255, 255, 255)
     rl.draw_texture_ex(self._bt_img, rl.Vector2(rect.x + BT_ICON_X, rect.y + BT_ICON_Y), 0.0, 1.0, color)
 
 

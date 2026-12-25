@@ -1,3 +1,4 @@
+# MIT License - Copyright (c) 2026 Candy
 """Pure Python tools for managing .po translation files.
 
 Replaces GNU gettext CLI tools (xgettext, msginit, msgmerge) with Python
@@ -194,7 +195,20 @@ def write_po(path: str | Path, header: POEntry | None, entries: list[POEntry]) -
 
 # ──── String extraction (replaces xgettext) ────
 
+def _extract_str_constant(node: ast.expr) -> str | None:
+  """從 AST 節點遞迴提取純字串常數，支援使用 '+' 串接的多段常數字串。"""
+  if isinstance(node, ast.Constant) and isinstance(node.value, str):
+    return node.value
+  if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+    left = _extract_str_constant(node.left)
+    right = _extract_str_constant(node.right)
+    if left is not None and right is not None:
+      return left + right
+  return None
+
+
 def _extract_from_source(source: str, filepath: str, seen: dict[str, POEntry]) -> None:
+  """透過 AST 掃描 Python 原始碼，提取 tr / trn / tr_noop 內的靜態字串。"""
   try:
     tree = ast.parse(source, filename=filepath)
   except SyntaxError:
@@ -219,9 +233,12 @@ def _extract_from_source(source: str, filepath: str, seen: dict[str, POEntry]) -
     is_flagged = name in ('tr', 'trn')
 
     if name in ('tr', 'tr_noop'):
-      if not node.args or not isinstance(node.args[0], ast.Constant) or not isinstance(node.args[0].value, str):
+      if not node.args:
         continue
-      msgid = node.args[0].value
+      # 支援單一常數或 '+' 串接的常數字串
+      msgid = _extract_str_constant(node.args[0])
+      if msgid is None:
+        continue
       if msgid in seen:
         if ref not in seen[msgid].source_refs:
           seen[msgid].source_refs.append(ref)
@@ -232,12 +249,11 @@ def _extract_from_source(source: str, filepath: str, seen: dict[str, POEntry]) -
     elif name == 'trn':
       if len(node.args) < 2:
         continue
-      a1, a2 = node.args[0], node.args[1]
-      if not (isinstance(a1, ast.Constant) and isinstance(a1.value, str)):
+      # 複數形式同樣支援 '+' 串接的常數字串
+      msgid = _extract_str_constant(node.args[0])
+      msgid_plural = _extract_str_constant(node.args[1])
+      if msgid is None or msgid_plural is None:
         continue
-      if not (isinstance(a2, ast.Constant) and isinstance(a2.value, str)):
-        continue
-      msgid, msgid_plural = a1.value, a2.value
       if msgid in seen:
         if ref not in seen[msgid].source_refs:
           seen[msgid].source_refs.append(ref)
@@ -251,6 +267,7 @@ def _extract_from_source(source: str, filepath: str, seen: dict[str, POEntry]) -
 
 
 def extract_strings(files: list[str], basedir: str) -> list[POEntry]:
+  """從多個 Python 檔案中提取所有可翻譯字串。"""
   seen: dict[str, POEntry] = {}
 
   for filepath in files:
@@ -263,6 +280,7 @@ def extract_strings(files: list[str], basedir: str) -> list[POEntry]:
 
 
 def extract_event_strings(events: Mapping[Any, Mapping[str, Any]], filepath: str, entries: list[POEntry] | None = None) -> list[POEntry]:
+  """從事件字典提取 Alert 物件中的 alert_text_1 與 alert_text_2 字串。"""
   seen: dict[str, POEntry] = {e.msgid: e for e in entries} if entries else {}
   lines: list[str] = []
 
