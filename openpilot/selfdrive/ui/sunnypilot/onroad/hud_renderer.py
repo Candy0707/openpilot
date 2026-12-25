@@ -19,6 +19,7 @@ from openpilot.selfdrive.ui.sunnypilot.onroad.speed_renderer import SpeedRendere
 from openpilot.selfdrive.ui.sunnypilot.onroad.steering_wheel import SteeringWheelRenderer
 from openpilot.selfdrive.ui.sunnypilot.onroad.radar_ui import RadarUiRenderer
 from openpilot.selfdrive.ui.sunnypilot.onroad.trend_ui import TrendRenderer
+from openpilot.selfdrive.ui.sunnypilot.onroad.model_view_ui.model_view import Model_View_Renderer
 from openpilot.selfdrive.ui.sunnypilot.onroad.osm_map_ui.osm_map import OSM_Map_Renderer
 
 
@@ -53,6 +54,7 @@ class HudRendererSP(HudRenderer):
     self.speed_cluster: float = 0.0
     self.speed_conv: float = CV.MS_TO_KPH if ui_state.is_metric else CV.MS_TO_MPH
     self.trend_ui = TrendRenderer()
+    self.model_view = Model_View_Renderer()
 
 
   def _update_state(self) -> None:
@@ -73,6 +75,7 @@ class HudRendererSP(HudRenderer):
     self.speed_renderer.update()
     self.steering_wheel_renderer._update_state()
     self.rocket_fuel._update_state()
+    self.model_view._update_state()
     self.live_map_ui._update_state()
 
   def _get_icbm_status(self):
@@ -145,7 +148,10 @@ class HudRendererSP(HudRenderer):
   def _render(self, rect: rl.Rectangle) -> None:
     super()._render(rect)
 
-    self.trend_ui.render(rect)
+    width = 560 if rect.width >= 2000 else 460
+    bottom_rect = rl.Rectangle(rect.x + rect.width * 0.75 - width / 2.0, rect.y + 10, width, rect.height - 10 - get_bottom_dev_ui_offset())
+    self.model_view._render(bottom_rect)
+    self.trend_ui.render(bottom_rect)
     self.live_map_ui.render(rect)
     self.road_name_renderer.render(rect)
     self.radar_ui.render(rect)
@@ -158,12 +164,16 @@ class HudRendererSP(HudRenderer):
       self._torque_bar.render(torque_rect)
 
     self.developer_ui.render(rect)
+    self.radar_ui.render(rect)
+    self.road_name_renderer.render(rect)
     self.speed_limit_renderer.render(rect)
     self._draw_set_speed(rect)
     self.smart_cruise_control_renderer.render(rect)
     self.turn_signal_controller.render(rect)
     self.circular_alerts_renderer.render(rect)
     self.rocket_fuel._render(rect)
+
+
 
     long_plan = ui_state.sm['longitudinalPlan']
     long_planSP = ui_state.sm['longitudinalPlanSP']
@@ -172,7 +182,8 @@ class HudRendererSP(HudRenderer):
       if target.source == LongitudinalPlanSourceSP.dtsc:
         text += target.msg
         break
-    rl.draw_text_ex(self._font_bold, text, rl.Vector2(rect.x + rect.width / 4, rect.y), 100, 10, rl.Color(255, 255, 255, 255))
+    text_size = measure_text_cached(self._font_bold, text, 60, 0)
+    rl.draw_text_ex(self._font_bold, text, rl.Vector2(rect.x, rect.y + rect.height - text_size.y - get_bottom_dev_ui_offset()), 60, 10, rl.Color(255, 255, 255, 255))
 
   def set_model_renderer(self, model_renderer):
     self.model_renderer = model_renderer

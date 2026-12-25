@@ -9,7 +9,7 @@ import numpy as np
 from opendbc.car import structs
 from openpilot.cereal import messaging
 from openpilot.common.realtime import DT_MDL
-from openpilot.common.constants import ACCELERATION_DUE_TO_GRAVITY
+from openpilot.common.constants import CV, ACCELERATION_DUE_TO_GRAVITY
 from openpilot.common.filter_simple import FirstOrderFilter
 from openpilot.selfdrive.car.cruise import V_CRUISE_MAX
 from openpilot.selfdrive.modeld.constants import ModelConstants
@@ -250,6 +250,6 @@ class DynamicTurnSpeedController(TargetsBase):
     self.a_target = best_target[1]
     # 判定介入狀態 (action)：上鎖看 v_ego，解鎖看 v_cruise
     self.action = bool((self.action or (self.v_target < v_ego)) and (self.v_target < v_cruise))
-    self.msg = f'source:{best_source}, target:{best_target}'
+    self.msg = f'source:{best_source}, vEgo:{round(self.v_target * CV.MS_TO_KPH, 2)}, aEgo:{round(self.a_target, 2)}'
 
     return super().update_target(sm, v_ego, a_ego, v_cruise)

@@ -77,10 +77,13 @@ class SidebarSP:
     if now - self._bt_polled_at >= BT_POLL_SECONDS:
       self._bt_polled_at = now
       self._bt_state = phone_indicator(read_status(ui_state.params))
-    if self._bt_state == "hidden":
-      return
-    alpha = 255 if self._bt_state == "connected" else int(255 * BT_WAITING_OPACITY)
-    rl.draw_texture_ex(self._bt_img, rl.Vector2(rect.x + BT_ICON_X, rect.y + BT_ICON_Y), 0.0, 1.0, rl.Color(255, 255, 255, alpha))
+    # if self._bt_state == "hidden":
+    #   return
+    # alpha = 255 if self._bt_state == "connected" else int(255 * BT_WAITING_OPACITY)
+    # rl.draw_texture_ex(self._bt_img, rl.Vector2(rect.x + BT_ICON_X, rect.y + BT_ICON_Y), 0.0, 1.0, rl.Color(255, 255, 255, alpha))
+    color = rl.Color(255, 255, 255, 255) if self._bt_state == "connected" else rl.Color(120, 255, 120, 255)
+    rl.draw_texture_ex(self._bt_img, rl.Vector2(rect.x + BT_ICON_X, rect.y + BT_ICON_Y), 0.0, 1.0, color)
+
 
   def _update_sunnylink_status(self):
     if not ui_state.params.get_bool("SunnylinkEnabled"):

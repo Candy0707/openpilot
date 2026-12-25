@@ -9,7 +9,7 @@ from openpilot.system.ui.widgets import Widget
 
 # Constants
 SET_SPEED_NA = 255
-KM_TO_MILE = 0.621371
+KM_TO_MILE = CV.KPH_TO_MPH
 CRUISE_DISABLED_CHAR = '–'
 
 
