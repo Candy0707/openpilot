@@ -2534,15 +2534,11 @@ msgid "FETCHING..."
 msgstr ""
 
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/osm.py
+msgid "Never"
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/osm.py
 msgid "Error: Invalid download. Retry."
-msgstr ""
-
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/osm.py
-msgid "Downloading Maps..."
-msgstr ""
-
-#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/osm.py
-msgid "File Name {}"
 msgstr ""
 
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/osm.py
@@ -2550,7 +2546,22 @@ msgid "Updated {}"
 msgstr ""
 
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/osm.py
+msgid "Downloading Maps..."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/osm.py
+msgid ""
+"File Name {}\n"
+"Commit {}\n"
+"SHA256 {}"
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/osm.py
 msgid "Last checked {}"
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/osm.py
+msgid "Updated {}, Size {}"
 msgstr ""
 
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/osm.py

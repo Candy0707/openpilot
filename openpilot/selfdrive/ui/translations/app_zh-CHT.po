@@ -1334,8 +1334,15 @@ msgid "Fan Malfunction"
 msgstr "風扇故障"
 
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/osm.py
-msgid "File Name {}"
-msgstr "檔案名稱 {}"
+msgid ""
+"File Name {}\n"
+"Commit {}\n"
+"SHA256 {}"
+msgstr ""
+"檔案名稱 {}\n"
+"Commit {}\n"
+"SHA256 {}"
+msgstr ""
 
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/vehicle/platform_selector.py
 msgid "Fingerprinted automatically"
@@ -1885,6 +1892,10 @@ msgstr "網路"
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/steering.py
 msgid "Neural Network Lateral Control (NNLC)"
 msgstr "神經網路橫向控制(NNLC)"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/osm.py
+msgid "Never"
+msgstr "從來沒有"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/developer.py
@@ -3261,6 +3272,10 @@ msgstr "有可用更新。{}點擊以更新。版本說明請見 blog.comma.ai�
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/osm.py
 msgid "Updated {}"
 msgstr "已更新 {}"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/osm.py
+msgid "Updated {}, Size {}"
+msgstr "已更新 {}, 大小 {}"
 
 #: openpilot/selfdrive/ui/layouts/settings/software.py
 msgid "Updates are only downloaded while the car is off."
