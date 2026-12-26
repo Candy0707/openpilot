@@ -224,8 +224,8 @@ class OSMLayout(Widget):
       if hasattr(item, "set_title"):
         item.set_title(tr(f"{label} {{}}").format(region_title))
       if hasattr(item, "set_description"):
-        item.set_description(tr("Updated {}, Size {}").format(formatted, size_str))
-      item.action_item.set_value(tr("File Name {}\nCommit {}\nSHA256 {}").format(name, commit, sha_short))
+        item.set_description(tr("File Name {}\nCommit {}\nSHA256 {}").format(name, commit, sha_short))
+      item.action_item.set_value(tr("Updated {}, Size {}").format(formatted, size_str))
 
   def _update_map_size(self):
     threading.Thread(target=self.calculate_size, daemon=True).start()
