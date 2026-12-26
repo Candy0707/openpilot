@@ -527,6 +527,10 @@ msgstr "相機幀率低：請重新啟動設備"
 msgid "Camera Malfunction: Reboot Your Device"
 msgstr "相機故障：請重新啟動設備"
 
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/osm.py
+msgid "Cameras"
+msgstr "相機"
+
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/bluetooth.py
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
 #: openpilot/system/ui/widgets/confirm_dialog.py
@@ -1342,7 +1346,6 @@ msgstr ""
 "檔案名稱 {}\n"
 "Commit {}\n"
 "SHA256 {}"
-msgstr ""
 
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/vehicle/platform_selector.py
 msgid "Fingerprinted automatically"
@@ -1470,6 +1473,10 @@ msgstr "在您的 GitHub 設定中，授權存取所有公開金鑰。請僅輸�
 #: openpilot/selfdrive/ui/sunnypilot/layouts/settings/visuals.py
 msgid "Green Traffic Light Alert (Beta)"
 msgstr "綠燈提示 (Beta)"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/osm.py
+msgid "Ground"
+msgstr "地面"
 
 #: openpilot/selfdrive/ui/layouts/sidebar.py
 msgid "HIGH"
@@ -2538,6 +2545,10 @@ msgstr "右側與底部"
 #: openpilot/selfdrive/selfdrived/events.py
 msgid "Risk of Collision"
 msgstr "碰撞風險"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/osm.py
+msgid "Roads"
+msgstr "道路"
 
 #: openpilot/selfdrive/ui/mici/layouts/settings/developer.py
 msgid "Run lateral maneuvers for testing steering control."

@@ -34,9 +34,9 @@ OSM_MAPD_BIN_DIR = MAP_PATH / "bin"
 OSM_MAPD_REGIONS_PATH = MAP_PATH / "config" / "regions.json"
 
 OSM_MAPD_COMPONENTS = (
-  ("roads", "Map"),
-  ("ground", "Elevation"),
-  ("cameras", "Cameras"),
+  ("roads", tr("Roads")),
+  ("ground", tr("Ground")),
+  ("cameras", tr("Cameras")),
 )
 
 
@@ -108,7 +108,7 @@ class OSMLayout(Widget):
     self._last_mapd_version_desc = initial_desc
     self._mapd_version = text_item(
       tr("Mapd Version"),
-      lambda: ui_state.params.get("MapdVersion") or "Loading...",
+      lambda: ui_state.params.get("MapdVersion"),
       description=initial_desc,
     )
     self._delete_maps_btn = ListItemSP(tr("Downloaded Maps"), action_item=NoElideButtonAction(tr("DELETE"), enabled=True), callback=self._delete_maps)
@@ -154,7 +154,7 @@ class OSMLayout(Widget):
     if not self._is_osm_mapd():
       return
     snapshot = {}
-    region_title = ui_state.params.get("OsmLocationTitle") or "Taiwan"
+    region_title = ui_state.params.get("OsmLocationTitle")
     for kind, _label in OSM_MAPD_COMPONENTS:
       comp_dir = MAP_PATH / kind
       meta = {}
@@ -221,10 +221,8 @@ class OSMLayout(Widget):
         continue
       region_title, formatted, size_str, name, commit, sha_short = snapshot[kind]
       item = self._component_items[kind]
-      if hasattr(item, "set_title"):
-        item.set_title(tr(f"{label} {{}}").format(region_title))
-      if hasattr(item, "set_description"):
-        item.set_description(tr("File Name {}\nCommit {}\nSHA256 {}").format(name, commit, sha_short))
+      item.set_title(tr(f"{label} {{}}").format(region_title))
+      item.set_description(tr("File Name {}\nCommit {}\nSHA256 {}").format(name, commit, sha_short))
       item.action_item.set_value(tr("Updated {}, Size {}").format(formatted, size_str))
 
   def _update_map_size(self):
