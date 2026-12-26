@@ -22,7 +22,7 @@ from openpilot.selfdrive.ui.sunnypilot.replay.controller import (
   delete_local_route,
   scan_local_routes,
 )
-from openpilot.system.ui.lib.application import FONT_SCALE, FontWeight, MousePos, gui_app
+from openpilot.system.ui.lib.application import FontWeight, MousePos, gui_app
 from openpilot.system.ui.lib.multilang import tr
 from openpilot.system.ui.lib.text_measure import measure_text_cached
 from openpilot.system.ui.widgets import Widget
@@ -196,8 +196,9 @@ class _RouteCard(Widget):
     font_bold = gui_app.font(FontWeight.BOLD)
     font_norm = gui_app.font(FontWeight.NORMAL)
 
-    rl.draw_text_ex(font_bold, self._title, rl.Vector2(rect.x + 28, rect.y + 22), 38 * FONT_SCALE, 0, rl.WHITE)
-    rl.draw_text_ex(font_norm, self._subtitle, rl.Vector2(rect.x + 28, rect.y + 76), 28 * FONT_SCALE, 0, TEXT_MUTED)
+    rl.draw_text_ex(font_bold, self._title, rl.Vector2(rect.x + 28, rect.y), 60, 0, rl.WHITE)
+    subtitle_measured = measure_text_cached(font_norm, self._subtitle, 36)
+    rl.draw_text_ex(font_norm, self._subtitle, rl.Vector2(rect.x + 60, rect.y + rect.height - subtitle_measured.y), 36, 0, TEXT_MUTED)
 
     # Action buttons on the right side: [Delete] [Play]
     btn_h = 76
@@ -207,23 +208,23 @@ class _RouteCard(Widget):
 
     self._play_rect = rl.Rectangle(rect.x + rect.width - 24 - play_w, btn_y, play_w, btn_h)
     rl.draw_rectangle_rec(self._play_rect, TOGGLE_ON)
-    self._draw_centered(font_bold, tr("Play"), self._play_rect, 30)
+    self._draw_centered(font_bold, tr("Play"), self._play_rect, 36)
 
     if not self.route.is_demo:
       confirming = self._is_confirming_delete()
       del_w = 170 if confirming else 142
       self._delete_rect = rl.Rectangle(self._play_rect.x - gap - del_w, btn_y, del_w, btn_h)
       rl.draw_rectangle_rec(self._delete_rect, BTN_CONFIRM if confirming else BTN_DELETE)
-      self._draw_centered(font_bold, tr("Confirm?") if confirming else tr("Delete"), self._delete_rect, 28)
+      self._draw_centered(font_bold, tr("Confirm?") if confirming else tr("Delete"), self._delete_rect, 36)
     else:
       self._delete_rect = rl.Rectangle(0, 0, 0, 0)
 
   @staticmethod
-  def _draw_centered(font: rl.Font, text: str, rect: rl.Rectangle, base_size: int) -> None:
-    sz = measure_text_cached(font, text, base_size)
+  def _draw_centered(font: rl.Font, text: str, rect: rl.Rectangle, size: int) -> None:
+    sz = measure_text_cached(font, text, size)
     tx = rect.x + (rect.width - sz.x) / 2
     ty = rect.y + (rect.height - sz.y) / 2
-    rl.draw_text_ex(font, text, rl.Vector2(tx, ty), base_size * FONT_SCALE, 0, rl.WHITE)
+    rl.draw_text_ex(font, text, rl.Vector2(tx, ty), size, 0, rl.WHITE)
 
 
 class ReplayListLayout(Widget):
@@ -364,14 +365,14 @@ class ReplayListLayout(Widget):
 
     # Header row
     title = tr("Local Routes") + f" ({len(self._routes)})"
-    rl.draw_text_ex(font_bold, title, rl.Vector2(rect.x, rect.y + 12), 46 * FONT_SCALE, 0, rl.WHITE)
+    rl.draw_text_ex(font_bold, title, rl.Vector2(rect.x, rect.y + 12), 60, 0, rl.WHITE)
 
     if self._status_msg:
       rl.draw_text_ex(
         font_norm,
         self._status_msg,
         rl.Vector2(rect.x + 420, rect.y + 22),
-        26 * FONT_SCALE,
+        30,
         0,
         rl.Color(255, 200, 90, 255),
       )
@@ -380,7 +381,7 @@ class ReplayListLayout(Widget):
     header_h = 68
     self._btn_refresh = rl.Rectangle(rect.x + rect.width - ref_w, rect.y, ref_w, header_h)
     rl.draw_rectangle_rec(self._btn_refresh, ACCENT_BLUE)
-    self._draw_btn_text(font_bold, tr("Refresh"), self._btn_refresh, 30)
+    self._draw_btn_text(font_bold, tr("Refresh"), self._btn_refresh, 36)
 
     # GMT +/- timezone controls placed cleanly to the left of Refresh
     gmt_btn_w = 68
@@ -398,9 +399,9 @@ class ReplayListLayout(Widget):
     rl.draw_rectangle_rec(gmt_lbl_rect, CARD_BG)
     rl.draw_rectangle_lines_ex(gmt_lbl_rect, 2, CARD_BORDER)
     rl.draw_rectangle_rec(self._btn_gmt_plus, TOGGLE_OFF)
-    self._draw_btn_text(font_bold, "-", self._btn_gmt_minus, 36)
-    self._draw_btn_text(font_bold, _format_gmt_label(self._gmt_offset), gmt_lbl_rect, 28)
-    self._draw_btn_text(font_bold, "+", self._btn_gmt_plus, 36)
+    self._draw_btn_text(font_bold, "-", self._btn_gmt_minus, 40)
+    self._draw_btn_text(font_bold, _format_gmt_label(self._gmt_offset), gmt_lbl_rect, 36)
+    self._draw_btn_text(font_bold, "+", self._btn_gmt_plus, 40)
 
     list_y = rect.y + header_h + 24
     # Route list scroller
@@ -408,8 +409,8 @@ class ReplayListLayout(Widget):
     self._scroller.render(self._list_rect)
 
   @staticmethod
-  def _draw_btn_text(font: rl.Font, text: str, rect: rl.Rectangle, base_size: int) -> None:
-    measured = measure_text_cached(font, text, base_size)
+  def _draw_btn_text(font: rl.Font, text: str, rect: rl.Rectangle, size: int) -> None:
+    measured = measure_text_cached(font, text, size)
     tx = rect.x + (rect.width - measured.x) / 2
     ty = rect.y + (rect.height - measured.y) / 2
-    rl.draw_text_ex(font, text, rl.Vector2(tx, ty), base_size * FONT_SCALE, 0, rl.WHITE)
+    rl.draw_text_ex(font, text, rl.Vector2(tx, ty), size, 0, rl.WHITE)
