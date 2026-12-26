@@ -55,6 +55,7 @@ class OSMLayout(Widget):
     self._last_mapd_version_desc = None
     self._was_clearing = False
     self._was_downloading = False
+    self._last_downloaded_date = None
     self._pending_components = None
     self._last_component_snapshot = None
     self._component_items: dict[str, ListItemSP] = {}
@@ -191,7 +192,7 @@ class OSMLayout(Widget):
       if dt is None and latest_mtime > 0:
         dt = datetime.datetime.fromtimestamp(latest_mtime, tz=datetime.UTC)
 
-      sha256 = str(meta.get("sha256") or "")
+      sha256 = str(meta.get("sha256"))
       if not sha256:
         sha_path = comp_dir / ".sha256"
         if sha_path.is_file():
@@ -200,8 +201,8 @@ class OSMLayout(Widget):
           except OSError:
             pass
 
-      name = str(meta.get("filename") or first_file or "-")
-      commit = str(meta.get("commit") or "-")
+      name = str(meta.get("filename"))
+      commit = str(meta.get("commit"))
       sha_short = sha256[:12] if sha256 else "-"
       size_bytes = total_size if total_size > 0 else int(meta.get("size_bytes") or 0)
       formatted = time_ago(dt) if dt is not None else tr("Never")
@@ -243,6 +244,7 @@ class OSMLayout(Widget):
                        tr("Yes, delete all maps"), self._on_confirm_delete_maps)
 
   def _start_update(self, kind: str | None = None):
+    self._was_downloading = True
     check_kind_path = MAP_PATH / ".check_kind"
     try:
       if kind:
@@ -450,6 +452,10 @@ class OSMLayout(Widget):
       self._delete_maps_btn.action_item.set_enabled(True)
 
       ts = ui_state.params.get("OsmDownloadedDate")
+      if ts != self._last_downloaded_date:
+        self._last_downloaded_date = ts
+        self._update_map_size()
+        self._update_component_items()
       dt: datetime.datetime | None = None
 
       if ts:
