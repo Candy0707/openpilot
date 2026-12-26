@@ -82,17 +82,13 @@ class OSMLayout(Widget):
       try:
         for entry in os.scandir(directories_to_scan.pop()):
           if entry.is_file():
-            stat = entry.stat()
-            size = stat.st_size
-            ts = stat.st_mtime
-            dt: datetime.datetime | None = None
-            if ts:
-              try:
-                ts_f = float(ts)
-                if ts_f > 0:
-                  dt = datetime.datetime.fromtimestamp(ts_f, tz=datetime.UTC)
-              except (ValueError, TypeError):
-                dt = None
+            if "bin" in entry.name:
+              stat = entry.stat()
+              size = stat.st_size
+              ts = stat.st_mtime
+              dt: datetime.datetime | None = None
+              ts_f = float(ts)
+              dt = datetime.datetime.fromtimestamp(ts_f, tz=datetime.UTC)
             formatted = time_ago(dt)
             files.append((entry.path, entry.name, formatted, size))
           elif entry.is_dir():

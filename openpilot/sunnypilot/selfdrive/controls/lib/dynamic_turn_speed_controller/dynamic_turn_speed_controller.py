@@ -39,9 +39,6 @@ MODEL_T = np.array(ModelConstants.T_IDXS)
 CONF_THRESHOLD = 0.60                           # 信心度確認門檻 (60%)
 PRED_LEAD_SLOTS = int(PRED_LEAD_TIME / DT_MDL)  # 預測提前量對應之網格數
 
-# osm_mapd RoadPath 固定沿路弧長取樣陣列 (-10..200m，每 10m 共 22 格)
-ROAD_PATH_S = np.arange(-10.0, 201.0, 10.0)
-
 
 class DynamicTurnSpeedController(TargetsBase):
   def __init__(self, CP: structs.CarParams, CP_SP: structs.CarParamsSP, mpc: LongitudinalMpc):
@@ -203,30 +200,25 @@ class DynamicTurnSpeedController(TargetsBase):
         d_pred_max = max(0.0, float(x_200[max(0, best_idx - PRED_LEAD_SLOTS)]))
         self.targets['預測曲率'] = self.calc_kinematic_target(v_ego, v_curve_pred, d_pred_max)
 
-    # 地圖減速 (讀取 osm_mapd 發布之 liveMapDataSP.roadPath，-10..200m 沿道路弧長每 10m 共 22 格)
-    # 每幀先重置為無限制，確保斷訊、roadPath 無效或無彎道時不會殘留舊的低速目標
+    # 地圖減速 (直接讀取 osm_mapd 平滑樣條輸出之 x 與解析曲率 c，不依賴固定間距常數表)
     self.targets['地圖曲率'] = [float(V_CRUISE_MAX), a_ego]
     if sm.valid['liveMapDataSP'] and sm.alive['liveMapDataSP']:
       rp = sm['liveMapDataSP'].roadPath
       if rp.valid and v_ego > MIN_CURVE_SPEED:
+        rp_x_raw = np.asarray(rp.x, dtype=float)
         rp_c_raw = np.asarray(rp.c, dtype=float)
-        rp_t_raw = np.asarray(rp.t, dtype=float)
-        n_pts = min(len(rp_c_raw), len(rp_t_raw), len(ROAD_PATH_S))
+        n_pts = min(len(rp_x_raw), len(rp_c_raw))
         if n_pts > 0:
+          rp_x = rp_x_raw[:n_pts]
           rp_c = rp_c_raw[:n_pts]
-          rp_t = rp_t_raw[:n_pts]
-          rp_s = ROAD_PATH_S[:n_pts]
 
-          # 僅納入車身位置與前方 (>= 0m)、達曲率門檻且速限低於定速的彎道點 (不對 c[0] 單獨做 roll 補償)
           v_map_limits = self.calc_v_by_curvature(rp_c, TARGET_LAT_G)
-          map_indices = np.where((rp_s >= 0.0) & (np.abs(rp_c) >= MIN_CURVATURE) & (v_map_limits < v_cruise))[0]
+          map_indices = np.where((rp_x >= 0.0) & (np.abs(rp_c) >= MIN_CURVATURE))[0]
           for idx in map_indices:
-            # 直接沿預估到達時間軸 t 提前 PRED_LEAD_TIME (1.0s)，反查對應的沿路距離 (保留負時間或歸零皆可正常收斂)
-            t_lead = max(0.0, float(rp_t[idx]) - PRED_LEAD_TIME)
-            d_map = max(0.0, float(np.interp(t_lead, rp_t, rp_s)))
-            cand = self.calc_kinematic_target(v_ego, float(v_map_limits[idx]), d_map)
+            cand = self.calc_kinematic_target(v_ego, float(v_map_limits[idx]), float(rp_x[idx]))
             if (cand[0], cand[1]) < (self.targets['地圖曲率'][0], self.targets['地圖曲率'][1]):
               self.targets['地圖曲率'] = cand
+
     # 轉向限制 (分母阻尼 +0.2 過濾直路微調雜訊，同時保留非彎道變道/閃避之推頭保護)
     clipped_speed = max(v_ego, MIN_SPEED)
     actual_lateral_accel = self.curvature * (clipped_speed ** 2)
