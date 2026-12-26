@@ -81,14 +81,13 @@ class OSMLayout(Widget):
     while directories_to_scan:
       try:
         for entry in os.scandir(directories_to_scan.pop()):
-          if entry.is_file():
-            if "bin" in entry.name:
-              stat = entry.stat()
-              size = stat.st_size
-              ts = stat.st_mtime
-              dt: datetime.datetime | None = None
-              ts_f = float(ts)
-              dt = datetime.datetime.fromtimestamp(ts_f, tz=datetime.UTC)
+          if entry.is_file() and entry.name.endswith(".bin.gz"):
+            stat = entry.stat()
+            size = stat.st_size
+            ts = stat.st_mtime
+            dt: datetime.datetime | None = None
+            ts_f = float(ts)
+            dt = datetime.datetime.fromtimestamp(ts_f, tz=datetime.UTC)
             formatted = time_ago(dt)
             files.append((entry.path, entry.name, formatted, size))
           elif entry.is_dir():

@@ -14,21 +14,22 @@ gps_ins_fuser.py 的整合測試與離線 openpilot rlog / route 資料夾回放
    - test_04: 高架匝道爬升偵測（18 秒爬升 9.7m，同時注入橋下惡劣 GPS 高度跳點）
    - test_05: 停等紅燈 ZUPT/ZARU 零偏收斂 + 倒車檔位（reverse）反號保護
    - test_06: GPS 接收器延遲 liveLatency 線上自動學習（不寫死延遲，從 0.20s 自動收斂至 0.630s 與 0.095s 並持久化）
-   - test_07: Route 資料夾多段 segment 數字排序與 rlog/qlog 自動解析
+   - test_07: Route 資料夾與 realdata 平鋪萬用字元多段 segment 數字排序與 rlog/qlog 自動解析
 
-2. 真實 openpilot 單檔 rlog 或整個 route 資料夾離線回放與「GPS 斷訊壓力測試」：
+2. 真實 openpilot 單檔 rlog、整個 route 資料夾，或 realdata 平鋪 segment（支援 * 展開）離線回放：
    python3 openpilot/sunnypilot/selfdrive/locationd/tests/test_gps_ins_fuser.py \
-     --rlog /data/replay/00000046--fc30aeab19 \
+     --rlog /data/media/0/realdata/000000bc--43c0e52ee2* \
      --dropout 60:90 \
      --dropout 600:630 \
      --dropout 1200:1230 \
-     --export-geojson params/track.geojson \
-     --export-html params/track_map.html
+     --export-html params/track_map.html \
+     --export-geojson params/track.geojson
 """
 
 from __future__ import annotations
 
 import argparse
+import glob
 import json
 import math
 import re
@@ -86,25 +87,67 @@ def _pick_log_in_dir(seg_dir: Path) -> str | None:
   return None
 
 
-def resolve_rlog_files(rlog_path: str, segment_slice: tuple[int, int] | None = None) -> list[str]:
+def resolve_rlog_files(rlog_path: str | list[str], segment_slice: tuple[int, int] | None = None) -> list[str]:
   """
   解析 --rlog 路徑：
   - 若為單一檔案：直接回傳 [rlog_path]。
   - 若為單一 segment 資料夾（內含 rlog.zst 等）：回傳該檔。
   - 若為整個 route 資料夾（內含 0/, 1/, 2/, ... 或 *--0/, *--1/）：依數字順序串接所有 segment。
+  - 若為多個路徑（例如 shell 展開的 realdata/<route>--*）或帶萬用字元字串：自動展開並依 segment 數值排序。
   """
-  p = Path(rlog_path)
+  raw_paths = [rlog_path] if isinstance(rlog_path, str) else list(rlog_path)
+  expanded: list[str] = []
+  for item in raw_paths:
+    if any(ch in item for ch in "*?["):
+      matches = sorted(glob.glob(item))
+      if not matches:
+        raise FileNotFoundError(f"萬用字元路徑找不到任何符合項目：{item}")
+      expanded.extend(matches)
+    else:
+      expanded.append(item)
+
+  if not expanded:
+    raise FileNotFoundError("未提供任何有效的 --rlog 路徑。")
+
+  # 情況 0：多個路徑（例如 bash 展開 realdata/000000bc--43c0e52ee2* 成多個 segment 資料夾或檔案）
+  if len(expanded) > 1:
+    indexed_multi: list[tuple[int, str]] = []
+    for item in expanded:
+      p = Path(item)
+      if p.is_file():
+        seg_idx = _extract_segment_index(p.parent.name)
+        indexed_multi.append((seg_idx if seg_idx is not None else len(indexed_multi), str(p)))
+      elif p.is_dir():
+        found = _pick_log_in_dir(p)
+        if found is not None:
+          seg_idx = _extract_segment_index(p.name)
+          indexed_multi.append((seg_idx if seg_idx is not None else len(indexed_multi), found))
+
+    if not indexed_multi:
+      raise FileNotFoundError(f"在指定路徑清單中找不到任何 {LOG_CANDIDATE_NAMES} 檔案：{raw_paths}")
+
+    indexed_multi.sort(key=lambda item: item[0])
+    if segment_slice is not None:
+      s_start, s_end = segment_slice
+      indexed_multi = [(idx, fp) for idx, fp in indexed_multi if s_start <= idx <= s_end]
+      if not indexed_multi:
+        raise ValueError(f"在 --segments {s_start}:{s_end} 範圍內找不到任何 segment 檔案。")
+    return [fp for _, fp in indexed_multi]
+
+  # 單一路徑邏輯
+  single_path = expanded[0]
+  p = Path(single_path)
   if p.is_file():
     return [str(p)]
   if not p.is_dir():
-    raise FileNotFoundError(f"找不到指定的檔案或資料夾：{rlog_path}")
+    raise FileNotFoundError(f"找不到指定的檔案或資料夾：{single_path}")
 
   # 情況 1：資料夾本身直接放著 rlog.zst / qlog.zst
   direct = _pick_log_in_dir(p)
   if direct is not None:
     return [direct]
 
-  # 情況 2：資料夾底下有多個數字命名的 segment 子資料夾（0/, 1/, ..., 10/）
+  # 情況 2：資料夾底下有多個數字命名的 segment 子資料夾（0/, 1/, ..., 10/ 或 *--0/, *--1/）
   indexed_files: list[tuple[int, str]] = []
   for entry in p.iterdir():
     if not entry.is_dir():
@@ -118,7 +161,7 @@ def resolve_rlog_files(rlog_path: str, segment_slice: tuple[int, int] | None = N
 
   if not indexed_files:
     raise FileNotFoundError(
-      f"資料夾 '{rlog_path}' 及其數字子資料夾內找不到任何 {LOG_CANDIDATE_NAMES} 檔案。"
+      f"資料夾 '{single_path}' 及其數字子資料夾內找不到任何 {LOG_CANDIDATE_NAMES} 檔案。"
     )
 
   # 嚴格依 segment 數值排序（避免字串排序把 10 排在 2 前面）
@@ -441,7 +484,7 @@ class TestGpsInsFuserSynthetic(unittest.TestCase):
     self.assertAlmostEqual(reloaded.get_latency_state("gpsLocationExternal").latency_sec, learned_ext, places=4)
 
   def test_07_resolve_route_directory_numeric_sort(self) -> None:
-    """驗證 route 資料夾能依 segment 數值正確排序（0, 1, 2, 10），並優先選用 rlog.zst。"""
+    """驗證 route 資料夾與 realdata 平鋪萬用字元皆能依 segment 數值正確排序（0, 1, 2, 10）。"""
     with tempfile.TemporaryDirectory() as tmpdir:
       root = Path(tmpdir)
       for seg in ("10", "2", "0", "1"):
@@ -459,6 +502,28 @@ class TestGpsInsFuserSynthetic(unittest.TestCase):
       sliced = resolve_rlog_files(tmpdir, segment_slice=(1, 2))
       rel_sliced = [Path(p).relative_to(root).as_posix() for p in sliced]
       self.assertEqual(rel_sliced, ["1/rlog.zst", "2/qlog.zst"])
+
+    # 驗證 realdata 平鋪格式（多個路徑清單與萬用字元字串）
+    with tempfile.TemporaryDirectory() as tmpdir:
+      root = Path(tmpdir)
+      route_prefix = "000000bc--43c0e52ee2"
+      seg_dirs: list[str] = []
+      for seg in ("10", "2", "0", "1"):
+        seg_dir = root / f"{route_prefix}--{seg}"
+        seg_dir.mkdir()
+        (seg_dir / "rlog.zst").write_bytes(b"")
+        seg_dirs.append(str(seg_dir))
+
+      files_from_list = resolve_rlog_files(seg_dirs)
+      rel_list = [Path(p).relative_to(root).as_posix() for p in files_from_list]
+      self.assertEqual(
+        rel_list,
+        [f"{route_prefix}--0/rlog.zst", f"{route_prefix}--1/rlog.zst", f"{route_prefix}--2/rlog.zst", f"{route_prefix}--10/rlog.zst"],
+      )
+
+      files_from_glob = resolve_rlog_files(str(root / f"{route_prefix}*"), segment_slice=(1, 2))
+      rel_glob = [Path(p).relative_to(root).as_posix() for p in files_from_glob]
+      self.assertEqual(rel_glob, [f"{route_prefix}--1/rlog.zst", f"{route_prefix}--2/rlog.zst"])
 
 
 # ==============================================================================
@@ -499,7 +564,9 @@ def _export_geojson(filepath: str, fused_pts: list[dict[str, Any]], raw_gps_pts:
         "coordinates": [[p["lon"], p["lat"], round(p["alt"], 2)] for p in raw_gps_pts],
       },
     })
-  with open(filepath, "w", encoding="utf-8") as f:
+  out = Path(filepath)
+  out.parent.mkdir(parents=True, exist_ok=True)
+  with out.open("w", encoding="utf-8") as f:
     json.dump({"type": "FeatureCollection", "features": features}, f, ensure_ascii=False, indent=2)
 
 
@@ -579,7 +646,9 @@ def _export_html_map(
 </body>
 </html>
 """
-  with open(filepath, "w", encoding="utf-8") as f:
+  out = Path(filepath)
+  out.parent.mkdir(parents=True, exist_ok=True)
+  with out.open("w", encoding="utf-8") as f:
     f.write(html)
 
 
@@ -607,14 +676,14 @@ def _interp_fused_enu_at(fuser: GpsInsFuser, target_t: float) -> tuple[float, fl
 
 
 def replay_rlog(
-  rlog_path: str,
+  rlog_path: str | list[str],
   dropout_windows: list[tuple[float, float]],
   segment_slice: tuple[int, int] | None = None,
   export_geojson: str | None = None,
   export_html: str | None = None,
 ) -> None:
   """
-  讀取單一 rlog 檔或整個 route 資料夾，依序串接所有 segment 進行 20Hz 離線回放與斷訊壓力測試。
+  讀取單一 rlog 檔、整個 route 資料夾，或多個 realdata segment 路徑，依序串接進行 20Hz 離線回放與斷訊壓力測試。
   """
   try:
     from openpilot.tools.lib.logreader import LogReader  # type: ignore
@@ -624,6 +693,11 @@ def replay_rlog(
     ) from exc
 
   rlog_files = resolve_rlog_files(rlog_path, segment_slice=segment_slice)
+  display_path = (
+    rlog_path
+    if isinstance(rlog_path, str)
+    else (rlog_path[0] if len(rlog_path) == 1 else f"{Path(rlog_files[0]).parent.parent} ({len(rlog_files)} segments)")
+  )
   print(f"共找到 {len(rlog_files)} 個 segment 檔案，開始依序回放...")
 
   from openpilot.common.params import Params  # type: ignore
@@ -763,7 +837,7 @@ def replay_rlog(
   final_st = fuser.get_state()
 
   print("=" * 68)
-  print(f"離線回放完成：{rlog_path}（共 {len(rlog_files)} 段 segment）")
+  print(f"離線回放完成：{display_path}（共 {len(rlog_files)} 段 segment）")
   print(f"  有效融合點數：{len(fused_pts)} | 原始 GPS 點數：{len(raw_gps_pts)}")
   print(f"  最終輪速 liveOffset ：scale={final_st.wheel_speed_scale:.5f}, "
         f"offset={final_st.wheel_speed_offset:+.4f} m/s (樣本數={final_st.live_offset_samples})")
@@ -797,8 +871,13 @@ def replay_rlog(
 
 def main() -> None:
   parser = argparse.ArgumentParser(description="gps_ins_fuser 測試與 openpilot rlog / route 離線回放驗證工具")
-  parser.add_argument("--rlog", type=str, default=None, help="單一 rlog 檔或整個 route 資料夾路徑（省略則執行內建單元測試）")
-  parser.add_argument("--segments", type=str, default=None, help="僅回放指定 segment 範圍 START:END（例如 0:5），僅於 route 資料夾模式生效")
+  parser.add_argument(
+    "--rlog",
+    nargs="+",
+    default=None,
+    help="單一 rlog 檔、route 資料夾，或多個 realdata segment 路徑（支援 * 展開；省略則執行內建單元測試）",
+  )
+  parser.add_argument("--segments", type=str, default=None, help="僅回放指定 segment 範圍 START:END（例如 0:5），於多段 segment 模式生效")
   parser.add_argument("--dropout", action="append", default=[], help="注入 GPS 斷訊區間 START:END 秒（可重複指定，跨 segment 自動連續計算）")
   parser.add_argument("--export-geojson", type=str, default=None, help="匯出軌跡 GeoJSON 路徑")
   parser.add_argument("--export-html", type=str, default=None, help="匯出 Leaflet 互動地圖 HTML 路徑")
