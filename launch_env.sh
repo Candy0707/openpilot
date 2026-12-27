@@ -7,7 +7,7 @@ export OPENBLAS_NUM_THREADS=1
 export VECLIB_MAXIMUM_THREADS=1
 
 if [ -z "$AGNOS_VERSION" ]; then
-  if [ -f /TICI ]; then
+  if [ -f /TICI ] && grep -qi "tici" /sys/firmware/devicetree/base/model 2>/dev/null; then
     export AGNOS_VERSION="20.8"
   else
     export AGNOS_VERSION="20.8-sunnypilot.1"

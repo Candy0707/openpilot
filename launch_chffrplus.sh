@@ -14,7 +14,7 @@ function agnos_init {
 
   # Check if AGNOS update is required
   if [ "$(< /VERSION)" != "$AGNOS_VERSION" ]; then
-    if [ -f /TICI ]; then
+    if [ -f /TICI ] && grep -qi "tici" /sys/firmware/devicetree/base/model 2>/dev/null; then
       HW_DIR="$DIR/openpilot/common/hardware/tici"
     else
       HW_DIR="$DIR/openpilot/common/hardware/comma"
@@ -28,9 +28,14 @@ function agnos_init {
       return
     fi
 
+    if "$AGNOS_PY" --verify "$MANIFEST"; then
+      sudo reboot
+    fi
+
     while true; do
       "$DIR/openpilot/common/hardware/comma/updater" "$AGNOS_PY" "$MANIFEST"
     done
+  fi
 }
 
 function launch {
