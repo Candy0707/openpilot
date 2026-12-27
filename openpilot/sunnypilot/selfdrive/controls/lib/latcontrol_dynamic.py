@@ -1,13 +1,13 @@
 from opendbc.car import structs
 from openpilot.selfdrive.controls.lib.latcontrol import LatControl
-from openpilot.selfdrive.controls.lib.latcontrol_angle import LatControlAngle
+from openpilot.sunnypilot.selfdrive.controls.lib.latcontrol_angle_ext import LatControlAngleExt
 
 class LatControlDynamic(LatControl):
   def __init__(self, CP, CP_SP, CI, dt, stock_ctrl: LatControl):
     super().__init__(CP, CP_SP, CI, dt)
 
     self.stock_ctrl = stock_ctrl
-    self.angle_ctrl = LatControlAngle(CP, CP_SP, CI, dt)
+    self.angle_ctrl = LatControlAngleExt(CP, CP_SP, CI, dt)
     self.use_angle = (CP.steerControlType == structs.CarParams.SteerControlType.angle)
 
   @property
