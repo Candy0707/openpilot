@@ -75,7 +75,7 @@ class OSMLayout(Widget):
 
   def _is_osm_mapd(self) -> bool:
     try:
-      return bool(ui_state.params.get_bool("OsmMapdEnabled", return_default=True))
+      return bool(ui_state.params.get_bool("OsmMapdEnabled"))
     except Exception:
       return (ui_state.params.get("MapdVersion") or "").startswith("osm_mapd")
 
@@ -380,7 +380,7 @@ class OSMLayout(Widget):
       if hasattr(self._mapd_version, "set_description"):
         self._mapd_version.set_description(version_desc)
 
-    clearing = ui_state.params.get_bool("Mapd_ClearCache", return_default=True)
+    clearing = ui_state.params.get_bool("Mapd_ClearCache")
     if clearing:
       self._was_clearing = True
     elif self._was_clearing:
@@ -401,7 +401,7 @@ class OSMLayout(Widget):
     self._country_btn.action_item.set_value(ui_state.params.get("OsmLocationTitle", return_default=True))
     self._state_btn.action_item.set_value(ui_state.params.get("OsmStateTitle", return_default=True))
 
-    pending = ui_state.params.get_bool("OsmDbUpdatesCheck", return_default=True)
+    pending = ui_state.params.get_bool("OsmDbUpdatesCheck")
     for item in self._component_items.values():
       item.set_visible(is_osm_mapd)
       item.action_item.set_enabled(not (downloading or pending or clearing))
