@@ -1945,7 +1945,7 @@ msgstr "維持最高速度"
 
 #: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
 msgid "Maintain a safe distance from a lead car on supported cars."
-msgstr "在使用輔助駕駛功能的車輛上，請與前車保持安全距離。
+msgstr "在使用輔助駕駛功能的車輛上，請與前車保持安全距離。"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Maintain a safe distance from a lead car."
@@ -3335,7 +3335,7 @@ msgstr "依序開啟方向燈並輕推方向盤，即可指示 openpilot 變換�
 
 #: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
 msgid "The sequence of turn signal and wheel nudge will prompt sunnypilot to change lanes."
-msgstr 打方向燈並輕推方向盤，將會促使 sunnypilot 執行變換車道。""
+msgstr "打方向燈並輕推方向盤，將會促使 sunnypilot 執行變換車道。"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 #: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
