@@ -4,7 +4,7 @@ import random
 import subprocess
 
 from panda import Panda
-from openpilot.system.hardware import TICI, HARDWARE
+from openpilot.common.hardware import COMMA_HARDWARE as TICI, HARDWARE
 from openpilot.common.hardware.tici.hardware import Tici
 from openpilot.common.hardware.tici.amplifier import Amplifier
 

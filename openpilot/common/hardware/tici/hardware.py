@@ -1,3 +1,16 @@
+# MIT License
+# Copyright (c) 2026 Candy
+#
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be included in all
+# copies or substantial portions of the Software.
+
 import math
 import os
 import subprocess
@@ -7,10 +20,11 @@ from enum import IntEnum
 from functools import cached_property, lru_cache
 from pathlib import Path
 
-from cereal import log
-from openpilot.common.util import sudo_read, sudo_write
+from openpilot.cereal import log
+from openpilot.common.utils import sudo_read, sudo_write
 from openpilot.common.gpio import gpio_set, gpio_init, get_irqs_for_action
-from openpilot.system.hardware.base import HardwareBase, LPABase, ThermalConfig, ThermalZone
+from openpilot.common.esim.base import LPABase
+from openpilot.common.hardware.base import HardwareBase, ThermalConfig, ThermalZone
 from openpilot.common.hardware.tici import iwlist
 from openpilot.common.hardware.tici.esim import TiciLPA
 from openpilot.common.hardware.tici.pins import GPIO
