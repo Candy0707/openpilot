@@ -141,7 +141,7 @@ class ACM:
       self.a_out_prev = output_a_target_mpc
       return output_a_target_mpc
 
-    w_dist = min(1.0, max(0.0, self.d_avail / STOP_DISTANCE / 2.0))
+    w_dist = min(1.0, max(0.0, self.d_avail / (STOP_DISTANCE / 2.0)))
     lo, hi = ACM_ENGAGE_ACCEL
     w_accel = min(1.0, max(0.0, (-self.a_target - lo) / (hi - lo)))
     w = w_dist * w_accel
