@@ -14,15 +14,23 @@ function agnos_init {
 
   # Check if AGNOS update is required
   if [ "$(< /VERSION)" != "$AGNOS_VERSION" ]; then
-    AGNOS_PY="$DIR/openpilot/common/hardware/comma/agnos.py"
-    MANIFEST="$DIR/openpilot/system/hardware/comma/agnos.json"
-    if "$AGNOS_PY" --verify "$MANIFEST"; then
-      sudo reboot
+    if [ -f /TICI ]; then
+      HW_DIR="$DIR/openpilot/common/hardware/tici"
+    else
+      HW_DIR="$DIR/openpilot/common/hardware/comma"
     fi
+
+    AGNOS_PY="$HW_DIR/agnos.py"
+    MANIFEST="$HW_DIR/agnos.json"
+
+    if [ ! -f "$AGNOS_PY" ] || [ ! -f "$MANIFEST" ]; then
+      echo "Missing AGNOS files in $HW_DIR, skipping update"
+      return
+    fi
+
     while true; do
       "$DIR/openpilot/common/hardware/comma/updater" "$AGNOS_PY" "$MANIFEST"
     done
-  fi
 }
 
 function launch {
