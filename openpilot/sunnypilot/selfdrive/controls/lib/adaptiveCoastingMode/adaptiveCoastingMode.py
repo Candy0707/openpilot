@@ -24,20 +24,14 @@ import numpy as np
 from opendbc.car import structs
 from openpilot.cereal import messaging
 from openpilot.common.filter_simple import FirstOrderFilter
-from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import (
-  LongitudinalMpc,
-  LongitudinalPlanSource,
-  MPC_SOURCES,
-  STOP_DISTANCE,
-)
+from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import LongitudinalMpc, LongitudinalPlanSource, MPC_SOURCES, STOP_DISTANCE
+
 
 # ==============================================================================
 # ACM (Adaptive Coasting Mode) 控制常數
 # ==============================================================================
 # 最大滑行減速度下限 (m/s²)：避免 d_avail → 0+ 時重煞，更強的煞車交由 candidates 中的 MPC 接管
 ACM_MIN_ACCEL    = -1.0
-# 進入跟車距離前的線性淡出緩衝距離 (m)：0 < d_avail < ACM_FADE_DIST 時平滑交棒回 MPC
-ACM_FADE_DIST    = 5.0
 # 依所需減速度漸進介入區間 (m/s²)：[0] 以下不介入讓車正常追上前車，達 [1] 完全由 ACM 接手
 ACM_ENGAGE_ACCEL = [0.10, 0.30]
 # ACM 輸出加速度變化率上限 (m/s³)：只平滑 ACM 自身輸出，不影響 MPC 重煞
@@ -147,7 +141,7 @@ class ACM:
       self.a_out_prev = output_a_target_mpc
       return output_a_target_mpc
 
-    w_dist = min(1.0, max(0.0, self.d_avail / ACM_FADE_DIST))
+    w_dist = min(1.0, max(0.0, self.d_avail / STOP_DISTANCE / 2.0))
     lo, hi = ACM_ENGAGE_ACCEL
     w_accel = min(1.0, max(0.0, (-self.a_target - lo) / (hi - lo)))
     w = w_dist * w_accel
