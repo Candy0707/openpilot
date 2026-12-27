@@ -60,7 +60,7 @@ class OSMLayout(Widget):
     self._last_component_snapshot = None
     self._component_items: dict[str, ListItemSP] = {}
 
-    if self._is_osm_mapd() and not ui_state.params.get("OsmLocationName"):
+    if self._is_osm_mapd() and not ui_state.params.get("OsmLocationName", return_default=True):
       ui_state.params.put("OsmLocationName", "TW")
       ui_state.params.put("OsmLocationTitle", "Taiwan")
       ui_state.params.put_bool("OsmLocal", True)
@@ -70,12 +70,12 @@ class OSMLayout(Widget):
     self._update_component_items()
     self._progress.set_visible(False)
     self._state_btn.set_visible(False)
-    self._mapd_version.action_item.set_text(ui_state.params.get("MapdVersion") or "Loading...")
+    self._mapd_version.action_item.set_text(ui_state.params.get("MapdVersion", return_default=True))
     self._scroller = Scroller(self.items, line_separator=True, spacing=0)
 
   def _is_osm_mapd(self) -> bool:
     try:
-      return bool(ui_state.params.get_bool("OsmMapdEnabled"))
+      return bool(ui_state.params.get_bool("OsmMapdEnabled", return_default=True))
     except Exception:
       return (ui_state.params.get("MapdVersion") or "").startswith("osm_mapd")
 
@@ -94,7 +94,7 @@ class OSMLayout(Widget):
         pass
     if dt is None:
       try:
-        raw = ui_state.params.get("OsmMapdLastStatus")
+        raw = ui_state.params.get("OsmMapdLastStatus", return_default=True)
         if raw:
           status = json.loads(raw) if isinstance(raw, (str, bytes)) else raw
           ts = float(status.get("binary_updated_unix_sec", 0)) if isinstance(status, dict) else 0
@@ -109,7 +109,7 @@ class OSMLayout(Widget):
     self._last_mapd_version_desc = initial_desc
     self._mapd_version = text_item(
       tr("Mapd Version"),
-      lambda: ui_state.params.get("MapdVersion"),
+      lambda: ui_state.params.get("MapdVersion") or "",
       description=initial_desc,
     )
     self._delete_maps_btn = ListItemSP(tr("Downloaded Maps"), action_item=NoElideButtonAction(tr("DELETE"), enabled=True), callback=self._delete_maps)
@@ -155,7 +155,7 @@ class OSMLayout(Widget):
     if not self._is_osm_mapd():
       return
     snapshot = {}
-    region_title = ui_state.params.get("OsmLocationTitle")
+    region_title = ui_state.params.get("OsmLocationTitle", return_default=True)
     for kind, _label in OSM_MAPD_COMPONENTS:
       comp_dir = MAP_PATH / kind
       meta = {}
@@ -274,7 +274,7 @@ class OSMLayout(Widget):
   def _handle_region_selection(self, region_type, locations, key, res, ref):
     if res != DialogResult.CONFIRM or not ref:
       if region_type == "State" and res == DialogResult.CANCEL:
-        if ui_state.params.get("OsmLocationName") == "US" and not ui_state.params.get("OsmStateName"):
+        if ui_state.params.get("OsmLocationName", return_default=True) == "US" and not ui_state.params.get("OsmStateName", return_default=True):
           ui_state.params.remove("OsmLocationName")
           ui_state.params.remove("OsmLocationTitle")
           ui_state.params.remove("OsmLocal")
@@ -309,7 +309,7 @@ class OSMLayout(Widget):
   def _load_osm_mapd_regions(self) -> list[TreeNode]:
     locations: list[TreeNode] = []
     try:
-      github_repo = ui_state.params.get("OsmMapdGithubRepo") or "Candy0707/osm_mapd"
+      github_repo = ui_state.params.get("OsmMapdGithubRepo", return_default=True)
     except Exception:
       github_repo = "Candy0707/osm_mapd"
     manifest_url = f"https://github.com/{github_repo}/releases/download/maps-latest/manifest.json"
@@ -352,9 +352,9 @@ class OSMLayout(Widget):
     btn.action_item.set_text(tr("SELECT"))
 
     key = "OsmLocation" if region_type == "Country" else "OsmState"
-    current = ui_state.params.get(f"{key}Name") or ""
+    current = ui_state.params.get(f"{key}Name", return_default=True)
     if self._is_osm_mapd() and current == "US":
-      st = ui_state.params.get("OsmStateName") or ""
+      st = ui_state.params.get("OsmStateName", return_default=True)
       if st and st != "All":
         current = f"US-{st}"
 
@@ -363,7 +363,7 @@ class OSMLayout(Widget):
     gui_app.push_widget(dialog)
 
   def _parse_download_progress(self):
-    progress = ui_state.params.get("OSMDownloadProgress")
+    progress = ui_state.params.get("OSMDownloadProgress", return_default=True)
     if isinstance(progress, (str, bytes)):
       try:
         progress = json.loads(progress)
@@ -373,14 +373,14 @@ class OSMLayout(Widget):
 
   def _update_labels(self):
     is_osm_mapd = self._is_osm_mapd()
-    self._mapd_version.action_item.set_text(ui_state.params.get("MapdVersion") or "Loading...")
+    self._mapd_version.action_item.set_text(ui_state.params.get("MapdVersion", return_default=True))
     version_desc = self._get_mapd_version_description()
     if version_desc != self._last_mapd_version_desc:
       self._last_mapd_version_desc = version_desc
       if hasattr(self._mapd_version, "set_description"):
         self._mapd_version.set_description(version_desc)
 
-    clearing = ui_state.params.get_bool("Mapd_ClearCache")
+    clearing = ui_state.params.get_bool("Mapd_ClearCache", return_default=True)
     if clearing:
       self._was_clearing = True
     elif self._was_clearing:
@@ -391,17 +391,17 @@ class OSMLayout(Widget):
     progress = self._parse_download_progress()
     total = progress.get('total_files', 0) if progress else 0
     done = progress.get('downloaded_files', 0) if progress else 0
-    downloading = bool(self._mem_params.get("OSMDownloadLocations")) or (is_osm_mapd and progress is not None and total > 0)
+    downloading = bool(self._mem_params.get("OSMDownloadLocations", return_default=True)) or (is_osm_mapd and progress is not None and total > 0)
 
     self._country_btn.set_enabled(not downloading)
     self._state_btn.set_enabled(not downloading)
-    self._state_btn.set_visible(not is_osm_mapd and ui_state.params.get("OsmLocationName") == "US")
-    self._update_btn.set_visible(bool(ui_state.params.get("OsmLocationName")))
+    self._state_btn.set_visible(not is_osm_mapd and ui_state.params.get("OsmLocationName", return_default=True) == "US")
+    self._update_btn.set_visible(bool(ui_state.params.get("OsmLocationName", return_default=True)))
 
-    self._country_btn.action_item.set_value(ui_state.params.get("OsmLocationTitle") or ("Taiwan" if is_osm_mapd else ""))
-    self._state_btn.action_item.set_value(ui_state.params.get("OsmStateTitle") or "")
+    self._country_btn.action_item.set_value(ui_state.params.get("OsmLocationTitle", return_default=True))
+    self._state_btn.action_item.set_value(ui_state.params.get("OsmStateTitle", return_default=True))
 
-    pending = ui_state.params.get_bool("OsmDbUpdatesCheck")
+    pending = ui_state.params.get_bool("OsmDbUpdatesCheck", return_default=True)
     for item in self._component_items.values():
       item.set_visible(is_osm_mapd)
       item.action_item.set_enabled(not (downloading or pending or clearing))
@@ -451,7 +451,7 @@ class OSMLayout(Widget):
       self._state_btn.action_item.set_enabled(True)
       self._delete_maps_btn.action_item.set_enabled(True)
 
-      ts = ui_state.params.get("OsmDownloadedDate")
+      ts = ui_state.params.get("OsmDownloadedDate", return_default=True)
       if ts != self._last_downloaded_date:
         self._last_downloaded_date = ts
         self._update_map_size()
