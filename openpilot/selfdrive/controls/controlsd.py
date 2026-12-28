@@ -265,8 +265,8 @@ class Controls(ControlsExt):
   def run(self):
     rk = Ratekeeper(100, print_delay_threshold=None)
     while True:
-      self.update()
       self.get_params_sp(self.sm)
+      self.update()
       CC, lac_log = self.state_control()
       self.publish(CC, lac_log)
       self.run_ext(self.sm, self.pm)
