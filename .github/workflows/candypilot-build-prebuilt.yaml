@@ -147,7 +147,8 @@ jobs:
 
       - name: Wait for required CI checks
         env:
-          GITHUB_TOKEN: ${{ secrets.CI_PAT || secrets.GITHUB_TOKEN }}
+          # Fine-grained PAT 無 checks: read 權限，查詢 Check Runs 必須使用內建 GITHUB_TOKEN
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python3 release/ci/check_ci_status.py \
             --repo "${{ github.repository }}" \

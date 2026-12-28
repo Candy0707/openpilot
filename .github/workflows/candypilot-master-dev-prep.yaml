@@ -89,7 +89,8 @@ jobs:
       - name: Scan and squash validated master-dev-* branches
         id: squash-branches
         env:
-          GITHUB_TOKEN: ${{ secrets.CI_PAT || secrets.GITHUB_TOKEN }}
+          # Fine-grained PAT 無 checks: read 權限，查詢 Check Runs 必須使用內建 GITHUB_TOKEN
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
           cp "${{ github.workspace }}/release/ci/squash_and_merge.py" /tmp/squash_and_merge.py

@@ -18,14 +18,15 @@
 請在 GitHub 倉庫的 **Settings → Secrets and variables → Actions → New repository secret** 新增一組 Fine-grained Personal Access Token：
 
 - Secret 名稱：`CI_PAT`
-- 必要權限（僅授權給此 CandyPilot 倉庫即可）：
+- 必要權限（僅授權給此 CandyPilot 倉庫即可；`Metadata: Read-only` 會由系統自動勾選）：
   - **Contents**：Read and write（推送 `master-dev`、`master-sunnypilot*`、Prebuilt 分支與 Tag）
   - **Pull requests**：Read and write（自動建立／更新／關閉上游衝突 PR）
   - **Actions**：Read and write（派發與查詢 workflow 狀態）
-  - **Checks**：Read-only（檢查 `master-dev-*` 測試通過狀態）
   - **Workflows**：Read and write（還原 `.github/workflows/` 時避免 GitHub 拒絕推送）
 
-> GitHub Models（撰寫繁體中文 `CHANGELOG.md`）直接使用內建 `GITHUB_TOKEN`（工作流已宣告 `models: read`），無需額外申請 API Key。
+> 補充說明：
+> - 查詢 Check Runs 狀態（檢查 `master-dev-*` 與建置前測試是否通過）直接使用內建 `GITHUB_TOKEN`（工作流已宣告 `checks: read`），因 Fine-grained PAT 本身不提供 `Checks` 權限選項。
+> - GitHub Models（撰寫繁體中文 `CHANGELOG.md`）同樣直接使用內建 `GITHUB_TOKEN`（工作流已宣告 `models: read`），無需額外申請 API Key。
 
 ## 3. 驗證通過標準
 

@@ -78,5 +78,23 @@ class TestWorkflowsYaml(unittest.TestCase):
     self.assertNotIn("post-to-discourse", text)
 
 
+  def test_check_runs_queries_use_builtin_github_token_not_ci_pat(self):
+    # Fine-grained PAT 無 Checks 權限，查詢 Check Runs 的步驟不得使用 CI_PAT
+    prep_text = self._read("candypilot-master-dev-prep.yaml")
+    prep_section = prep_text.split("Scan and squash validated master-dev-* branches", 1)[1].split("Restore .github/workflows", 1)[0]
+    self.assertIn("GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}", prep_section)
+    self.assertNotIn("CI_PAT", prep_section)
+
+    prebuilt_text = self._read("candypilot-build-prebuilt.yaml")
+    prebuilt_section = prebuilt_text.split("Wait for required CI checks", 1)[1].split("build:", 1)[0]
+    self.assertIn("GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}", prebuilt_section)
+    self.assertNotIn("CI_PAT", prebuilt_section)
+
+  def test_readme_documents_four_pat_permissions_without_checks(self):
+    readme_text = (REPO_ROOT / "release" / "ci" / "README.md").read_text(encoding="utf-8")
+    self.assertNotIn("- **Checks**：Read-only", readme_text)
+    for perm in ("**Contents**", "**Pull requests**", "**Actions**", "**Workflows**"):
+      self.assertIn(perm, readme_text)
+
 if __name__ == "__main__":
   unittest.main()
