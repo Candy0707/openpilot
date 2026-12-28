@@ -95,6 +95,7 @@ sections:
     description: Replaces normal longitudinal control with a deterministic test sequence. NOT for road use.
     enablement:
     - $ref: '#/macros/not_engaged'
+    - $ref: '#/macros/longitudinal'
 - id: advanced_services
   title: Advanced Settings
   description: ''
