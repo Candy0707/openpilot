@@ -1,0 +1,127 @@
+# MIT License - Copyright (c) 2026 Candy
+# CandyPilot 上游整合工作流（模式 A：以上游為底 + 3-way merge 疊加自家功能）：
+# - master-sunnypilot     = sunnypilot/master     + 自家 master
+# - master-sunnypilot-dev = sunnypilot/master-dev + 自家 master-dev
+# 排程：每週一台灣時間 00:00（UTC 週日 16:00），或自家 master / master-dev 更新時自動觸發。
+# 若發生衝突，自動建立 Conflict PR 供手動解決，並在下次上游或自家有新 commit 前不再覆蓋。
+
+name: CandyPilot Upstream Sync
+
+env:
+  UPSTREAM_REPO_URL: "https://github.com/sunnypilot/sunnypilot.git"
+
+on:
+  schedule:
+    # 台灣時間 (UTC+8) 每週一 00:00 = UTC 週日 16:00
+    - cron: '0 16 * * 0'
+  push:
+    branches:
+      - master
+      - master-dev
+  workflow_dispatch:
+    inputs:
+      target:
+        description: '要同步的目標分支'
+        required: true
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - master-sunnypilot
+          - master-sunnypilot-dev
+      force:
+        description: '強制重新比對（忽略已記錄的 SHA 狀態）'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: candypilot-upstream-sync-${{ github.event_name == 'push' && github.ref_name || 'all' }}
+  cancel-in-progress: false
+
+jobs:
+  sync-master-sunnypilot:
+    name: Sync master-sunnypilot
+    runs-on: ubuntu-24.04
+    if: >-
+      github.event_name == 'schedule' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/master') ||
+      (github.event_name == 'workflow_dispatch' && (inputs.target == 'all' || inputs.target == 'master-sunnypilot'))
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: master
+          fetch-depth: 0
+          token: ${{ secrets.CI_PAT || secrets.GITHUB_TOKEN }}
+          persist-credentials: false
+
+      - name: Configure Git
+        run: |
+          git config --global user.name 'github-actions[bot]'
+          git config --global user.email 'github-actions[bot]@users.noreply.github.com'
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Run Mode A Upstream Sync (master-sunnypilot)
+        env:
+          GITHUB_TOKEN: ${{ secrets.CI_PAT || secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.CI_PAT || secrets.GITHUB_TOKEN }}
+        run: |
+          python3 "${{ github.workspace }}/release/ci/sync_upstream.py" \
+            --repo "${{ github.repository }}" \
+            --upstream-url "${{ env.UPSTREAM_REPO_URL }}" \
+            --upstream-branch "master" \
+            --overlay-branch "master" \
+            --target-branch "master-sunnypilot" \
+            --workflows-source-branch "master" \
+            --summary-file "$GITHUB_STEP_SUMMARY" \
+            ${{ inputs.force == true && '--force' || '' }}
+
+  sync-master-sunnypilot-dev:
+    name: Sync master-sunnypilot-dev
+    runs-on: ubuntu-24.04
+    if: >-
+      github.event_name == 'schedule' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/master-dev') ||
+      (github.event_name == 'workflow_dispatch' && (inputs.target == 'all' || inputs.target == 'master-sunnypilot-dev'))
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: master
+          fetch-depth: 0
+          token: ${{ secrets.CI_PAT || secrets.GITHUB_TOKEN }}
+          persist-credentials: false
+
+      - name: Configure Git
+        run: |
+          git config --global user.name 'github-actions[bot]'
+          git config --global user.email 'github-actions[bot]@users.noreply.github.com'
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Run Mode A Upstream Sync (master-sunnypilot-dev)
+        env:
+          GITHUB_TOKEN: ${{ secrets.CI_PAT || secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.CI_PAT || secrets.GITHUB_TOKEN }}
+        run: |
+          python3 "${{ github.workspace }}/release/ci/sync_upstream.py" \
+            --repo "${{ github.repository }}" \
+            --upstream-url "${{ env.UPSTREAM_REPO_URL }}" \
+            --upstream-branch "master-dev" \
+            --overlay-branch "master-dev" \
+            --target-branch "master-sunnypilot-dev" \
+            --workflows-source-branch "master" \
+            --summary-file "$GITHUB_STEP_SUMMARY" \
+            ${{ inputs.force == true && '--force' || '' }}

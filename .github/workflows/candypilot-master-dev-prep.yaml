@@ -1,0 +1,137 @@
+# MIT License - Copyright (c) 2026 Candy
+# CandyPilot master-dev 自動打包工作流：
+# 當 master-dev-* 分支完成 tests.yaml 測試（或手動觸發）時，
+# 以 master 為基底，掃描所有 master-dev-* 分支並將通過必過檢查的分支依序 squash 整合進 master-dev，
+# 並保留所有 master-dev-* 分支。
+
+name: CandyPilot Build master-dev
+
+env:
+  DEFAULT_SOURCE_BRANCH: "master"
+  DEFAULT_TARGET_BRANCH: "master-dev"
+  DEFAULT_BRANCH_PREFIX: "master-dev-"
+
+on:
+  workflow_run:
+    workflows: ["tests"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      source_branch:
+        description: '基底來源分支（預設 master）'
+        required: true
+        default: 'master'
+        type: string
+      target_branch:
+        description: '目標整合分支（預設 master-dev）'
+        required: true
+        default: 'master-dev'
+        type: string
+      branch_prefix:
+        description: '要掃描打包的分支前綴（預設 master-dev-）'
+        required: true
+        default: 'master-dev-'
+        type: string
+      cancel_in_progress:
+        description: '是否取消正在執行的同工作流任務'
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+  checks: read
+  actions: read
+
+concurrency:
+  group: candypilot-master-dev-prep-${{ inputs.target_branch || 'master-dev' }}
+  cancel-in-progress: ${{ inputs.cancel_in_progress == true || github.event_name == 'workflow_run' }}
+
+jobs:
+  reset-and-squash:
+    runs-on: ubuntu-24.04
+    # 僅在手動觸發，或 tests.yaml 的來源分支名稱以 master-dev- 開頭時執行
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_run' && startsWith(github.event.workflow_run.head_branch, 'master-dev-'))
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_branch || env.DEFAULT_SOURCE_BRANCH }}
+          fetch-depth: 0
+          token: ${{ secrets.CI_PAT || secrets.GITHUB_TOKEN }}
+          persist-credentials: false
+
+      - name: Configure Git
+        run: |
+          git config --global user.name 'github-actions[bot]'
+          git config --global user.email 'github-actions[bot]@users.noreply.github.com'
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Fetch branches
+        run: |
+          SOURCE_BRANCH="${{ inputs.source_branch || env.DEFAULT_SOURCE_BRANCH }}"
+          TARGET_BRANCH="${{ inputs.target_branch || env.DEFAULT_TARGET_BRANCH }}"
+          BRANCH_PREFIX="${{ inputs.branch_prefix || env.DEFAULT_BRANCH_PREFIX }}"
+
+          git fetch origin "$SOURCE_BRANCH"
+          if git ls-remote --heads origin "$TARGET_BRANCH" | grep -q "refs/heads/${TARGET_BRANCH}$"; then
+            git fetch origin "$TARGET_BRANCH"
+          fi
+          # 拉取所有符合前綴的遠端分支
+          git fetch origin "refs/heads/${BRANCH_PREFIX}*:refs/remotes/origin/${BRANCH_PREFIX}*" || true
+
+      - name: Scan and squash validated master-dev-* branches
+        id: squash-branches
+        env:
+          GITHUB_TOKEN: ${{ secrets.CI_PAT || secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          cp "${{ github.workspace }}/release/ci/squash_and_merge.py" /tmp/squash_and_merge.py
+          chmod +x /tmp/squash_and_merge.py
+
+          python3 "${{ github.workspace }}/release/ci/squash_and_merge_branches.py" \
+            --repo "${{ github.repository }}" \
+            --source-branch "${{ inputs.source_branch || env.DEFAULT_SOURCE_BRANCH }}" \
+            --target-branch "${{ inputs.target_branch || env.DEFAULT_TARGET_BRANCH }}" \
+            --branch-prefix "${{ inputs.branch_prefix || env.DEFAULT_BRANCH_PREFIX }}" \
+            --squash-script-path "/tmp/squash_and_merge.py" \
+            --summary-file "$GITHUB_STEP_SUMMARY"
+
+      - name: Restore .github/workflows from source branch
+        run: |
+          SOURCE_BRANCH="${{ inputs.source_branch || env.DEFAULT_SOURCE_BRANCH }}"
+          TARGET_BRANCH="${{ inputs.target_branch || env.DEFAULT_TARGET_BRANCH }}"
+
+          git checkout "$TARGET_BRANCH"
+          git checkout "origin/${SOURCE_BRANCH}" -- .github/workflows
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: restore .github/workflows from ${SOURCE_BRANCH}"
+          fi
+
+      - name: Push target branch if changed
+        id: push-changes
+        env:
+          PUSH_TOKEN: ${{ secrets.CI_PAT || secrets.GITHUB_TOKEN }}
+        run: |
+          TARGET_BRANCH="${{ inputs.target_branch || env.DEFAULT_TARGET_BRANCH }}"
+          git remote set-url origin "https://x-access-token:${PUSH_TOKEN}@github.com/${{ github.repository }}.git"
+
+          if git ls-remote --heads origin "$TARGET_BRANCH" | grep -q "refs/heads/${TARGET_BRANCH}$"; then
+            git fetch origin "$TARGET_BRANCH"
+            if git diff "$TARGET_BRANCH" "origin/${TARGET_BRANCH}" --quiet; then
+              echo "No tree changes compared to origin/${TARGET_BRANCH}; skipping push."
+              echo "has_changes=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+
+          # --no-verify: 避免 git-lfs pre-push 檢查外部 HF 憑證
+          git push origin "$TARGET_BRANCH" --force --no-verify
+          echo "has_changes=true" >> "$GITHUB_OUTPUT"
+          echo "Pushed updated ${TARGET_BRANCH} (will trigger prebuilt & upstream-sync via CI_PAT)."

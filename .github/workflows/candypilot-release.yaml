@@ -1,0 +1,146 @@
+# MIT License - Copyright (c) 2026 Candy
+# CandyPilot 手動發布工作流（master-dev -> master）：
+# 1. 保留完整歷史（--no-ff 合併 master-dev 進 master）
+# 2. 更新 openpilot/sunnypilot/common/version.h 為台灣時間（UTC+8）yyyy.mm.dd.hh.mm
+# 3. 透過 GitHub Models 依據完整 commit 列表與變更檔案清單生成繁體中文 CHANGELOG.md（不含程式碼 diff）
+# 4. 直接推送至 master 並派發 candypilot-build-prebuilt.yaml 產出 releases（不連鎖重組 master-dev / master-sunnypilot）
+
+name: CandyPilot Release (master-dev -> master)
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_branch:
+        description: '要發布的來源測試分支（預設 master-dev）'
+        required: true
+        default: 'master-dev'
+        type: string
+      target_branch:
+        description: '發布目標分支（預設 master）'
+        required: true
+        default: 'master'
+        type: string
+      ai_model:
+        description: 'GitHub Models 使用的模型名稱'
+        required: false
+        default: 'openai/gpt-4.1'
+        type: string
+      dry_run:
+        description: '乾跑模式（僅預覽版本號與 CHANGELOG，不推送）'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+  models: read
+  actions: write
+
+concurrency:
+  group: candypilot-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.target_branch }}
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Configure Git
+        run: |
+          git config --global user.name 'github-actions[bot]'
+          git config --global user.email 'github-actions[bot]@users.noreply.github.com'
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Verify pending changes
+        id: check-diff
+        run: |
+          SOURCE_BRANCH="${{ inputs.source_branch }}"
+          TARGET_BRANCH="${{ inputs.target_branch }}"
+
+          git fetch origin "$SOURCE_BRANCH" "$TARGET_BRANCH"
+          COMMIT_COUNT=$(git rev-list --count "origin/${TARGET_BRANCH}..origin/${SOURCE_BRANCH}")
+          echo "Commits ahead in ${SOURCE_BRANCH}: ${COMMIT_COUNT}"
+
+          if [ "$COMMIT_COUNT" -eq 0 ]; then
+            echo "has_commits=false" >> "$GITHUB_OUTPUT"
+            echo "### CandyPilot Release" >> "$GITHUB_STEP_SUMMARY"
+            echo "No new commits in \`${SOURCE_BRANCH}\` compared to \`${TARGET_BRANCH}\`. Release skipped." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          echo "has_commits=true" >> "$GITHUB_OUTPUT"
+          VERSION=$(TZ='Asia/Taipei' date '+%Y.%m.%d.%H.%M')
+          RELEASE_DATE=$(TZ='Asia/Taipei' date '+%Y-%m-%d')
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "release_date=${RELEASE_DATE}" >> "$GITHUB_OUTPUT"
+          echo "Release version (UTC+8): ${VERSION} (${RELEASE_DATE})"
+
+      - name: Merge source branch preserving history and update version/changelog
+        if: steps.check-diff.outputs.has_commits == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          SOURCE_BRANCH="${{ inputs.source_branch }}"
+          TARGET_BRANCH="${{ inputs.target_branch }}"
+          VERSION="${{ steps.check-diff.outputs.version }}"
+          RELEASE_DATE="${{ steps.check-diff.outputs.release_date }}"
+
+          git checkout "$TARGET_BRANCH"
+          git reset --hard "origin/${TARGET_BRANCH}"
+
+          # 先收集差異資訊（完整 commit 列表與變更檔案清單，不送程式碼 diff）
+          python3 "${{ github.workspace }}/release/ci/generate_release_notes.py" \
+            --base-ref "origin/${TARGET_BRANCH}" \
+            --head-ref "origin/${SOURCE_BRANCH}" \
+            --version "$VERSION" \
+            --release-date "$RELEASE_DATE" \
+            --version-file "openpilot/sunnypilot/common/version.h" \
+            --changelog-file "CHANGELOG.md" \
+            --model "${{ inputs.ai_model }}" \
+            --summary-file "$GITHUB_STEP_SUMMARY" \
+            --only-collect-output /tmp/release_entry.md
+
+          # 保留完整 commit 歷史：使用 --no-ff --no-commit 合併
+          git merge --no-ff --no-commit "origin/${SOURCE_BRANCH}"
+
+          # 確保 .github/workflows 以目標分支 (master) 為準
+          git checkout "origin/${TARGET_BRANCH}" -- .github/workflows
+
+          # 套用 version.h 與 CHANGELOG.md 更新
+          python3 "${{ github.workspace }}/release/ci/generate_release_notes.py" \
+            --apply-entry /tmp/release_entry.md \
+            --version "$VERSION" \
+            --release-date "$RELEASE_DATE" \
+            --version-file "openpilot/sunnypilot/common/version.h" \
+            --changelog-file "CHANGELOG.md"
+
+          git add openpilot/sunnypilot/common/version.h CHANGELOG.md
+          git commit -m "release: CandyPilot v${VERSION}"
+
+      - name: Push release to master and trigger prebuilt (releases)
+        if: steps.check-diff.outputs.has_commits == 'true' && inputs.dry_run != true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DISPATCH_TOKEN: ${{ secrets.CI_PAT || secrets.GITHUB_TOKEN }}
+        run: |
+          TARGET_BRANCH="${{ inputs.target_branch }}"
+          # 使用內建 GITHUB_TOKEN 推送，不會自動連鎖重組 master-dev 或 master-sunnypilot
+          git push origin "$TARGET_BRANCH" --no-verify
+
+          # 僅派發 candypilot-build-prebuilt.yaml 以建置 releases 並推送 Git Tag
+          GH_TOKEN="$DISPATCH_TOKEN" gh workflow run candypilot-build-prebuilt.yaml \
+            --repo "${{ github.repository }}" \
+            --ref "$TARGET_BRANCH" \
+            -f wait_for_tests=false
+
+          echo "Release pushed to ${TARGET_BRANCH} and dispatched candypilot-build-prebuilt.yaml."

@@ -1,9 +1,16 @@
+# MIT License - Copyright (c) 2026 Candy
+# CandyPilot CI 測試工作流：任何開發分支 push 皆會執行驗證（排除 prebuilt 產出分支）
+
 name: tests
 
 on:
   push:
-    branches:
-      - master
+    # 任何開發分支 push 皆觸發測試，排除 stripped prebuilt 產出分支（無編譯腳本）
+    branches-ignore:
+      - releases
+      - dev
+      - sunnypilot
+      - sunnypilot-dev
   pull_request:
   workflow_dispatch:
   workflow_call:
@@ -69,7 +76,7 @@ jobs:
       timeout-minutes: 3
       run: |
         if [ "${{ github.ref }}" != "refs/heads/master" ]; then
-          git fetch  origin master:refs/remotes/origin/master
+          git fetch origin master:refs/remotes/origin/master
 
           SUBMODULE_PATHS=$(git diff origin/master HEAD --name-only | grep -E '^[^/]+$' | while read path; do
             if git ls-files --stage "$path" | grep -q "^160000"; then
