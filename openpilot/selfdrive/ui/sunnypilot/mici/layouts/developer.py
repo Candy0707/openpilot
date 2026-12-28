@@ -21,14 +21,13 @@ class DeveloperLayoutMiciSP(DeveloperLayoutMici):
   def __init__(self):
     super().__init__()
 
-    # opview：與 tici 開發者頁的「啟用 opview」同一個參數（OpviewEnabled）
-    # 標題由 BigButton 顯示時再翻譯（_tr），這裡傳英文 msgid；說明在建立時翻譯
-    self._opview_toggle = BigParamControl("enable opview", "OpviewEnabled", description=tr(OPVIEW_DESCRIPTION))
+    self._opview_toggle = BigParamControl(tr("enable opview"), "OpviewEnabled", description=tr(OPVIEW_DESCRIPTION))
     self._scroller.add_widget(self._opview_toggle)
 
-    # 隱私模式（PrivacyMode）：切斷 comma.ai 雲端、限制 sunnylink 遠端取檔 / 影像 / 位置；重開機後生效
-    self._privacy_toggle = BigParamControl("privacy mode", "PrivacyMode", description=tr(PRIVACY_DESCRIPTION))
+    self._privacy_toggle = BigParamControl(tr("privacy mode"), "PrivacyMode", description=tr(PRIVACY_DESCRIPTION))
     self._scroller.add_widget(self._privacy_toggle)
 
-    # sunnylink / SSH 從外部改參數時，回到此頁會同步開關狀態
-    self._refresh_toggles = (*self._refresh_toggles, ("OpviewEnabled", self._opview_toggle), ("PrivacyMode", self._privacy_toggle))
+    self._refresh_toggles = (*self._refresh_toggles,
+                             ("OpviewEnabled", self._opview_toggle),
+                             ("PrivacyMode", self._privacy_toggle)
+                            )

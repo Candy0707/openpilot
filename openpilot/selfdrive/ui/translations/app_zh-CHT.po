@@ -4098,7 +4098,6 @@ msgid "deny"
 msgstr "拒絕"
 
 #: openpilot/selfdrive/ui/mici/layouts/settings/settings.py
-#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/settings.py
 msgid "developer"
 msgstr "開發人員"
 
@@ -4217,6 +4216,10 @@ msgid ""
 msgstr ""
 "啟用縱向\n"
 "Alpha"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/developer.py
+msgid "enable opview"
+msgstr "開啟 opview"
 
 #: openpilot/selfdrive/ui/mici/layouts/settings/network/network_layout.py
 msgid "enable roaming"
@@ -4619,6 +4622,10 @@ msgstr "Prime 讓您能在 Connect 中遠端檢視即時影像與 GPS 位置。"
 msgid "prime lite"
 msgstr "Prime Lite"
 
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/developer.py
+msgid "privacy mode"
+msgstr "隱私模式"
+
 #: openpilot/selfdrive/ui/sunnypilot/mici/layouts/models.py
 msgid "progress"
 msgstr "進度"
@@ -4639,9 +4646,9 @@ msgstr ""
 #: openpilot/selfdrive/ui/sunnypilot/mici/layouts/onboarding.py
 msgid ""
 "read more about\n"
-"system limitations\n"
+"system limitations"
 msgstr ""
-"了解更多關於"
+"了解更多關於\n"
 "系統限制"
 
 #: openpilot/selfdrive/ui/mici/layouts/onboarding.py

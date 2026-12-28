@@ -1788,7 +1788,6 @@ msgid "software"
 msgstr ""
 
 #: openpilot/selfdrive/ui/mici/layouts/settings/settings.py
-#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/settings.py
 msgid "developer"
 msgstr ""
 
@@ -4279,6 +4278,14 @@ msgstr ""
 
 #: openpilot/selfdrive/ui/sunnypilot/mici/layouts/sunnylink.py
 msgid "slide to restart"
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/developer.py
+msgid "enable opview"
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/developer.py
+msgid "privacy mode"
 msgstr ""
 
 #: openpilot/selfdrive/ui/sunnypilot/mici/layouts/connect_phone.py
