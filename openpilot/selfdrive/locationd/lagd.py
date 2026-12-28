@@ -15,6 +15,7 @@ from openpilot.common.realtime import config_realtime_process
 from openpilot.common.swaglog import cloudlog
 from openpilot.selfdrive.locationd.helpers import PoseCalibrator, Pose, fft_next_good_size, parabolic_peak_interp
 from openpilot.sunnypilot.livedelay.lagd_toggle import LagdToggle
+from openpilot.selfdrive.modeld.modeld import LAT_SMOOTH_SECONDS
 
 BLOCK_SIZE = 100
 BLOCK_NUM = 50
@@ -183,7 +184,7 @@ class LateralLagEstimator:
     self.window_sec = window_sec
     self.okay_window_sec = okay_window_sec
     self.min_recovery_buffer_sec = min_recovery_buffer_sec
-    self.initial_lag = CP.steerActuatorDelay + 0.2
+    self.initial_lag = LAT_SMOOTH_SECONDS + CP.steerActuatorDelay + 0.2
     self.block_size = block_size
     self.block_count = block_count
     self.min_valid_block_count = min_valid_block_count
