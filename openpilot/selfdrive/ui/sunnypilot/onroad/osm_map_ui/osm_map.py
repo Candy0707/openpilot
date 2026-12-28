@@ -86,7 +86,8 @@ class OSM_Map_Renderer(Widget):
     sc = live_map.speedCameraAhead
     self._cam_valid = bool(sc.valid)
     self._cam_dist = float(sc.distance)
-    self._cam_speed_limit = float(sc.speedLimit)
+    # 有照相機沒速度資料, 自動降級使用道路限速
+    self._cam_speed_limit = float(sc.speedLimit) if sc.valid and sc.speedLimit != 0 else float(live_map.speedLimit)
 
     vd = live_map.vdAhead
     self._vd_valid = bool(vd.valid)
@@ -200,7 +201,7 @@ class OSM_Map_Renderer(Widget):
 
     cx, cy = pt
     scale = self._scale_for_distance(self._cam_dist)
-    radius = 30.0 * scale
+    radius = 60.0 * scale
 
     if self._cam_speed_limit > 0.0:
       conv = CV.MS_TO_KPH if ui_state.is_metric else CV.MS_TO_MPH
@@ -208,7 +209,7 @@ class OSM_Map_Renderer(Widget):
     else:
       label = "CAM"
 
-    self._draw_red_circle_sign(cx, cy, radius, label, self._cam_dist, scale)
+    self._draw_red_circle_sign(cx + 100, cy, radius, label, self._cam_dist, scale)
 
   def trafficLight_render(self) -> None:
     """紅綠燈：直立三燈號外殼圖案。"""
@@ -241,5 +242,5 @@ class OSM_Map_Renderer(Widget):
 
     cx, cy = pt
     scale = self._scale_for_distance(self._stop_dist)
-    radius = 30.0 * scale
+    radius = 60.0 * scale
     self._draw_red_circle_sign(cx, cy, radius, "STOP", self._stop_dist, scale)
