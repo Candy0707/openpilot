@@ -2531,7 +2531,7 @@
             },
             {
               "type": "capability",
-              "field": "toyota_tss2",
+              "field": "toyota_hybrid",
               "equals": true
             }
           ]

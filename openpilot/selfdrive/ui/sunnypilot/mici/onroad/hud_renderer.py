@@ -9,7 +9,8 @@ import raylib_nb as rl
 from openpilot.selfdrive.ui.mici.onroad.hud_renderer import HudRenderer
 from openpilot.selfdrive.ui.sunnypilot.onroad.blind_spot_indicators import BlindSpotIndicators
 from openpilot.selfdrive.ui.ui_state import ui_state
-
+from openpilot.selfdrive.ui.sunnypilot.onroad.radar_ui import RadarUiRenderer
+from openpilot.selfdrive.ui.sunnypilot.onroad.osm_map_ui.osm_map import OSM_Map_Renderer
 
 class HudRendererSP(HudRenderer):
   def __init__(self):
@@ -19,6 +20,8 @@ class HudRendererSP(HudRenderer):
 
   def _update_state(self) -> None:
     super()._update_state()
+    self.live_map_ui._update_state()
+
     self.blind_spot_indicators.update()
 
     sp_engaged = ui_state.engaged
@@ -28,4 +31,11 @@ class HudRendererSP(HudRenderer):
 
   def _render(self, rect: rl.Rectangle) -> None:
     super()._render(rect)
+    self.radar_ui.render(rect)
+    self.live_map_ui.render(rect)
     self.blind_spot_indicators.render(rect)
+
+  def set_model_renderer(self, model_renderer):
+    self.model_renderer = model_renderer
+    self.radar_ui = RadarUiRenderer(model_renderer)
+    self.live_map_ui = OSM_Map_Renderer(model_renderer)

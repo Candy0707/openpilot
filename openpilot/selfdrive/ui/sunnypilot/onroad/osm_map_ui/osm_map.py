@@ -23,6 +23,8 @@ TL_YELLOW = rl.Color(245, 158, 11, 255)
 TL_GREEN = rl.Color(34, 197, 94, 255)
 DIST_BG_COLOR = rl.Color(0, 0, 0, 155)
 
+CAMERA_OFFSET = 200.0 if gui_app.big_ui() else 100.0
+TRAFFIC_OFFSET = 200.0 if gui_app.big_ui() else 100.0
 
 class OSM_Map_Renderer(Widget):
   def __init__(self, model_renderer):
@@ -96,7 +98,7 @@ class OSM_Map_Renderer(Widget):
 
   @staticmethod
   def _scale_for_distance(dist_m: float) -> float:
-    return float(np.interp(dist_m, [0, 300], [2.0, 0.1]))
+    return float(np.interp(dist_m, [0, 100, 300], [2.0, 1.0, 1e-3]))
 
   @staticmethod
   def _draw_converter(dist_m: float) -> str:
@@ -209,7 +211,7 @@ class OSM_Map_Renderer(Widget):
     else:
       label = "CAM"
 
-    self._draw_red_circle_sign(cx + 100, cy, radius, label, self._cam_dist, scale)
+    self._draw_red_circle_sign(cx + CAMERA_OFFSET, cy, radius, label, self._cam_dist, scale)
 
   def trafficLight_render(self) -> None:
     """紅綠燈：直立三燈號外殼圖案。"""
@@ -221,7 +223,7 @@ class OSM_Map_Renderer(Widget):
     scale = self._scale_for_distance(self._tl_dist)
     w = 50.0 * scale
     h = 120.0 * scale
-    body = rl.Rectangle(cx - w / 2.0 - 200, cy - h / 2.0 - 100, w, h)
+    body = rl.Rectangle(cx - w / 2.0 - TRAFFIC_OFFSET, cy - h / 2.0 - 100, w, h)
 
     rl.draw_rectangle_rounded(body, 0.38, 8, TL_BODY_COLOR)
     rl.draw_rectangle_rounded_lines_ex(body, 0.38, 8, max(2.0, 2.2 * scale), TL_BORDER_COLOR)

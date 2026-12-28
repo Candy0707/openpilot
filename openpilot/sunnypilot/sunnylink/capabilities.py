@@ -46,6 +46,7 @@ CAPABILITY_FIELDS = (
   "hyundai_alpha_long_available",
   "toyota_enhanced_bsm_available",
   "toyota_tss2",
+  "toyota_hybrid",
   "custom_model_active",
 )
 
@@ -71,6 +72,7 @@ CAPABILITY_LABELS: dict[str, str] = {
   "hyundai_alpha_long_available": "Hyundai Alpha Longitudinal available",
   "toyota_enhanced_bsm_available": "Toyota Enhanced BSM available",
   "toyota_tss2": "Toyota TSS2 platform",
+  "toyota_hybrid": "Toyota hybrid platform",
   "custom_model_active": "Non-Default model selected",
 }
 
@@ -91,6 +93,7 @@ CAR_CAPABILITY_FIELDS = (
   "subaru_has_sng",
   "hyundai_alpha_long_available",
   "toyota_tss2",
+  "toyota_hybrid",
   "toyota_enhanced_bsm_available",
 )
 
@@ -143,11 +146,13 @@ def _resolve_brand_capabilities(caps: dict, bundle_platform: str, CP) -> None:
       try:
         flags = TOYOTA_CAR[bundle_platform].config.flags
         caps["toyota_tss2"] = bool(flags & ToyotaFlags.TSS2)
+        caps["toyota_hybrid"] = bool(flags & ToyotaFlags.HYBRID)
         caps["toyota_enhanced_bsm_available"] = not bool(flags & ToyotaFlags.SECOC)
       except KeyError:
         cloudlog.exception(f"capabilities: unknown toyota platform {bundle_platform!r}")
     elif CP is not None:
       caps["toyota_tss2"] = bool(CP.flags & ToyotaFlags.TSS2)
+      caps["toyota_hybrid"] = bool(flags & ToyotaFlags.HYBRID)
       caps["toyota_enhanced_bsm_available"] = not bool(CP.flags & ToyotaFlags.SECOC)
 
 

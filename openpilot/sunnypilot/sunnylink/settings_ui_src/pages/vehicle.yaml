@@ -142,3 +142,6 @@ sections:
       label: SPEED
     enablement:
     - $ref: '#/macros/not_engaged'
+    - type: capability
+      field: toyota_hybrid
+      equals: true

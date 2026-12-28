@@ -73,20 +73,6 @@ def speed_limit_pre_active_alert(CP: car.CarParams, CS: car.CarState, sm: messag
     Priority.LOW, VisualAlert.none, AudibleAlertSP.promptSingleLow, .1)
 
 
-def speed_camera_ahead_alert(CP: car.CarParams, CS: car.CarState, sm: messaging.SubMaster, metric: bool, soft_disable_time: int, personality) -> Alert:
-  live_map = sm['liveMapDataSP']
-  cam = live_map.speedCameraAhead
-  dist_m = max(0, round(cam.distance))
-  speed_conv = CV.MS_TO_KPH if metric else CV.MS_TO_MPH
-  speed_unit = "km/h" if metric else "mph"
-  speedLimit = float(cam.speedLimit) if cam.valid and cam.speedLimit != 0.0 else float(live_map.speedLimit)
-
-  alert_1 = f"前方 {dist_m}m {cam.type}"
-  alert_2 = f"限速 {round(speedLimit * speed_conv)} {speed_unit}"
-
-  return Alert(alert_1, alert_2, AlertStatus.userPrompt, AlertSize.mid, Priority.LOW, VisualAlert.none, AudibleAlert.none, 1.0)
-
-
 def traffic_incident_ahead_alert(CP: car.CarParams, CS: car.CarState, sm: messaging.SubMaster, metric: bool, soft_disable_time: int, personality) -> Alert:
   live_map = sm['liveMapDataSP']
   inc = live_map.trafficIncidentAhead
@@ -280,10 +266,6 @@ EVENTS_SP: dict[int, dict[str, Alert | AlertCallbackType]] = {
       "",
       AlertStatus.normal, AlertSize.small,
       Priority.LOW, VisualAlert.none, AudibleAlert.prompt, 2.),
-  },
-
-  EventNameSP.speedCameraAhead: {
-    ET.PERMANENT: speed_camera_ahead_alert,
   },
 
   EventNameSP.trafficIncidentAhead: {
