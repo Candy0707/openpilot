@@ -30,6 +30,7 @@ class ControlsExt(ModelStateBase):
     self._param_update_time: float = 0.0
     self.blinker_pause_lateral = BlinkerPauseLateral()
     self.lat_active = False
+    self.lat_delay = self.CP.steerActuatorDelay + LAT_SMOOTH_SECONDS
     self._lead_frame = -1
     self._leads: tuple[dict, dict] = ({}, {})
 
