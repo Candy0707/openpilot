@@ -71,6 +71,9 @@ sections:
       equals: true
     enablement:
     - $ref: '#/macros/offroad'
+    - type: capability
+      field: torque_allowed
+      equals: true
     - type: param
       key: EnforceTorqueControl
       equals: false
