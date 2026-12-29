@@ -10,7 +10,7 @@ gps_ins_fuser.py 的整合測試與離線 openpilot rlog / route 資料夾回放
    包含 7 項驗證場景:
    - test_01: WGS84 <-> ENU 座標精確來回轉換(次毫米級)
    - test_02: 輪速 liveOffset 線上自動學習(模擬車速灌水 +3.5%)與 Params JSON 持久化
-   - test_03: 30 秒 GPS 完全斷訊續航(模擬長隧道／高架橋下含彎道與延遲補償)
+   - test_03: 30 秒 GPS 完全斷訊續航(模擬長隧道/高架橋下含彎道與延遲補償)
    - test_04: 高架匝道爬升偵測(18 秒爬升 9.7m,同時注入橋下惡劣 GPS 高度跳點)
    - test_05: 停等紅燈 ZUPT/ZARU 零偏收斂 + 倒車檔位(reverse)反號保護
    - test_06: GPS 接收器延遲 liveLatency 線上自動學習(不寫死延遲,從 0.20s 自動收斂至 0.630s 與 0.095s 並持久化)
@@ -280,7 +280,7 @@ class TestGpsInsFuserSynthetic(unittest.TestCase):
 
   def test_03_gps_dropout_30s_curved_tunnel(self) -> None:
     """
-    模擬先在開闊路段暖機 30 秒,接著進入 30 秒長隧道／高架橋下(GPS 完全斷訊,含平滑右轉彎),
+    模擬先在開闊路段暖機 30 秒,接著進入 30 秒長隧道/高架橋下(GPS 完全斷訊,含平滑右轉彎),
     驗證斷訊期間慣導推算誤差控制在公尺級以內,且 GPS 恢復後平滑收斂.
     """
     rng = np.random.default_rng(7)
@@ -605,7 +605,7 @@ def _export_html_map(
     <div><span style="color:#1a73e8;font-weight:bold;">━━</span> 新 3D GPS-INS 融合軌跡</div>
     <div><span style="color:#888888;font-weight:bold;">━━</span> 原始 GPS 軌跡</div>
     <div><span style="color:#d93025;font-weight:bold;">━━</span> 斷訊壓力測試區間(被遮蔽之真實 GPS)</div>
-    <div><span style="color:#f9ab00;font-weight:bold;">●</span> 高架匝道爬升／下降偵測點(|ΔU 15s| ≥ 4m)</div>
+    <div><span style="color:#f9ab00;font-weight:bold;">●</span> 高架匝道爬升/下降偵測點(|ΔU 15s| ≥ 4m)</div>
   </div>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>

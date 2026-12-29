@@ -21,13 +21,13 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 # SOFTWARE.
 
-"""以 squash 方式將指定分支合併至目標分支，並區分無差異與合併衝突的退出碼。"""
+"""以 squash 方式將指定分支合併至目標分支,並區分無差異與合併衝突的退出碼."""
 
 import argparse
 import subprocess
 import sys
 
-# 明確定義退出碼，供上層自動化腳本區分執行結果
+# 明確定義退出碼,供上層自動化腳本區分執行結果
 EXIT_SUCCESS = 0
 EXIT_ERROR = 1
 EXIT_NO_DIFF = 2
@@ -35,7 +35,7 @@ EXIT_CONFLICT = 3
 
 
 def run_git_command(command: list[str], check: bool = True) -> subprocess.CompletedProcess:
-  """執行 git 命令並回傳 CompletedProcess；若 check=True 且失敗則結束程式。"""
+  """執行 git 命令並回傳 CompletedProcess;若 check=True 且失敗則結束程式."""
   print(f"Running: {' '.join(command)}")
   result = subprocess.run(command, capture_output=True, text=True)
   if check and result.returncode != 0:
@@ -48,14 +48,14 @@ def run_git_command(command: list[str], check: bool = True) -> subprocess.Comple
 
 
 def squash_merge_branches(base: str, target: str, branches: list[str], title: str | None = None) -> int:
-  """將多個分支依序以 squash 方式合併至 target 分支。
+  """將多個分支依序以 squash 方式合併至 target 分支.
 
-  回傳值：
-    EXIT_SUCCESS (0): 至少有一個分支成功產生新提交。
-    EXIT_NO_DIFF (2): 合併後工作區與目標分支完全無差異（例如該分支變更已進入 master）。
-    EXIT_CONFLICT (3): 發生合併衝突並已自動還原工作區。
+  回傳值:
+    EXIT_SUCCESS (0): 至少有一個分支成功產生新提交.
+    EXIT_NO_DIFF (2): 合併後工作區與目標分支完全無差異(例如該分支變更已進入 master).
+    EXIT_CONFLICT (3): 發生合併衝突並已自動還原工作區.
   """
-  # 先確保切到 target 分支；若尚不存在則從 base 建立
+  # 先確保切到 target 分支;若尚不存在則從 base 建立
   branch_list = run_git_command(["git", "branch", "--format=%(refname:short)"], check=False).stdout
   branch_names = [line.strip() for line in branch_list.splitlines() if line.strip()]
   if target in branch_names:
@@ -74,12 +74,12 @@ def squash_merge_branches(base: str, target: str, branches: list[str], title: st
         print(merge_res.stdout.strip())
       if merge_res.stderr.strip():
         print(merge_res.stderr.strip(), file=sys.stderr)
-      # 衝突時還原暫存區與工作區，確保不污染後續分支合併
+      # 衝突時還原暫存區與工作區,確保不污染後續分支合併
       run_git_command(["git", "reset", "--hard", "HEAD"], check=False)
       run_git_command(["git", "clean", "-fd"], check=False)
       return EXIT_CONFLICT
 
-    # 檢查暫存區是否有實際檔案差異，避免空提交報錯
+    # 檢查暫存區是否有實際檔案差異,避免空提交報錯
     diff_res = run_git_command(["git", "diff", "--cached", "--quiet"], check=False)
     if diff_res.returncode == 0:
       print(f"No diff after squashing branch '{branch}' (already merged or identical). Skipping commit.")

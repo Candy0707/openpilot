@@ -104,7 +104,7 @@ def parse_stream_request(raw: Any, remote_is_local: bool = True, allow_driver_ca
 
 # ice candidate parser for logging
 # --- 記憶體(openpilot-test:按巡航 commIssue 調查,mici 空閒記憶體常態約 20 MB) ---
-# webrtcd 有多條執行緒(HTTP、asyncio、libdatachannel),glibc 預設最多開「CPU 核心數 × 8」個 malloc arena,
+# webrtcd 有多條執行緒(HTTP、asyncio、libdatachannel),glibc 預設最多開「CPU 核心數 x 8」個 malloc arena,
 # 每個 arena 各自保留釋放後的空間,RSS 只增不減.
 #   1. 啟動時 mallopt(M_ARENA_MAX, 2):最多 2 個 arena.
 #   2. 連線結束(沒有任何 session)後 gc.collect() + malloc_trim(0):把 arena 裡空出來的頁還給系統.

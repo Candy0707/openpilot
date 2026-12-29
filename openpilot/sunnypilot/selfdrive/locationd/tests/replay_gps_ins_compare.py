@@ -5,10 +5,10 @@ GPS-INS 離線回放與修正參數對比視覺化工具(CandyPilot / openpilot)
 功能特色:
 1. 支援單一 rlog 檔或整個 route 資料夾(多段 segment 自動排序串接).
 2. 支援單次回放,或一鍵「冷啟動 vs 熱機預載」雙輪對比(--compare-cold-warm),
-   亦可指定自訂基準／實驗組 JSON 參數檔進行對照.
+   亦可指定自訂基準/實驗組 JSON 參數檔進行對照.
 3. 產出單檔互動式 HTML(Leaflet 地圖 + 參數收斂時間軸圖表 + 統計總覽面板):
-   - 地圖上標註原始 GPS、融合軌跡(對照組／實驗組)、斷訊真實區間、高架匝道點、
-     單步異常跳變點(> 5m),以及定時／事件「修正參數標記點」(點擊顯示當下
+   - 地圖上標註原始 GPS、融合軌跡(對照組/實驗組)、斷訊真實區間、高架匝道點、
+     單步異常跳變點(> 5m),以及定時/事件「修正參數標記點」(點擊顯示當下
      wheel_speed_scale、wheel_speed_offset、liveLatency、樣本數、車速與誤差).
    - 底部可折疊時間軸圖表繪製 scale / offset / liveLatency / positionError 隨時間變化,
      點擊圖表任意時間點可直接定位到地圖對應位置.
@@ -500,7 +500,7 @@ def run_single_replay(
   for (s, e), errs in zip(dropout_windows, dropout_errors_by_win):
     all_drop_errs.extend(errs)
     win_stats.append({
-      "window": f"{s:.0f}–{e:.0f}s",
+      "window": f"{s:.0f}-{e:.0f}s",
       "start": s,
       "end": e,
       "count": len(errs),
@@ -1091,7 +1091,7 @@ def _run_self_test(export_html: str) -> None:
       fused_pts=fused, raw_gps_pts=raw,
       dropout_gt_pts=[{"t": float(i), "lat": base_lat + i * 0.00012, "lon": base_lon + i * 0.00010, "alt": 35.0, "win_idx": 0} for i in range(60, 91)],
       dropout_windows=[(60.0, 90.0)],
-      dropout_window_stats=[{"window": "60–90s", "start": 60.0, "end": 90.0, "count": 30, "rmse": 2.3 if warm else 16.7, "p95": 4.2 if warm else 24.5, "max": 5.7 if warm else 29.8}],
+      dropout_window_stats=[{"window": "60-90s", "start": 60.0, "end": 90.0, "count": 30, "rmse": 2.3 if warm else 16.7, "p95": 4.2 if warm else 24.5, "max": 5.7 if warm else 29.8}],
       dropout_overall={"count": 30, "rmse": 2.3 if warm else 16.7, "p95": 4.2 if warm else 24.5, "max": 5.7 if warm else 29.8},
       param_timeline=timeline, param_markers=markers, jump_events=jumps, ramp_pts=[],
       initial_params={"scale": 1.0386 if warm else 1.0, "offset": -0.03 if warm else 0.0, "offset_samples": 1800 if warm else 0, "latency_ms": 645.0 if warm else 200.0, "latency_samples": 150 if warm else 0},

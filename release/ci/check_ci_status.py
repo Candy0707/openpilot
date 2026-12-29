@@ -21,9 +21,9 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 # SOFTWARE.
 
-"""檢查指定 Commit SHA 的 GitHub Check Runs 驗證狀態。
+"""檢查指定 Commit SHA 的 GitHub Check Runs 驗證狀態.
 
-認定「通過驗證」的必過檢查項目（對應 tests.yaml）：
+認定「通過驗證」的必過檢查項目(對應 tests.yaml):
   - static analysis : 語法與靜態檢查無報錯
   - build release   : 建置與啟動檢查正常無錯誤
   - unit tests      : 單元測試通過、無 crash
@@ -47,7 +47,7 @@ DEFAULT_REQUIRED_CHECKS: tuple[str, ...] = (
 
 @dataclass(frozen=True)
 class CheckEvaluation:
-  """單一 Commit 的檢查評估結果。"""
+  """單一 Commit 的檢查評估結果."""
   passed: bool
   pending: bool
   reason: str
@@ -55,7 +55,7 @@ class CheckEvaluation:
 
 
 def fetch_check_runs(repo: str, sha: str, token: str) -> list[dict]:
-  """呼叫 GitHub REST API 取得指定 commit 的所有 Check Runs（自動處理分頁）。"""
+  """呼叫 GitHub REST API 取得指定 commit 的所有 Check Runs(自動處理分頁)."""
   all_runs: list[dict] = []
   page = 1
   while True:
@@ -83,9 +83,9 @@ def evaluate_check_runs(
   check_runs: list[dict],
   required_checks: tuple[str, ...] = DEFAULT_REQUIRED_CHECKS,
 ) -> CheckEvaluation:
-  """依據必過清單評估 Check Runs 列表。
+  """依據必過清單評估 Check Runs 列表.
 
-  若同一名稱有多筆執行紀錄（例如重新執行 Rerun），以 id 最大（最新建立）者為準。
+  若同一名稱有多筆執行紀錄(例如重新執行 Rerun),以 id 最大(最新建立)者為準.
   """
   latest_by_name: dict[str, dict] = {}
   for run in check_runs:
@@ -158,7 +158,7 @@ def wait_for_required_checks(
   sleeper=time.sleep,
   clock=time.monotonic,
 ) -> CheckEvaluation:
-  """輪詢等待必過檢查完成，若明確失敗或超時即提前返回。"""
+  """輪詢等待必過檢查完成,若明確失敗或超時即提前返回."""
   deadline = clock() + timeout
   last_eval = CheckEvaluation(False, True, "Not checked yet", {})
 

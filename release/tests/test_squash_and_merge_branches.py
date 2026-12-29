@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # MIT License - Copyright (c) 2026 Candy
-"""release/ci/squash_and_merge.py 與 squash_and_merge_branches.py 單元測試。"""
+"""release/ci/squash_and_merge.py 與 squash_and_merge_branches.py 單元測試."""
 
 import shutil
 import subprocess
@@ -79,7 +79,7 @@ class TestSquashAndMergeBranches(unittest.TestCase):
     self.assertIn("合併衝突", summary)
 
   def test_squash_merge_branches_mocked_exit_codes(self):
-    # 模擬成功合併（diff --cached --quiet 回傳 1 代表有變更）
+    # 模擬成功合併(diff --cached --quiet 回傳 1 代表有變更)
     def fake_git_success(cmd, check=True):
       if cmd[:2] == ["git", "branch"]:
         return subprocess.CompletedProcess(cmd, 0, "master\nmaster-dev\n", "")
@@ -90,7 +90,7 @@ class TestSquashAndMergeBranches(unittest.TestCase):
     with patch.object(squash_and_merge, "run_git_command", side_effect=fake_git_success):
       self.assertEqual(squash_merge_branches("master", "master-dev", ["master-dev-a"], "feat a"), EXIT_SUCCESS)
 
-    # 模擬無差異（diff --cached --quiet 回傳 0）
+    # 模擬無差異(diff --cached --quiet 回傳 0)
     def fake_git_nodiff(cmd, check=True):
       if cmd[:2] == ["git", "branch"]:
         return subprocess.CompletedProcess(cmd, 0, "master\nmaster-dev\n", "")
@@ -99,7 +99,7 @@ class TestSquashAndMergeBranches(unittest.TestCase):
     with patch.object(squash_and_merge, "run_git_command", side_effect=fake_git_nodiff):
       self.assertEqual(squash_merge_branches("master", "master-dev", ["master-dev-a"], "feat a"), EXIT_NO_DIFF)
 
-    # 模擬衝突（merge --squash 回傳非 0）
+    # 模擬衝突(merge --squash 回傳非 0)
     def fake_git_conflict(cmd, check=True):
       if cmd[:2] == ["git", "branch"]:
         return subprocess.CompletedProcess(cmd, 0, "master\nmaster-dev\n", "")

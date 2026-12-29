@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # MIT License - Copyright (c) 2026 Candy
-"""release/ci/generate_release_notes.py 單元測試。"""
+"""release/ci/generate_release_notes.py 單元測試."""
 
 import sys
 import tempfile

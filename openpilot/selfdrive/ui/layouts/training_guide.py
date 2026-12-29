@@ -433,7 +433,7 @@ class TrainingGuide(Widget):
         tr_noop("The lead car indicator is displayed as a triangle under the lead car."),
         tr_noop("openpilot can detect 2 cars simultaneously. The second triangle will appear when a cut-in is detected."),
         tr_noop("If no triangle is present, your car may be using its stock ACC system, and some openpilot features may not be available."),
-        "–",
+        "-",
         Span(tr_noop("Tap the lead car indicator"), bold=True),
       ),), None, "lead", NAVY, loader, LEAD_RECT, nxt),
       SectionStep(2, tr_noop("How to engage and control openpilot"), (

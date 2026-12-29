@@ -110,7 +110,7 @@ def compact_model_v2(model) -> dict:
 
 # opview 只讀這些欄位(opview lib/selfdrive/ui/ui_state.dart 的 apply* 函式).其他欄位不送,
 # 省下 to_dict() 產生整個巢狀 dict 與 json.dumps 的 CPU / 記憶體(實測 rlog 每筆 JSON:longitudinalPlan 2.0 KB、
-# carState 1.6 KB、controlsState 1.6 KB、radarState 1.0 KB、roadCameraState 0.6 KB → 各約 0.05–0.3 KB).
+# carState 1.6 KB、controlsState 1.6 KB、radarState 1.0 KB、roadCameraState 0.6 KB → 各約 0.05-0.3 KB).
 # key 是 opview 端的 service 名稱(改名前的舊名稱);欄位不存在的分支就略過該欄位(與 to_dict() 沒有該欄位相同).
 # 表上沒有的 service 照舊整筆 to_dict().modelV2 另由 compact_model_v2 處理.
 # 有沒有前車:dragonpilot 舊 cereal 叫 status,openpilot / sunnypilot 新版改名 present(同 @11).兩個都列,
@@ -132,7 +132,7 @@ OPVIEW_COMPACT_FIELDS: dict[str, dict[str, Any]] = {
   "liveCalibration": dict.fromkeys(("calStatus", "rpyCalib", "wideFromDeviceEuler", "height")),
   "roadCameraState": dict.fromkeys(("sensor",)),
   # 2026-12-17:姿態(20 Hz).opview 慣導 / 坡度只讀 orientationNED、velocityDevice、angularVelocityDevice 的 x / y / z / valid
-  # 與 inputsOK / sensorsOK / posenetOK(opview lib/services/osm/pose.dart).整筆 to_dict() 約 1.1 KB / 筆,精簡＋小數 5 位後約 0.3 KB.
+  # 與 inputsOK / sensorsOK / posenetOK(opview lib/services/osm/pose.dart).整筆 to_dict() 約 1.1 KB / 筆,精簡+小數 5 位後約 0.3 KB.
   # 頻率不降:opview 慣導用 20 Hz 推算.改名分支(deviceMotion)送出時 type 換回 livePose,同一張表.
   "livePose": {"orientationNED": OPVIEW_POSE_XYZ, "velocityDevice": OPVIEW_POSE_XYZ, "angularVelocityDevice": OPVIEW_POSE_XYZ} |
               dict.fromkeys(("inputsOK", "sensorsOK", "posenetOK")),
@@ -260,8 +260,8 @@ class OpviewEgpuReader:
 # opview 開啟「專業除錯模式」時,會另外開一條 label = "opviewDebug" 的 data channel
 # (手機端建立.2026-11-28 起 opview 建立可靠、有序的通道;之前是 ordered = false、maxRetransmits = 0,
 #   dp 的 aiortc 1.14 在不可靠模式會卡住.comma 端照手機給的設定,兩種都能用).
-# 主通道(label "data",可靠、有序)完全不變:0–45 m 的 opviewTracks 照舊附在 radarState,給相機融合用;
-# 除錯通道另外送一份完整 0–120 m 點雲與連線統計,除錯通道是獨立的 SCTP stream,不會拖慢 HUD,也不影響融合結果.
+# 主通道(label "data",可靠、有序)完全不變:0-45 m 的 opviewTracks 照舊附在 radarState,給相機融合用;
+# 除錯通道另外送一份完整 0-120 m 點雲與連線統計,除錯通道是獨立的 SCTP stream,不會拖慢 HUD,也不影響融合結果.
 # 沒開除錯模式就沒有這條通道,comma 端不會多送任何東西.
 #
 # 除錯通道上的訊息(JSON,緊湊格式,無空白):
@@ -291,12 +291,12 @@ class OpviewEgpuReader:
 #     剛連上時只送異常的(應該在跑卻沒在跑),之後每次 running / shouldBeRunning / exitCode 改變都送.
 #   comma → 手機 opviewDebugAccel(20 Hz):加速度趨勢圖(同 Candy0707 sunnypilot onroad/trend_ui/trend.py 的三條線)
 #     {"type":"opviewDebugAccel","t":ns,"e":carState.aEgo,"c":carControl.actuators.accel,"o":carOutput.actuatorsOutput.accel}
-#     (m/s²,小數 3 位;讀不到為 null).約 70 B × 20 Hz ≈ 11 kbps.
+#     (m/s²,小數 3 位;讀不到為 null).約 70 B x 20 Hz ≈ 11 kbps.
 #   comma → 手機 opviewDebugLat(10 Hz):轉向角、橫向加速度(同 Candy0707 sunnypilot onroad/developer_ui 右側欄位)
 #     {"type":"opviewDebugLat","t":ns,"sa":carState.steeringAngleDeg,"sp":steeringPressed(0/1),"la":carControl.latActive(0/1),
 #      "mode":"torque"|"angle"|"pid"|"other"(controlsState.lateralControlState.which()),
 #      "dsa":目標轉向角(angle:angleState.steeringAngleDesiredDeg;pid:pidState.steeringAngleDesiredDeg;其他 null),
-#      "lat":實際橫向加速度 = curvature·v² − roll·g,"dlat":目標橫向加速度 = desiredCurvature·v² − roll·g}
+#      "lat":實際橫向加速度 = curvature·v² - roll·g,"dlat":目標橫向加速度 = desiredCurvature·v² - roll·g}
 #     roll:liveParameters(dp)或 vehicleParameters(新版 sunnypilot),讀不到用 0(同 Candy:sm.valid 不成立時 0).
 #     刻意不同:Candy 的 DesiredSteeringAngleElement 讀 angleState.steeringAngleDeg(那是實際角度),這裡用 steeringAngleDesiredDeg.
 #   comma → 手機 opviewDebugEvents(selfdrived 每秒一次或有變化時):目前的 onroadEvents(新版 sunnypilot 另有 onroadEventsSP)
@@ -380,7 +380,7 @@ class OpviewDebugLinkBase:
     self._socks_max = 0.0
     self._reset()
 
-  # 訂閱 socket 分批建立(2026-12-01):原本除錯通道接上時一次建立 8–10 個 sub_sock,都在送出迴圈的執行緒上,
+  # 訂閱 socket 分批建立(2026-12-01):原本除錯通道接上時一次建立 8-10 個 sub_sock,都在送出迴圈的執行緒上,
   # 實車 log 看到專業模式剛打開時主通道停約 1 秒.改成 _open_socks() 只排隊,tick() 每一輪最多建立一個,
   # 每建立一個就讓出事件迴圈(約 10 ms 後下一輪),主通道的 HUD 資料照常送.
   # 順序:errorLogMessage / managerState 最先(不 conflate,越早訂閱越不會漏),其次 deviceState、加速度 / 橫向、事件.
@@ -851,11 +851,11 @@ class OpviewDebugLinkBase:
 
 # opview 吉米三線道模型(v2.0.9):雷達點雲精簡版,附在 radarState 訊息的 "opviewTracks" 欄位送給 opview.
 # 用途:讓手機的相機車種辨識目標對到雷達點,40 m 內的位置改用雷達量到的距離 / 橫向.
-# 只送 measured(雷達程式不設 measured 時全部)、前方 0–45 m 的點(opview 只要求 40 m 內準確,多 5 m 給配對容錯),每點 [trackId, dRel, yRel, vRel]
+# 只送 measured(雷達程式不設 measured 時全部)、前方 0-45 m 的點(opview 只要求 40 m 內準確,多 5 m 給配對容錯),每點 [trackId, dRel, yRel, vRel]
 # 小數 1 位,10 Hz(radarState 20 Hz,隔一筆附一次).實測 TSS2 rlog 每筆約 7 點、≤ 0.25 KB → ≤ 20 kbps,
 # 約影像串流(5 Mbps)的 0.4%.舊版 opview 會忽略這個欄位;沒有 radarTracks / liveTracks 的分支不附.
 # 2026-11-27:移植自 opview docs/comma_reference/sunnypilot/webrtcd.py(過濾規則、opviewTracksSrc 診斷相同),
-#   改成 poll() 讀進 cache,主通道 get()(0–45 m)與專業除錯模式(OpviewDebugLink,0–120 m)共用同一個 conflate socket.
+#   改成 poll() 讀進 cache,主通道 get()(0-45 m)與專業除錯模式(OpviewDebugLink,0-120 m)共用同一個 conflate socket.
 OPVIEW_TRACKS_MAX_D = 45.0
 OPVIEW_TRACKS_INTERVAL = 0.1
 OPVIEW_TRACKS_STALE = 0.5

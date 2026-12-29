@@ -21,11 +21,11 @@ gps_ins_fuser.py
    - 不採用 magnetometer(磁力計),避免車體金屬與馬達干擾航向角.
 2. 內建輪速 liveOffset(v_true = s_v * v_wheel + b_v)與接收器延遲 liveLatency 線上動態校準,
    兩者學習區間互斥(直線穩速學 liveOffset;加減速與轉彎學 liveLatency),並持久化至 Params.
-3. 發佈新的 Cereal 訊息 `gpsLocationIns`(20Hz),輸出 3D 位置、航向、水平／垂直標準差、
+3. 發佈新的 Cereal 訊息 `gpsLocationIns`(20Hz),輸出 3D 位置、航向、水平/垂直標準差、
    短時爬升高度(deltaAlt15s)、估計坡度、GPS 斷訊時間、liveOffset 與 liveLatency 供下游地圖匹配使用.
 
 座標與角度慣例(嚴格統一):
-- ENU 座標系:E(東向為正)、N(北向為正)、U(天向／海拔向上為正),單位:公尺(m).
+- ENU 座標系:E(東向為正)、N(北向為正)、U(天向/海拔向上為正),單位:公尺(m).
 - 航向角 yaw(heading):以正北為 0 rad,順時針向東為正(與 GPS bearingDeg 一致,0°=北, 90°=東).
 - 俯仰角 pitch:車頭向上爬坡為正(rad).
 - 偏航角速度 yaw_rate:順時針右轉為正(rad/s,與 yaw 增量方向一致).
@@ -338,7 +338,7 @@ class _HistoryEntry:
 
 @dataclass(slots=True)
 class FusedGpsInsState:
-  """融合後的 3D 定位輸出(含高架／平面、並行路判別、liveOffset 與 liveLatency 資訊)."""
+  """融合後的 3D 定位輸出(含高架/平面、並行路判別、liveOffset 與 liveLatency 資訊)."""
   t: float
   valid: bool
   gps_ok: bool
@@ -971,7 +971,7 @@ class GpsInsFuser:
       if abs(res_u[0]) < max(3.0 * math.sqrt(float(P[IDX_U, IDX_U] + R_u[0, 0])), 15.0):
         x, P = self._joseph_update(x, P, H_u, res_u, R_u)
 
-    # 優先使用延遲對齊時刻 (t - latency) 的車輛運動量,避免延遲造成速度／轉彎條件錯位
+    # 優先使用延遲對齊時刻 (t - latency) 的車輛運動量,避免延遲造成速度/轉彎條件錯位
     if hist_entry is not None:
       was_standstill = hist_entry.standstill
       was_reverse = hist_entry.is_reverse
@@ -1007,7 +1007,7 @@ class GpsInsFuser:
         R_y = np.array([[head_r]], dtype=float)
         x, P = self._joseph_update(x, P, H_y, res_y, R_y)
 
-    # 輪速 liveOffset 線上校準(僅在直線穩速學習,與 liveLatency 加減速／轉彎互斥)
+    # 輪速 liveOffset 線上校準(僅在直線穩速學習,與 liveLatency 加減速/轉彎互斥)
     live_offset_updated = False
     if (
       allow_live_offset
@@ -1168,7 +1168,7 @@ class GpsInsFuser:
   # 輸出介面
   # ----------------------------------------------------------------------------
   def get_state(self, current_t: float | None = None) -> FusedGpsInsState:
-    """取得目前 3D 融合定位與高架／並行路、liveOffset、liveLatency 輸出."""
+    """取得目前 3D 融合定位與高架/並行路、liveOffset、liveLatency 輸出."""
     t = current_t if current_t is not None else (self.last_predict_t or 0.0)
     lat_st = self.get_latency_state(self._active_gps_source)
     if not self.initialized or self.enu_frame is None:

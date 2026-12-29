@@ -163,9 +163,9 @@ def handle_auto_hold(params, payload: Any) -> tuple[int, dict]:
 
 
 # ===== opview 動態實驗模式指令(POST /api/opview/exp_command,2026-12-08)=====
-# 判斷全部在手機(opview):手機 GPS＋OSM 道路資料比對在哪一條路、沿路找前方號誌、依車速算進入距離,
+# 判斷全部在手機(opview):手機 GPS+OSM 道路資料比對在哪一條路、沿路找前方號誌、依車速算進入距離,
 # 決定後約每 0.5 秒送指令(改變時立即送):
-#   {"seq": int, "mode": "blended" | "acc" | null, "ttl_ms": 指令有效時間(預設 1500,限 200～5000),
+#   {"seq": int, "mode": "blended" | "acc" | null, "ttl_ms": 指令有效時間(預設 1500,限 200~5000),
 #    "reason", "sig_m", "center_m", "kind", "road", "src"(後面這些只記錄,comma 不拿來判斷)}
 # comma 只照做(有效時間內):mode = "blended" → 實驗模式(E2E);"acc" → ACC(MPC),兩者都蓋過實驗模式開關與 AEM;
 #   mode = null(手機不確定在哪一條路)、過期(手機斷線 / 關閉功能 / 停止送)→ 不介入,照 comma 自己的設定.
@@ -217,7 +217,7 @@ def parse_exp_command(payload: Any) -> tuple[int, dict]:
 
 
 def exp_command_mode(mode: Any, age_s: float, ttl_s: Any) -> str | None:
-  """指令在有效時間內才算:'blended' / 'acc';過期、格式不對、'none' → None(不介入).age_s = 現在 − 收到時間."""
+  """指令在有效時間內才算:'blended' / 'acc';過期、格式不對、'none' → None(不介入).age_s = 現在 - 收到時間."""
   if mode not in ("blended", "acc"):
     return None
   ttl = float(ttl_s) if isinstance(ttl_s, (int, float)) and not isinstance(ttl_s, bool) and ttl_s > 0 else EXP_CMD_TTL_DEFAULT_S

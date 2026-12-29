@@ -152,7 +152,7 @@ def _resolve_brand_capabilities(caps: dict, bundle_platform: str, CP) -> None:
         cloudlog.exception(f"capabilities: unknown toyota platform {bundle_platform!r}")
     elif CP is not None:
       caps["toyota_tss2"] = bool(CP.flags & ToyotaFlags.TSS2)
-      caps["toyota_hybrid"] = bool(flags & ToyotaFlags.HYBRID)
+      caps["toyota_hybrid"] = bool(CP.flags & ToyotaFlags.HYBRID)
       caps["toyota_enhanced_bsm_available"] = not bool(CP.flags & ToyotaFlags.SECOC)
 
 

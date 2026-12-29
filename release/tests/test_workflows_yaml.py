@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # MIT License - Copyright (c) 2026 Candy
-"""驗證所有 GitHub Actions YAML 語法（支援有／無 PyYAML 環境）與關鍵觸發規則。"""
+"""驗證所有 GitHub Actions YAML 語法(支援有/無 PyYAML 環境)與關鍵觸發規則."""
 
 import unittest
 from pathlib import Path
@@ -79,7 +79,7 @@ class TestWorkflowsYaml(unittest.TestCase):
 
 
   def test_check_runs_queries_use_builtin_github_token_not_ci_pat(self):
-    # Fine-grained PAT 無 Checks 權限，查詢 Check Runs 的步驟不得使用 CI_PAT
+    # Fine-grained PAT 無 Checks 權限,查詢 Check Runs 的步驟不得使用 CI_PAT
     prep_text = self._read("candypilot-master-dev-prep.yaml")
     prep_section = prep_text.split("Scan and squash validated master-dev-* branches", 1)[1].split("Restore .github/workflows", 1)[0]
     self.assertIn("GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}", prep_section)
@@ -92,7 +92,7 @@ class TestWorkflowsYaml(unittest.TestCase):
 
   def test_readme_documents_four_pat_permissions_without_checks(self):
     readme_text = (REPO_ROOT / "release" / "ci" / "README.md").read_text(encoding="utf-8")
-    self.assertNotIn("- **Checks**：Read-only", readme_text)
+    self.assertNotIn("- **Checks**:Read-only", readme_text)
     for perm in ("**Contents**", "**Pull requests**", "**Actions**", "**Workflows**"):
       self.assertIn(perm, readme_text)
 

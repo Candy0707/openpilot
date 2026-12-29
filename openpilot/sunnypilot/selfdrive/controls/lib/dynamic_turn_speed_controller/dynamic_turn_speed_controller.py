@@ -249,7 +249,7 @@ class DynamicTurnSpeedController(TargetsBase):
           if len(map_indices) > 0:
             cand_x = rp_x[map_indices]
             cand_v = v_map_eff[map_indices]
-            # 向量化評分＋單次 np.argmin 挑出最約束點 (與逐點 calc_kinematic_target 等價)
+            # 向量化評分+單次 np.argmin 挑出最約束點 (與逐點 calc_kinematic_target 等價)
             need_decel = cand_v < v_ego
             if np.any(need_decel):
               d_min = max(v_ego * CONVERGENCE_TAU, MIN_SPEED * CONVERGENCE_TAU)

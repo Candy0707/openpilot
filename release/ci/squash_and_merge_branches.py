@@ -21,7 +21,7 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 # SOFTWARE.
 
-"""掃描本倉庫所有符合前綴（預設 master-dev-*）的分支，檢查驗證狀態後依序 squash 整合至 master-dev。"""
+"""掃描本倉庫所有符合前綴(預設 master-dev-*)的分支,檢查驗證狀態後依序 squash 整合至 master-dev."""
 
 import argparse
 import os
@@ -41,7 +41,7 @@ from squash_and_merge import EXIT_CONFLICT, EXIT_NO_DIFF, EXIT_SUCCESS
 
 @dataclass(frozen=True)
 class BranchCandidate:
-  """待整合的遠端分支資訊。"""
+  """待整合的遠端分支資訊."""
   name: str
   sha: str
   subject: str
@@ -49,7 +49,7 @@ class BranchCandidate:
 
 @dataclass(frozen=True)
 class BranchResult:
-  """單一分支的整合結果紀錄（供 Step Summary 輸出）。"""
+  """單一分支的整合結果紀錄(供 Step Summary 輸出)."""
   branch: str
   sha: str
   status: str  # merged | skipped_checks | skipped_no_diff | skipped_conflict | error
@@ -57,12 +57,12 @@ class BranchResult:
 
 
 def run_cmd(cmd: list[str], check: bool = True) -> subprocess.CompletedProcess:
-  """執行外部指令並回傳結果。"""
+  """執行外部指令並回傳結果."""
   return subprocess.run(cmd, capture_output=True, text=True, check=check)
 
 
 def discover_branches(prefix: str, remote: str = "origin") -> list[BranchCandidate]:
-  """列舉遠端所有名稱以 prefix 開頭的分支，並依分支名稱排序確保整合順序穩定。"""
+  """列舉遠端所有名稱以 prefix 開頭的分支,並依分支名稱排序確保整合順序穩定."""
   ref_pattern = f"refs/remotes/{remote}/{prefix}*"
   res = run_cmd(
     [
@@ -91,7 +91,7 @@ def discover_branches(prefix: str, remote: str = "origin") -> list[BranchCandida
 
 
 def format_commit_title(candidate: BranchCandidate) -> str:
-  """產生統一且不會觸發 PR 洗版引用的 squash commit 標題。"""
+  """產生統一且不會觸發 PR 洗版引用的 squash commit 標題."""
   short_sha = candidate.sha[:7]
   subject = candidate.subject.strip() or candidate.name
   return f"{subject} ({candidate.name}@{short_sha})"
@@ -103,17 +103,17 @@ def format_summary_markdown(
   branch_prefix: str,
   results: list[BranchResult],
 ) -> str:
-  """產生 GitHub Actions Step Summary 的 Markdown 報表。"""
+  """產生 GitHub Actions Step Summary 的 Markdown 報表."""
   lines = [
     f"## CandyPilot `{target_branch}` 自動打包報告",
     "",
-    f"- 基底分支：`{source_branch}`",
-    f"- 掃描前綴：`{branch_prefix}*`",
-    f"- 掃描總數：{len(results)}",
+    f"- 基底分支:`{source_branch}`",
+    f"- 掃描前綴:`{branch_prefix}*`",
+    f"- 掃描總數:{len(results)}",
     "",
   ]
   if not results:
-    lines.append(f"目前未發現符合 `{branch_prefix}*` 的分支，`{target_branch}` 已重設為 `{source_branch}`。")
+    lines.append(f"目前未發現符合 `{branch_prefix}*` 的分支,`{target_branch}` 已重設為 `{source_branch}`.")
     return "\n".join(lines) + "\n"
 
   lines.extend([
@@ -122,9 +122,9 @@ def format_summary_markdown(
   ])
   status_icons = {
     "merged": "✅ 已整合",
-    "skipped_checks": "⏭️ 跳過（未通過驗證）",
-    "skipped_no_diff": "⏭️ 跳過（無差異／已進入基底）",
-    "skipped_conflict": "⚠️ 跳過（合併衝突）",
+    "skipped_checks": "⏭️ 跳過(未通過驗證)",
+    "skipped_no_diff": "⏭️ 跳過(無差異/已進入基底)",
+    "skipped_conflict": "⚠️ 跳過(合併衝突)",
     "error": "❌ 錯誤",
   }
   for r in results:
@@ -146,7 +146,7 @@ def process_branches(
   discoverer=discover_branches,
   runner=run_cmd,
 ) -> list[BranchResult]:
-  """重設 target_branch 至 origin/source_branch，並將所有通過驗證的分支依序 squash 疊加。"""
+  """重設 target_branch 至 origin/source_branch,並將所有通過驗證的分支依序 squash 疊加."""
   # 先將目標分支重設回最新基底分支
   runner(["git", "checkout", "-B", target_branch, f"origin/{source_branch}"], check=True)
 
@@ -160,7 +160,7 @@ def process_branches(
       evaluation = evaluate_check_runs(runs, required_checks)
     except Exception as exc:
       print(f"Error querying checks for {cand.name}: {exc}")
-      results.append(BranchResult(cand.name, cand.sha, "error", f"查詢 CI 狀態失敗：{exc}"))
+      results.append(BranchResult(cand.name, cand.sha, "error", f"查詢 CI 狀態失敗:{exc}"))
       continue
 
     if not evaluation.passed:
@@ -189,16 +189,16 @@ def process_branches(
       results.append(BranchResult(cand.name, cand.sha, "merged", f"Squashed as `{commit_title}`"))
     elif merge_proc.returncode == EXIT_NO_DIFF:
       print(f"Skipped {cand.name}: no diff")
-      results.append(BranchResult(cand.name, cand.sha, "skipped_no_diff", "與目標分支無差異（可能已合併至 master）"))
+      results.append(BranchResult(cand.name, cand.sha, "skipped_no_diff", "與目標分支無差異(可能已合併至 master)"))
     elif merge_proc.returncode == EXIT_CONFLICT:
       print(f"Conflict while merging {cand.name}, skipping.")
-      results.append(BranchResult(cand.name, cand.sha, "skipped_conflict", "合併發生衝突，已自動跳過並還原工作區"))
+      results.append(BranchResult(cand.name, cand.sha, "skipped_conflict", "合併發生衝突,已自動跳過並還原工作區"))
     else:
       err_msg = (merge_proc.stderr or merge_proc.stdout or "").strip().splitlines()
       short_err = err_msg[-1] if err_msg else f"exit code {merge_proc.returncode}"
       print(f"Unexpected error merging {cand.name}: {short_err}")
       runner(["git", "reset", "--hard", "HEAD"], check=False)
-      results.append(BranchResult(cand.name, cand.sha, "error", f"未預期錯誤：{short_err}"))
+      results.append(BranchResult(cand.name, cand.sha, "error", f"未預期錯誤:{short_err}"))
 
   return results
 

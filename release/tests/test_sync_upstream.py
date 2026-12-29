@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # MIT License - Copyright (c) 2026 Candy
-"""release/ci/sync_upstream.py 單元測試。"""
+"""release/ci/sync_upstream.py 單元測試."""
 
 import sys
 import unittest
@@ -47,7 +47,7 @@ class TestSyncUpstream(unittest.TestCase):
 
   def test_should_skip_sync_logic(self):
     recorded = SyncState("aaa1111", "bbb2222")
-    # 兩邊都沒更新 -> 跳過（保護已合併的手動解衝突結果）
+    # 兩邊都沒更新 -> 跳過(保護已合併的手動解衝突結果)
     self.assertTrue(should_skip_sync(recorded, "aaa1111", "bbb2222", force=False))
     # 強制模式 -> 不跳過
     self.assertFalse(should_skip_sync(recorded, "aaa1111", "bbb2222", force=True))

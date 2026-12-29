@@ -68,7 +68,7 @@ class LongitudinalPlannerSP:
     self.stop_hold.update(should_stop)
 
   def get_long_blend(self, v_ego, a_target_cruise, a_target_e2e) -> float | None:
-    # 動態E2E模式-OSM判定:opview 手機用 GPS＋OSM 道路資料判斷有號誌的路口前(依車速與手機設定的短 / 中 / 長距離),
+    # 動態E2E模式-OSM判定:opview 手機用 GPS+OSM 道路資料判斷有號誌的路口前(依車速與手機設定的短 / 中 / 長距離),
     # 有效時間內(1.5 秒)送來 'blended' → 不混合,直接用模型 E2E 加速度(呼叫端改放 e2e 候選);
     # 通過路口 10 m 後手機不再要求(none)或指令過期 → 照 long_blend.py 的車速混合.'acc' 在這個分支不做事.
     # 2026-12-09:指令改由 cereal 訊息 opviewIntersection 傳(opviewd 發、plannerd 收),不再讀 /dev/shm 檔案

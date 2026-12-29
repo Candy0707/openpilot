@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # MIT License - Copyright (c) 2026 Candy
-"""release/ci/check_ci_status.py 單元測試。"""
+"""release/ci/check_ci_status.py 單元測試."""
 
 import sys
 import unittest

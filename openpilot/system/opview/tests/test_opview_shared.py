@@ -195,7 +195,7 @@ def test_pose_alias_and_compact(monkeypatch):
                                                "inputsOK", "sensorsOK", "posenetOK"}
 
 
-# ----- stream:雷達點(主通道 0–45 m;沒有 measured 時不過濾)-----
+# ----- stream:雷達點(主通道 0-45 m;沒有 measured 時不過濾)-----
 def _tracks_reader(cache):
   r = stream.OpviewTracksReader.__new__(stream.OpviewTracksReader)
   r.sock, r.name, r.cache, r.received_at, r.last_attach = object(), "radarTracks", cache, 1e18, -1.0
