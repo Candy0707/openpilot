@@ -8,7 +8,7 @@ from openpilot.system.opview import common, stream
 
 
 class FakeParams:
-  """只認得 known 裡的參數(模擬不同分支有不同的參數表)；其他參數丟例外,同 Params 的 UnknownKeyName."""
+  """只認得 known 裡的參數(模擬不同分支有不同的參數表);其他參數丟例外,同 Params 的 UnknownKeyName."""
   def __init__(self, known=(), **values):
     self.known = set(known) | set(values)
     self.store = dict(values)
@@ -166,7 +166,7 @@ def test_outgoing_alias_names(monkeypatch):
 
 
 def test_pose_alias_and_compact(monkeypatch):
-  # 2026-12-17:姿態 livePose ↔ deviceMotion(新版改名,ordinal / 欄位相同)；精簡只送 opview 慣導用的欄位
+  # 2026-12-17:姿態 livePose ↔ deviceMotion(新版改名,ordinal / 欄位相同);精簡只送 opview 慣導用的欄位
   monkeypatch.setattr(stream, "SERVICE_LIST", {"deviceMotion": 1, "carState": 1})
   assert stream.resolve_opview_services(["livePose", "carState"]) == ["deviceMotion", "carState"]
   out = _outgoing(monkeypatch, ["deviceMotion", "carState"])
@@ -195,7 +195,7 @@ def test_pose_alias_and_compact(monkeypatch):
                                                "inputsOK", "sensorsOK", "posenetOK"}
 
 
-# ----- stream:雷達點(主通道 0–45 m；沒有 measured 時不過濾)-----
+# ----- stream:雷達點(主通道 0–45 m;沒有 measured 時不過濾)-----
 def _tracks_reader(cache):
   r = stream.OpviewTracksReader.__new__(stream.OpviewTracksReader)
   r.sock, r.name, r.cache, r.received_at, r.last_attach = object(), "radarTracks", cache, 1e18, -1.0
@@ -349,7 +349,7 @@ def test_parse_exp_command():
   assert status == 200
   assert rec == {"mode": "blended", "ttl_s": common.EXP_CMD_TTL_MAX_S, "seq": 7, "reason": "enter", "sig_m": 80.0,
                  "center_m": None, "kind": "signal", "road": "中山路", "src": "road"}
-  assert "t" not in rec  # 收到時間由各分支自己記(dp:寫檔；sp:cereal logMonoTime)
+  assert "t" not in rec  # 收到時間由各分支自己記(dp:寫檔;sp:cereal logMonoTime)
   assert common.parse_exp_command({"mode": None})[1]["ttl_s"] == common.EXP_CMD_TTL_DEFAULT_S
 
 

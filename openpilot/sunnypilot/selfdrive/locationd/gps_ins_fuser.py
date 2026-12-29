@@ -20,7 +20,7 @@ gps_ins_fuser.py
    - cameraOdometry(來自 modelV2):提供 3D 速度與俯仰坡度輔助,協助高架匝道爬升判別與打滑驗證.
    - 不採用 magnetometer(磁力計),避免車體金屬與馬達干擾航向角.
 2. 內建輪速 liveOffset(v_true = s_v * v_wheel + b_v)與接收器延遲 liveLatency 線上動態校準,
-   兩者學習區間互斥(直線穩速學 liveOffset；加減速與轉彎學 liveLatency),並持久化至 Params.
+   兩者學習區間互斥(直線穩速學 liveOffset;加減速與轉彎學 liveLatency),並持久化至 Params.
 3. 發佈新的 Cereal 訊息 `gpsLocationIns`(20Hz),輸出 3D 位置、航向、水平／垂直標準差、
    短時爬升高度(deltaAlt15s)、估計坡度、GPS 斷訊時間、liveOffset 與 liveLatency 供下游地圖匹配使用.
 
@@ -553,7 +553,7 @@ class GpsInsFuser:
     """
     融合四輪輪速與 vEgo,並計算可選的後輪左右速差偏航率.
     注意:在 openpilot 中 carState.wheelSpeeds 欄位永遠存在,若車款介面未填入四輪輪速,
-    其預設值為 (0.0, 0.0, 0.0, 0.0)；因此僅在四輪輪速實際有值且與 vEgo 一致時才採用,
+    其預設值為 (0.0, 0.0, 0.0, 0.0);因此僅在四輪輪速實際有值且與 vEgo 一致時才採用,
     否則安全退回 car.v_ego,避免將行進中的車速覆蓋成 0.
     """
     is_reverse = (car.gear_shifter.lower() == "reverse")

@@ -161,7 +161,7 @@ class AlertItem(Widget):
   def _split_text(self, text: str) -> tuple[str, str]:
     """Split text into title (first sentence) and body (remaining text)."""
     # Find the end of the first sentence (period, exclamation, or question mark followed by space or end)
-    match = re.search(r'[.!?](?:\s+|$)|[。！？]', text)
+    match = re.search(r'[.!?](?:\s+|$)|[.！？]', text)
     if match:
       # Found a sentence boundary - split at the end of the sentence
       title = text[:match.start()].strip()
