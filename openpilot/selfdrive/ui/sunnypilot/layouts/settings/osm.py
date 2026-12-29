@@ -287,7 +287,7 @@ class OSMLayout(Widget):
       ui_state.params.remove("OsmStateTitle")
 
     if self._is_osm_mapd() and region_type == "Country" and "-" in ref:
-      # 對齊原版 OSM：如 US-CA 拆為 OsmLocationName=US + OsmStateName=CA
+      # 對齊原版 OSM:如 US-CA 拆為 OsmLocationName=US + OsmStateName=CA
       country_code, state_code = ref.split("-", 1)
       name = next((n.data['display_name'] for n in locations if n.ref == ref), ref)
       ui_state.params.put("OsmLocationName", country_code)

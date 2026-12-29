@@ -1,15 +1,15 @@
-"""opview 共用模組（設定 / :5088 端點邏輯）：dplcc、dp0111pre、Candy0707 test 共用「同一份」檔案。
+"""opview 共用模組(設定 / :5088 端點邏輯):dplcc、dp0111pre、Candy0707 test 共用「同一份」檔案.
 
-  dragonpilot 系：system/opview/common.py      sunnypilot 系：openpilot/system/opview/common.py
-  匯入路徑一律 openpilot.system.opview.common。
+  dragonpilot 系:system/opview/common.py      sunnypilot 系:openpilot/system/opview/common.py
+  匯入路徑一律 openpilot.system.opview.common.
 
-放的是不依賴 HTTP 框架的邏輯，給：
-  - manager 的 process_config（opview 開關）
-  - webrtcd（區網存取要看 opview 開關）
-  - :5088 服務：dp 的 dashy serverd（aiohttp）、sp 的 opviewd（ThreadingHTTPServer）
-各分支只負責把 HTTP 請求交給這裡、把 (狀態碼, JSON) 回給手機。
+放的是不依賴 HTTP 框架的邏輯,給:
+  - manager 的 process_config(opview 開關)
+  - webrtcd(區網存取要看 opview 開關)
+  - :5088 服務:dp 的 dashy serverd(aiohttp)、sp 的 opviewd(ThreadingHTTPServer)
+各分支只負責把 HTTP 請求交給這裡、把 (狀態碼, JSON) 回給手機.
 
-**不要在各分支各自修改這個檔案**：要改就改 opview repo 的 docs/comma_reference/shared/，再複製到每個分支。
+**不要在各分支各自修改這個檔案**:要改就改 opview repo 的 docs/comma_reference/shared/,再複製到每個分支.
 """
 import json
 import os
@@ -17,10 +17,10 @@ import time
 from typing import Any
 
 # ===== opview 開關 =====
-# 各系列原本的開關參數都保留（設定畫面不用改）：
-#   sunnypilot 系：OpviewEnabled（開發人員設定「Enable opview」、sunnylink）
-#   dragonpilot 系：dp_dev_opview（dragonpilot/settings/min-feat.dev.opview.*）
-# 程式一律呼叫 opview_enabled()，任一個存在且為 True 就算開啟；分支沒有的參數直接略過（不丟例外）。
+# 各系列原本的開關參數都保留(設定畫面不用改):
+#   sunnypilot 系:OpviewEnabled(開發人員設定「Enable opview」、sunnylink)
+#   dragonpilot 系:dp_dev_opview(dragonpilot/settings/min-feat.dev.opview.*)
+# 程式一律呼叫 opview_enabled(),任一個存在且為 True 就算開啟；分支沒有的參數直接略過(不丟例外).
 OPVIEW_ENABLE_PARAMS = ("OpviewEnabled", "dp_dev_opview")
 
 
@@ -30,31 +30,31 @@ def opview_enabled(params) -> bool:
       if params.get_bool(key):
         return True
     except Exception:
-      continue  # 這個分支沒有這個參數（UnknownKeyName）
+      continue  # 這個分支沒有這個參數(UnknownKeyName)
   return False
 
 
-# ===== 實驗模式（GET / POST /api/experimental_mode）=====
-# 條件比照 openpilot 設定頁（selfdrive/ui/layouts/settings/toggles.py）：
-#   - 需要 openpilot 縱向控制（alphaLongitudinalAvailable → AlphaLongitudinalEnabled，否則 CarParams.openpilotLongitudinalControl）
-#   - 需要 ExperimentalModeConfirmed（設定頁的實驗模式說明確認；這裡不代替使用者確認）
+# ===== 實驗模式(GET / POST /api/experimental_mode)=====
+# 條件比照 openpilot 設定頁(selfdrive/ui/layouts/settings/toggles.py):
+#   - 需要 openpilot 縱向控制(alphaLongitudinalAvailable → AlphaLongitudinalEnabled,否則 CarParams.openpilotLongitudinalControl)
+#   - 需要 ExperimentalModeConfirmed(設定頁的實驗模式說明確認；這裡不代替使用者確認)
 #   - 關閉一律允許
-# GET  → {"experimental_mode", "available", "confirmed", "reason", "long_control", "toggle"}；available=false 時 reason 是不能開的原因，
+# GET  → {"experimental_mode", "available", "confirmed", "reason", "long_control", "toggle"}；available=false 時 reason 是不能開的原因,
 #        opview 依此把按鈕變灰、按下只顯示 reason 不送 POST
-# POST → 不能開（縱向不可用 / 尚未取得車輛資訊）回 403；只有「尚未確認實驗模式說明」回 409
-# selfdrived 的 params_thread 每 0.1 秒重讀 ExperimentalMode，寫入後即生效。
-EXP_REASON_NO_CP = "尚未取得車輛資訊，請先發動一次再開啟實驗模式"
-EXP_REASON_NO_LONG = "此車未使用 openpilot 縱向控制，無法開啟實驗模式"
+# POST → 不能開(縱向不可用 / 尚未取得車輛資訊)回 403；只有「尚未確認實驗模式說明」回 409
+# selfdrived 的 params_thread 每 0.1 秒重讀 ExperimentalMode,寫入後即生效.
+EXP_REASON_NO_CP = "尚未取得車輛資訊,請先發動一次再開啟實驗模式"
+EXP_REASON_NO_LONG = "此車未使用 openpilot 縱向控制,無法開啟實驗模式"
 EXP_REASON_NOT_CONFIRMED = "請先在 comma 設定頁開啟一次實驗模式並確認說明"
-# 2026-12-05：新版上游（sunnypilot sptest2 / openpilot-update）已移除 ExperimentalMode / ExperimentalModeConfirmed，
-# E2E 改為預設；讀這兩個參數會丟 UnknownKeyName（opviewd 原本因此回 500）。沒有這個參數時：
-#   GET 200（experimental_mode=false、available=false、reason=EXP_REASON_REMOVED、toggle=false）；POST 403（格式錯誤仍先回 400）
-# 另外回傳 long_control（openpilot 縱向控制是否可用；None = 從未發動）與 toggle（comma 端有沒有實驗模式開關）。
-EXP_REASON_REMOVED = "此版本 openpilot 已移除實驗模式開關（E2E 為預設），不需要也無法從 opview 切換"
+# 2026-12-05:新版上游(sunnypilot sptest2 / openpilot-update)已移除 ExperimentalMode / ExperimentalModeConfirmed,
+# E2E 改為預設；讀這兩個參數會丟 UnknownKeyName(opviewd 原本因此回 500).沒有這個參數時:
+#   GET 200(experimental_mode=false、available=false、reason=EXP_REASON_REMOVED、toggle=false)；POST 403(格式錯誤仍先回 400)
+# 另外回傳 long_control(openpilot 縱向控制是否可用；None = 從未發動)與 toggle(comma 端有沒有實驗模式開關).
+EXP_REASON_REMOVED = "此版本 openpilot 已移除實驗模式開關(E2E 為預設),不需要也無法從 opview 切換"
 
 
 def experimental_toggle_exists(params) -> bool:
-  """comma 端有沒有 ExperimentalMode 參數（新版上游已移除）。有 check_key 用它；舊版 cython Params 沒有就用 get 試讀。"""
+  """comma 端有沒有 ExperimentalMode 參數(新版上游已移除).有 check_key 用它；舊版 cython Params 沒有就用 get 試讀."""
   try:
     if hasattr(params, "check_key"):
       params.check_key("ExperimentalMode")
@@ -66,7 +66,7 @@ def experimental_toggle_exists(params) -> bool:
 
 
 def _car_params_struct():
-  # dragonpilot 系：cereal.car；sunnypilot / upstream 新版：opendbc.car.structs.car（同一個 capnp 結構）
+  # dragonpilot 系:cereal.car；sunnypilot / upstream 新版:opendbc.car.structs.car(同一個 capnp 結構)
   try:
     from cereal import car
   except ImportError:
@@ -75,7 +75,7 @@ def _car_params_struct():
 
 
 def experimental_long_available(params) -> bool | None:
-  """openpilot 縱向控制是否可用；還沒有 CarParamsPersistent（從未發動）時回傳 None。"""
+  """openpilot 縱向控制是否可用；還沒有 CarParamsPersistent(從未發動)時回傳 None."""
   try:
     cp_bytes = params.get("CarParamsPersistent")
   except Exception:
@@ -89,7 +89,7 @@ def experimental_long_available(params) -> bool | None:
 
 
 def experimental_unavailable_reason(long_available: bool | None) -> str:
-  """不能開實驗模式的原因；可以開時回傳空字串。"""
+  """不能開實驗模式的原因；可以開時回傳空字串."""
   if long_available is None:
     return EXP_REASON_NO_CP
   if not long_available:
@@ -112,30 +112,30 @@ def experimental_mode_status(params, long_available: bool | None) -> dict:
 
 
 def handle_experimental_mode(params, payload: Any, long_available: bool | None) -> tuple[int, dict]:
-  """POST：回傳 (HTTP 狀態, JSON)。200 時帶寫入後的實際值。"""
+  """POST:回傳 (HTTP 狀態, JSON).200 時帶寫入後的實際值."""
   if not isinstance(payload, dict) or not isinstance(payload.get("enabled"), bool):
     return 400, {"error": 'body 需為 {"enabled": true | false}'}
   if not experimental_toggle_exists(params):
-    return 403, {"error": EXP_REASON_REMOVED}  # 新版上游已移除實驗模式開關：不寫入任何參數
+    return 403, {"error": EXP_REASON_REMOVED}  # 新版上游已移除實驗模式開關:不寫入任何參數
   enabled = payload["enabled"]
   if enabled:
     reason = experimental_unavailable_reason(long_available)
     if reason:
-      return 403, {"error": reason}  # 不能開：403；409 只留給「尚未確認實驗模式說明」
+      return 403, {"error": reason}  # 不能開:403；409 只留給「尚未確認實驗模式說明」
     if not params.get_bool("ExperimentalModeConfirmed"):
       return 409, {"error": EXP_REASON_NOT_CONFIRMED}
   params.put_bool("ExperimentalMode", enabled, block=True)
   return 200, {"experimental_mode": params.get_bool("ExperimentalMode")}
 
 
-# ===== Auto Hold 按鈕（GET / POST /api/auto_hold）=====
-# 寫入 OpviewAutoHoldPaused（每次發動重置為「恢復」），card 的 params_thread 每 0.1 秒讀取並交給 carcontroller：
-#   暫停 → 不允許保持，狀態機回到 IDLE，保持中立即放開；恢復 → 重新計時 2 秒才保持。
-#   暫停中車速超過 30 km/h 時 card 會自動清除暫停旗標（自動恢復）。
-# 實際狀態由 card 寫入 OpviewAutoHoldState（bit0 可用、bit1 已暫停、bit2 保持中），webrtcd 附在 carState 送給 opview；
-# opview 的按鈕顏色以 webrtcd 回報為準，不以這裡的 HTTP 回應為準。
-# 恢復一律允許；暫停只在 comma 回報「可用」時允許（自動煞車維持開啟、車輛符合條件、已發動）。
-AUTO_HOLD_NOT_AVAILABLE = "comma 端自動煞車維持未啟用（需開啟設定並發動車輛）"
+# ===== Auto Hold 按鈕(GET / POST /api/auto_hold)=====
+# 寫入 OpviewAutoHoldPaused(每次發動重置為「恢復」),card 的 params_thread 每 0.1 秒讀取並交給 carcontroller:
+#   暫停 → 不允許保持,狀態機回到 IDLE,保持中立即放開；恢復 → 重新計時 2 秒才保持.
+#   暫停中車速超過 30 km/h 時 card 會自動清除暫停旗標(自動恢復).
+# 實際狀態由 card 寫入 OpviewAutoHoldState(bit0 可用、bit1 已暫停、bit2 保持中),webrtcd 附在 carState 送給 opview；
+# opview 的按鈕顏色以 webrtcd 回報為準,不以這裡的 HTTP 回應為準.
+# 恢復一律允許；暫停只在 comma 回報「可用」時允許(自動煞車維持開啟、車輛符合條件、已發動).
+AUTO_HOLD_NOT_AVAILABLE = "comma 端自動煞車維持未啟用(需開啟設定並發動車輛)"
 
 
 def auto_hold_status(params) -> dict:
@@ -151,7 +151,7 @@ def auto_hold_status(params) -> dict:
 
 
 def handle_auto_hold(params, payload: Any) -> tuple[int, dict]:
-  """POST：回傳 (HTTP 狀態, JSON)。200 時帶寫入後的狀態。"""
+  """POST:回傳 (HTTP 狀態, JSON).200 時帶寫入後的狀態."""
   if not isinstance(payload, dict) or not isinstance(payload.get("paused"), bool):
     return 400, {"error": 'body 需為 {"paused": true | false}'}
   paused = payload["paused"]
@@ -162,16 +162,16 @@ def handle_auto_hold(params, payload: Any) -> tuple[int, dict]:
 
 
 
-# ===== opview 動態實驗模式指令（POST /api/opview/exp_command，2026-12-08）=====
-# 判斷全部在手機（opview）：手機 GPS＋OSM 道路資料比對在哪一條路、沿路找前方號誌、依車速算進入距離，
-# 決定後約每 0.5 秒送指令（改變時立即送）：
-#   {"seq": int, "mode": "blended" | "acc" | null, "ttl_ms": 指令有效時間（預設 1500，限 200～5000）,
-#    "reason", "sig_m", "center_m", "kind", "road", "src"（後面這些只記錄，comma 不拿來判斷）}
-# comma 只照做（有效時間內）：mode = "blended" → 實驗模式（E2E）；"acc" → ACC（MPC），兩者都蓋過實驗模式開關與 AEM；
-#   mode = null（手機不確定在哪一條路）、過期（手機斷線 / 關閉功能 / 停止送）→ 不介入，照 comma 自己的設定。
-# 這裡只驗證格式（parse_exp_command）。傳給規劃器的方式依分支：
-#   sunnypilot 系（2026-12-09）：opviewd 發 cereal 訊息 opviewIntersection，plannerd 用 SubMaster 收（不寫檔、會進 rlog）
-#   dragonpilot 系：handle_exp_command 記下 comma 收到的時間（time.monotonic），原子寫入 /dev/shm；規劃器用 ExpCommandReader 讀
+# ===== opview 動態實驗模式指令(POST /api/opview/exp_command,2026-12-08)=====
+# 判斷全部在手機(opview):手機 GPS＋OSM 道路資料比對在哪一條路、沿路找前方號誌、依車速算進入距離,
+# 決定後約每 0.5 秒送指令(改變時立即送):
+#   {"seq": int, "mode": "blended" | "acc" | null, "ttl_ms": 指令有效時間(預設 1500,限 200～5000),
+#    "reason", "sig_m", "center_m", "kind", "road", "src"(後面這些只記錄,comma 不拿來判斷)}
+# comma 只照做(有效時間內):mode = "blended" → 實驗模式(E2E)；"acc" → ACC(MPC),兩者都蓋過實驗模式開關與 AEM；
+#   mode = null(手機不確定在哪一條路)、過期(手機斷線 / 關閉功能 / 停止送)→ 不介入,照 comma 自己的設定.
+# 這裡只驗證格式(parse_exp_command).傳給規劃器的方式依分支:
+#   sunnypilot 系(2026-12-09):opviewd 發 cereal 訊息 opviewIntersection,plannerd 用 SubMaster 收(不寫檔、會進 rlog)
+#   dragonpilot 系:handle_exp_command 記下 comma 收到的時間(time.monotonic),原子寫入 /dev/shm；規劃器用 ExpCommandReader 讀
 EXP_CMD_FILE = "/dev/shm/opview_exp_cmd.json"
 EXP_CMD_TTL_DEFAULT_S = 1.5
 EXP_CMD_TTL_MIN_S = 0.2
@@ -180,8 +180,8 @@ EXP_CMD_MODES = (None, "blended", "acc")
 
 
 def parse_exp_command(payload: Any) -> tuple[int, dict]:
-  """驗證 opview 的指令。回傳 (200, 指令內容) 或 (400, {"error": ...})。指令內容不含收到時間 t。
-  2026-12-09：sunnypilot 系（opviewd）用這個結果發 cereal 訊息 opviewIntersection；dragonpilot 系照舊寫 /dev/shm（handle_exp_command）。"""
+  """驗證 opview 的指令.回傳 (200, 指令內容) 或 (400, {"error": ...}).指令內容不含收到時間 t.
+  2026-12-09:sunnypilot 系(opviewd)用這個結果發 cereal 訊息 opviewIntersection；dragonpilot 系照舊寫 /dev/shm(handle_exp_command)."""
   if not isinstance(payload, dict):
     return 400, {"error": "body 需為 JSON 物件"}
   mode = payload.get("mode")
@@ -217,7 +217,7 @@ def parse_exp_command(payload: Any) -> tuple[int, dict]:
 
 
 def exp_command_mode(mode: Any, age_s: float, ttl_s: Any) -> str | None:
-  """指令在有效時間內才算：'blended' / 'acc'；過期、格式不對、'none' → None（不介入）。age_s = 現在 − 收到時間。"""
+  """指令在有效時間內才算:'blended' / 'acc'；過期、格式不對、'none' → None(不介入).age_s = 現在 − 收到時間."""
   if mode not in ("blended", "acc"):
     return None
   ttl = float(ttl_s) if isinstance(ttl_s, (int, float)) and not isinstance(ttl_s, bool) and ttl_s > 0 else EXP_CMD_TTL_DEFAULT_S
@@ -230,9 +230,9 @@ EXP_CMD_SERVICE = "opviewIntersection"
 
 
 def exp_command_mode_from_sm(sm: Any, now: float | None = None) -> str | None:
-  """sunnypilot 系規劃器用（2026-12-09）：SubMaster 裡 opviewd 發的 opviewIntersection 訊息，有效時間（ttlMs）內的指令；
-  沒收過、過期、'none' → None（不介入）。有效時間從 opviewd 發出訊息的時間（logMonoTime，time.monotonic）算起。
-  SubMaster 沒訂這個服務（分支沒加）也不丟例外。"""
+  """sunnypilot 系規劃器用(2026-12-09):SubMaster 裡 opviewd 發的 opviewIntersection 訊息,有效時間(ttlMs)內的指令；
+  沒收過、過期、'none' → None(不介入).有效時間從 opviewd 發出訊息的時間(logMonoTime,time.monotonic)算起.
+  SubMaster 沒訂這個服務(分支沒加)也不丟例外."""
   try:
     mono = sm.logMonoTime.get(EXP_CMD_SERVICE, 0)
   except AttributeError:
@@ -245,7 +245,7 @@ def exp_command_mode_from_sm(sm: Any, now: float | None = None) -> str | None:
 
 
 def handle_exp_command(payload: Any, path: str = EXP_CMD_FILE, now: float | None = None) -> tuple[int, dict]:
-  """POST（dragonpilot 系）：驗證後寫入 path。回傳 (HTTP 狀態, JSON)。"""
+  """POST(dragonpilot 系):驗證後寫入 path.回傳 (HTTP 狀態, JSON)."""
   status, rec = parse_exp_command(payload)
   if status != 200:
     return status, rec
@@ -258,7 +258,7 @@ def handle_exp_command(payload: Any, path: str = EXP_CMD_FILE, now: float | None
 
 
 class ExpCommandReader:
-  """規劃器用（每幀呼叫，實際讀檔最多每 READ_EVERY_S 一次）：opview 目前有效的指令，'blended' / 'acc' / None（不介入）。"""
+  """規劃器用(每幀呼叫,實際讀檔最多每 READ_EVERY_S 一次):opview 目前有效的指令,'blended' / 'acc' / None(不介入)."""
   READ_EVERY_S = 0.1
 
   def __init__(self, path: str = EXP_CMD_FILE):
@@ -282,5 +282,5 @@ class ExpCommandReader:
 
   @property
   def last(self) -> dict | None:
-    """最近一次讀到的指令（log / 除錯用）"""
+    """最近一次讀到的指令(log / 除錯用)"""
     return self._rec if isinstance(self._rec, dict) else None

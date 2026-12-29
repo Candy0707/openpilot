@@ -152,9 +152,8 @@ class HudRendererSP(HudRenderer):
     bottom_rect = rl.Rectangle(rect.x + rect.width * 0.75 - width / 2.0, rect.y + 10, width, rect.height - 10 - get_bottom_dev_ui_offset())
     self.model_view._render(bottom_rect)
     self.trend_ui.render(bottom_rect)
-    self.live_map_ui.render(rect)
-    self.road_name_renderer.render(rect)
     self.radar_ui.render(rect)
+    self.live_map_ui.render(rect)
     self.steering_wheel_renderer.render(rect)
 
     if ui_state.torque_bar:
@@ -164,7 +163,6 @@ class HudRendererSP(HudRenderer):
       self._torque_bar.render(torque_rect)
 
     self.developer_ui.render(rect)
-    self.radar_ui.render(rect)
     self.road_name_renderer.render(rect)
     self.speed_limit_renderer.render(rect)
     self._draw_set_speed(rect)

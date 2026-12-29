@@ -42,7 +42,7 @@ class TestOpviewStreamRequest(OpenpilotTestCase):
     assert e.value.status == 400
 
   def test_unknown_service_is_500(self):
-    # 不認得的 service 回 500（與 dp0111pre / stock webrtcd 一致）
+    # 不認得的 service 回 500(與 dp0111pre / stock webrtcd 一致)
     with pytest.raises(StreamRequestError) as e:
       parse_stream_request({"sdp": "x", "initCamera": "road", "bridge_services_out": ["carState", "noSuchService"]})
     assert e.value.status == 500
@@ -64,7 +64,7 @@ class TestOpviewStreamRequest(OpenpilotTestCase):
     with pytest.raises(StreamRequestError) as e:
       parse_stream_request({"sdp": "x", "initCamera": "road", "bridge_services_in": ["testJoystick"]}, remote_is_local=False)
     assert e.value.status == 403
-    # localhost（sunnylink / athena / body）照舊可以
+    # localhost(sunnylink / athena / body)照舊可以
     body, _ = parse_stream_request({"sdp": "x", "cameras": ["road"], "enabled": True, "bridge_services_in": ["testJoystick"]})
     assert body.bridge_services_in == ["testJoystick"]
 
@@ -80,7 +80,7 @@ class TestOpviewStreamRequest(OpenpilotTestCase):
 
 
 class TestOpviewTdxDropped(OpenpilotTestCase):
-  # opview 已內建 TDX：opview 請求帶 tdx（舊版 App）時拿掉，不訂閱、不回 500；upstream 格式不受影響
+  # opview 已內建 TDX:opview 請求帶 tdx(舊版 App)時拿掉,不訂閱、不回 500；upstream 格式不受影響
   def test_opview_tdx_removed(self):
     body, is_opview = parse_stream_request({"sdp": "x", "initCamera": "road",
                                             "bridge_services_out": ["carState", "tdx", "modelV2"]})
@@ -101,7 +101,7 @@ class TestOpviewOutgoingProxy(OpenpilotTestCase):
     assert set(d) == {"frameId", "position", "laneLines", "laneLineProbs", "roadEdges", "roadEdgeStds", "acceleration", "leadsV3",
                       "orientationRate"}
     assert d["laneLineProbs"][0] == 0.912 and d["acceleration"]["x"][0] == 0.333
-    assert d["orientationRate"] == {"z": [0.123]}  # opview v2.0.13：只送 t = 0
+    assert d["orientationRate"] == {"z": [0.123]}  # opview v2.0.13:只送 t = 0
     assert len(d["leadsV3"]) == 3 and d["leadsV3"][0] == {"prob": 0.235, "x": [4.0] * 6, "y": [0.1] * 6}
     json.dumps(d)
 
@@ -112,14 +112,14 @@ class TestOpviewOutgoingProxy(OpenpilotTestCase):
     proxy.sm.__getitem__.return_value = 1.5
     proxy.sm.logMonoTime = {"carState": 1}
     proxy.sm.valid = {"carState": True}
-    ch = mocker.Mock(spec=["is_open", "send"])  # 不提供 buffered_amount：opview 路徑不得呼叫它
+    ch = mocker.Mock(spec=["is_open", "send"])  # 不提供 buffered_amount:opview 路徑不得呼叫它
     ch.is_open.return_value = True
     ch.send.return_value = send_result
     proxy.add_channel(ch)
     return proxy, ch
 
   def test_congested_channel_backs_off(self, mocker):
-    # send() 回 False（進了緩衝佇列）→ 暫停 OPVIEW_BACKOFF_S，期間不再送
+    # send() 回 False(進了緩衝佇列)→ 暫停 OPVIEW_BACKOFF_S,期間不再送
     proxy, ch = self._proxy(mocker, send_result=False)
     proxy.update()
     assert ch.send.call_count == 1 and proxy.congested_since is not None
@@ -137,14 +137,14 @@ class TestOpviewOutgoingProxy(OpenpilotTestCase):
     proxy.update()  # 30 ms 內第二次不送
     assert ch.send.call_count == 1
     msg = json.loads(ch.send.call_args.args[0])
-    # carState 只送 opview 讀的欄位（假資料 1.5 沒有任何欄位），並附上 opviewAutoHold
+    # carState 只送 opview 讀的欄位(假資料 1.5 沒有任何欄位),並附上 opviewAutoHold
     assert (msg["type"], msg["logMonoTime"], msg["valid"]) == ("carState", 1, True)
     assert set(msg["data"]) == {"opviewAutoHold"}
 
 
 
 class TestWebrtcdMemory(OpenpilotTestCase):
-  # mallopt(M_ARENA_MAX, 2) / malloc_trim(0)：用假的 libc 確認呼叫參數；非 glibc 時不丟例外、回傳 False
+  # mallopt(M_ARENA_MAX, 2) / malloc_trim(0):用假的 libc 確認呼叫參數；非 glibc 時不丟例外、回傳 False
   class _FakeLibc:
     def __init__(self):
       self.calls = []
@@ -176,13 +176,13 @@ class TestWebrtcdMemory(OpenpilotTestCase):
   def test_real_libc_does_not_raise(self):
     from unittest import mock
     from openpilot.system.webrtc import webrtcd
-    with mock.patch.object(webrtcd, "_libc", None):  # 重新載入真正的 libc（非 glibc 上得到 False）
+    with mock.patch.object(webrtcd, "_libc", None):  # 重新載入真正的 libc(非 glibc 上得到 False)
       webrtcd.release_memory()
 
 
 
 class TestOpviewCompactFields(OpenpilotTestCase):
-  # 只送 opview 讀的欄位；不存在的欄位略過；子結構（radarState.leadOne）只取指定欄位
+  # 只送 opview 讀的欄位；不存在的欄位略過；子結構(radarState.leadOne)只取指定欄位
   def test_car_state_subset(self):
     cs = SimpleNamespace(vEgo=12.5, aEgo=0.1, steeringAngleDeg=-3.0, leftBlinker=False, rightBlinker=True,
                          leftBlindspot=False, rightBlindspot=False, gearShifter="drive", standstill=False,
@@ -191,10 +191,10 @@ class TestOpviewCompactFields(OpenpilotTestCase):
     d = compact_fields(cs, OPVIEW_COMPACT_FIELDS["carState"])
     assert set(d) == set(OPVIEW_COMPACT_FIELDS["carState"])
     assert d["gearShifter"] == "drive" and d["vEgo"] == 12.5 and d["rightBlinker"] is True
-    assert d["cruiseState"] == {} and "buttonEvents" not in d  # cruiseState 只取 enabled（假資料沒有）
+    assert d["cruiseState"] == {} and "buttonEvents" not in d  # cruiseState 只取 enabled(假資料沒有)
 
   def test_missing_field_is_skipped(self):
-    # controlsState 在新版 schema 已沒有 vCruiseDEPRECATED：送出空 dict（與 to_dict() 沒有該欄位相同）
+    # controlsState 在新版 schema 已沒有 vCruiseDEPRECATED:送出空 dict(與 to_dict() 沒有該欄位相同)
     assert compact_fields(SimpleNamespace(curvature=0.01), OPVIEW_COMPACT_FIELDS["controlsState"]) == {}
 
   def test_radar_state_leads(self):
@@ -207,7 +207,7 @@ class TestOpviewCompactFields(OpenpilotTestCase):
                             "aLeadK": 0.0, "modelProb": 0.9, "radar": True}
 
   def test_radar_state_leads_present(self):
-    # openpilot / sunnypilot 新版 cereal：status 改名 present，也要送出（opview 依此判斷有沒有前車）
+    # openpilot / sunnypilot 新版 cereal:status 改名 present,也要送出(opview 依此判斷有沒有前車)
     lead = SimpleNamespace(present=True, dRel=21.0, yRel=0.3, vRel=-1.0, vLead=12.0, aLeadK=0.0, modelProb=0.9, radar=True)
     d = compact_fields(SimpleNamespace(leadOne=lead, leadTwo=lead), OPVIEW_COMPACT_FIELDS["radarState"])
     assert d["leadOne"]["present"] is True and "status" not in d["leadOne"]

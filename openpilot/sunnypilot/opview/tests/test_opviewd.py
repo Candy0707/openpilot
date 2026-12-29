@@ -89,7 +89,7 @@ class TestOpviewd(OpenpilotTestCase):
     assert self._req("/api/settings")[0] == 404
 
   def test_exp_command(self):
-    # 動態E2E模式-OSM判定（2026-12-09）：驗證後發 cereal 訊息 opviewIntersection（這裡換成記錄發了什麼）
+    # 動態E2E模式-OSM判定(2026-12-09):驗證後發 cereal 訊息 opviewIntersection(這裡換成記錄發了什麼)
     sent = []
     real = self.server.publish_exp
     self.server.publish_exp = sent.append
@@ -104,7 +104,7 @@ class TestOpviewd(OpenpilotTestCase):
       self.server.publish_exp = real
 
   def test_exp_command_message(self):
-    # 真的發一次 cereal 訊息，用 SubMaster 收回來，再用規劃器的同一個函式判斷
+    # 真的發一次 cereal 訊息,用 SubMaster 收回來,再用規劃器的同一個函式判斷
     import openpilot.cereal.messaging as messaging
     from openpilot.sunnypilot.opview.opviewd import ExpCommandPublisher
     from openpilot.system.opview.common import exp_command_mode_from_sm, parse_exp_command
@@ -170,14 +170,14 @@ class TestOpviewd(OpenpilotTestCase):
     self.params.put("OpviewAutoHoldState", 1)
     status, j = self._req("/api/auto_hold", {"paused": True})
     assert status == 200 and j["paused"] is True
-    self.params.put("OpviewAutoHoldState", 0)  # 恢復一律允許（即使已熄火 / 不可用）
+    self.params.put("OpviewAutoHoldState", 0)  # 恢復一律允許(即使已熄火 / 不可用)
     status, j = self._req("/api/auto_hold", {"paused": False})
     assert status == 200 and j["paused"] is False
 
 
 @pytest.mark.skipif(not socket.has_ipv6, reason="no IPv6")
 def test_dual_stack_ipv4_and_ipv6():
-  """預設 :: 要同時收 IPv4 與 IPv6（opview 可能用 comma 的 IPv6 位址連 :5088）。"""
+  """預設 :: 要同時收 IPv4 與 IPv6(opview 可能用 comma 的 IPv6 位址連 :5088)."""
   params = FakeParams()
   try:
     server = make_server("::", 0, params, CarList(params, path="/nonexistent/car_list.json"))

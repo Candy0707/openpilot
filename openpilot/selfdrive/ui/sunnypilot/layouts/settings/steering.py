@@ -167,10 +167,10 @@ class SteeringLayout(Widget):
     # --- 更新 HTD UI 狀態 ---
     htd_is_enabled = self._htd_enabled.action_item.get_state()
 
-    # 只有當 HTD 打開時，才顯示微調角度的設定
+    # 只有當 HTD 打開時,才顯示微調角度的設定
     self._htd_turn_angle_threshold.set_visible(htd_is_enabled)
 
-    # 停車 (offroad) 時才能設定，避免行駛中誤觸
+    # 停車 (offroad) 時才能設定,避免行駛中誤觸
     self._htd_enabled.action_item.set_enabled(ui_state.is_offroad())
     self._htd_turn_angle_threshold.action_item.set_enabled(ui_state.is_offroad())
     # ----------------------

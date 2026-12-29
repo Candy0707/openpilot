@@ -15,6 +15,10 @@ sections:
     widget: toggle
     title: LongBlend (Alpha)
     description: LongBlend (Alpha)
+    enablement:
+    - type: capability
+      field: has_longitudinal_control
+      equals: true
   - key: DisengageOnAccelerator
     widget: toggle
     title: Disengage Cruise on Accelerator Pedal

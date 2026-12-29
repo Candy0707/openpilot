@@ -81,7 +81,7 @@ class ModularAssistiveDrivingSystem:
     if self.steering_mode_on_brake == MadsSteeringModeOnBrake.PAUSE and (CS.brakePressed or CS.regenBraking or self.pedal_pressed_non_gas_pressed(CS)):
       return False
 
-    # --- HTD 不允許轉向時，阻止 MADS 自動恢復 ---
+    # --- HTD 不允許轉向時,阻止 MADS 自動恢復 ---
     if not self.htd_allowed:
       return False
     # --------------------------------------------
@@ -163,7 +163,7 @@ class ModularAssistiveDrivingSystem:
       self.events.remove(EventName.manualRestart)
 
     # --- 依賴 htd_allowed 觸發暫停狀態 (紫盤) ---
-    # 只要 HTD 判定不允許轉向，就觸發 transition_paused_state 讓 MADS 進入待命
+    # 只要 HTD 判定不允許轉向,就觸發 transition_paused_state 讓 MADS 進入待命
     if not self.htd_allowed:
       self.transition_paused_state()
     # --------------------------------------------
@@ -231,7 +231,7 @@ class ModularAssistiveDrivingSystem:
       return
 
     # --- 執行 HTD 更新並取得是否允許轉向的布林值 ---
-    # 在執行 update_events 之前先運算，確保後續邏輯拿到最新狀態
+    # 在執行 update_events 之前先運算,確保後續邏輯拿到最新狀態
     if not self.CP.passive and self.selfdrive.initialized:
       self.htd_allowed, _ = self.htd.update(
         self.active,

@@ -5,12 +5,12 @@ from openpilot.common.params import Params
 
 PARAM_REFRESH_SEC = 2.0
 MIN_SPEED_MS = 0.1
-# [安全鎖 4] 最高車速限制，約 45 km/h。超過此速度的 90 度大轉向屬危險動作，HTD 拒絕作動
+# [安全鎖 4] 最高車速限制,約 45 km/h.超過此速度的 90 度大轉向屬危險動作,HTD 拒絕作動
 MAX_SPEED_MS = 12.5
-# [安全鎖 6] 恢復轉速鎖：方向盤轉速（含放手後自動回正）高於此值時不恢復自動轉向。
-# Toyota EPS 在轉速 > 100 deg/s 且有扭力請求約 0.17 s 後報 LKA_STATE 21/9（暫時故障，166 段實測）。
+# [安全鎖 6] 恢復轉速鎖:方向盤轉速(含放手後自動回正)高於此值時不恢復自動轉向.
+# Toyota EPS 在轉速 > 100 deg/s 且有扭力請求約 0.17 s 後報 LKA_STATE 21/9(暫時故障,166 段實測).
 RESUME_RATE_LOCK_DEG_S = 50.0
-# 轉速需連續低於門檻此秒數才允許恢復，避免回正過程中轉速短暫下探就恢復
+# 轉速需連續低於門檻此秒數才允許恢復,避免回正過程中轉速短暫下探就恢復
 RESUME_RATE_STABLE_S = 0.2
 
 class HTDState(Enum):
@@ -28,18 +28,18 @@ class HumanTurnDetection:
     self._enabled = True
     self._angle_threshold_deg = 90.0
 
-    # --- 以下為寫死的系統參數，不再從 Params 讀取 ---
+    # --- 以下為寫死的系統參數,不再從 Params 讀取 ---
     # 統一釋放角度為 20 度
     self._angle_release_deg = 20.0
     self._torque_start_nm = 2.0
     self._torque_release_nm = 0.6
-    # [新增] 安全接管角度鎖：當角度大於此值時，即使秒數倒數完畢也拒絕恢復自動駕駛
+    # [新增] 安全接管角度鎖:當角度大於此值時,即使秒數倒數完畢也拒絕恢復自動駕駛
     self._resume_angle_lock_deg = 60.0
 
     self._state: HTDState = HTDState.INACTIVE
     self._state_change_time = 0.0
 
-    # 紀錄帶有正負號的原始數值，用於方向一致性判斷
+    # 紀錄帶有正負號的原始數值,用於方向一致性判斷
     self._last_angle_raw = 0.0
     self._last_torque_raw = 0.0
 
@@ -61,7 +61,7 @@ class HumanTurnDetection:
       return
     self._last_params_read = now
 
-    # 僅讀取 UI 上有開放設定的參數，避免其他未註冊的參數引發 Exception
+    # 僅讀取 UI 上有開放設定的參數,避免其他未註冊的參數引發 Exception
     self._enabled = self._params.get_bool("htd_enabled")
     self._angle_threshold_deg = self._get_float("htd_turn_angle_threshold", 90.0)
 
@@ -92,7 +92,7 @@ class HumanTurnDetection:
     is_htd_active = self._state != HTDState.INACTIVE
 
     # [安全鎖 4] 超速時強制失效
-    # 加入 is_htd_active 判斷，解開與 MADS 的邏輯互鎖
+    # 加入 is_htd_active 判斷,解開與 MADS 的邏輯互鎖
     if not self._enabled or (not lat_active and not is_htd_active) or v_ego < MIN_SPEED_MS or v_ego > MAX_SPEED_MS:
       if self._state != HTDState.INACTIVE:
         self._transition(HTDState.INACTIVE, "disabled_or_speed_limit")
@@ -111,9 +111,9 @@ class HumanTurnDetection:
       self._max_turn_angle = max(self._max_turn_angle, self._last_angle)
 
       if self._should_release():
-        # 計算動態延遲：根據最大角度計算 (270度 -> 1.0秒)
+        # 計算動態延遲:根據最大角度計算 (270度 -> 1.0秒)
         calculated_delay = self._max_turn_angle / 270.0
-        # 嚴格限制：最少 0.5 秒，最多 1.0 秒
+        # 嚴格限制:最少 0.5 秒,最多 1.0 秒
         self._dynamic_delay = max(0.5, min(calculated_delay, 1.0))
 
         self._transition(HTDState.RAMPING, "release")
@@ -124,14 +124,14 @@ class HumanTurnDetection:
       self._transition(HTDState.MANUAL_TURN, "retrigger")
       return False, self._state
 
-    # 確保等待時間達到動態秒數 (絕對不會低於 0.5 秒)，避免 Panda 扭力突波報錯
+    # 確保等待時間達到動態秒數 (絕對不會低於 0.5 秒),避免 Panda 扭力突波報錯
     if time.monotonic() - self._state_change_time >= self._dynamic_delay:
-      # [新增安全鎖 5] 接管角度鎖：若方向盤角度仍大於安全閥值 (預設 60 度)，拒絕恢復自動駕駛
+      # [新增安全鎖 5] 接管角度鎖:若方向盤角度仍大於安全閥值 (預設 60 度),拒絕恢復自動駕駛
       if self._last_angle > self._resume_angle_lock_deg:
-        # 維持在 RAMPING 狀態，持續回傳 False 不接管，直到角度回正進入安全範圍
+        # 維持在 RAMPING 狀態,持續回傳 False 不接管,直到角度回正進入安全範圍
         return False, self._state
 
-      # [安全鎖 6] 恢復轉速鎖：方向盤仍在快速回正時不恢復，轉速需連續 RESUME_RATE_STABLE_S 低於門檻
+      # [安全鎖 6] 恢復轉速鎖:方向盤仍在快速回正時不恢復,轉速需連續 RESUME_RATE_STABLE_S 低於門檻
       now = time.monotonic()
       if self._last_rate > RESUME_RATE_LOCK_DEG_S:
         self._rate_ok_since = 0.0
@@ -142,7 +142,7 @@ class HumanTurnDetection:
         return False, self._state
       self._rate_ok_since = 0.0
 
-      self._max_turn_angle = 0.0  # 徹底恢復前，重置角度紀錄
+      self._max_turn_angle = 0.0  # 徹底恢復前,重置角度紀錄
       self._transition(HTDState.INACTIVE, "resume")
       return True, self._state
 
@@ -164,13 +164,13 @@ class HumanTurnDetection:
     return False
 
   def _should_release(self) -> bool:
-    # [軌道 A] 完美回正：物理方向盤已經被轉回 20 度內，且扭力小
+    # [軌道 A] 完美回正:物理方向盤已經被轉回 20 度內,且扭力小
     perfect_return = self._last_torque <= self._torque_release_nm and self._last_angle <= self._angle_release_deg
 
     # [軌道 B] 放開方向盤
     hands_off = not self._last_pressed
 
-    # 只要滿足任一條件，就同意進入 RAMPING 緩衝倒數
+    # 只要滿足任一條件,就同意進入 RAMPING 緩衝倒數
     release_condition = perfect_return or hands_off
 
     if release_condition:

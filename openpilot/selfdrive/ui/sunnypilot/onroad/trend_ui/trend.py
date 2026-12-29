@@ -9,8 +9,8 @@ from openpilot.system.ui.lib.text_measure import measure_text_cached
 from openpilot.system.ui.widgets import Widget
 from openpilot.selfdrive.ui.ui_state import ui_state
 
-LAYER_INDEX = 0       # 4 層版面中的第幾層（0=最上, 1, 2, 3=最下）
-LAYER_GAP = 8.0       # 卡片間距（px）
+LAYER_INDEX = 0       # 4 層版面中的第幾層(0=最上, 1, 2, 3=最下)
+LAYER_GAP = 8.0       # 卡片間距(px)
 
 HISTORY_SEC = 10.0
 SAMPLE_DT = 1.0 / gui_app.target_fps
@@ -20,7 +20,7 @@ V_MIN = -3.0
 V_MAX = 3.0
 Y_TICKS = (-2.0, -1.0, 0.0, 1.0, 2.0)
 
-# 靜態色彩常數（只建立一次，與 model_view.py 一致）
+# 靜態色彩常數(只建立一次,與 model_view.py 一致)
 BG_COLOR = rl.Color(18, 22, 28, 205)
 BORDER_COLOR = rl.Color(120, 135, 155, 110)
 TITLE_COLOR = rl.Color(235, 240, 248, 240)
@@ -64,7 +64,7 @@ class TrendRenderer(Widget):
     self.accel_cmd: deque[float] = deque(maxlen=MAX_POINTS)
     self.accel_out: deque[float] = deque(maxlen=MAX_POINTS)
 
-    # 版面快取（避免撞名 Widget._layout）
+    # 版面快取(避免撞名 Widget._layout)
     self._cache_key: tuple | None = None
     self._valid_layout = False
 

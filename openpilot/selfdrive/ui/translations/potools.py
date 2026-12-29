@@ -196,7 +196,7 @@ def write_po(path: str | Path, header: POEntry | None, entries: list[POEntry]) -
 # ──── String extraction (replaces xgettext) ────
 
 def _extract_str_constant(node: ast.expr) -> str | None:
-  """從 AST 節點遞迴提取純字串常數，支援使用 '+' 串接的多段常數字串。"""
+  """從 AST 節點遞迴提取純字串常數,支援使用 '+' 串接的多段常數字串."""
   if isinstance(node, ast.Constant) and isinstance(node.value, str):
     return node.value
   if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
@@ -208,7 +208,7 @@ def _extract_str_constant(node: ast.expr) -> str | None:
 
 
 def _extract_from_source(source: str, filepath: str, seen: dict[str, POEntry]) -> None:
-  """透過 AST 掃描 Python 原始碼，提取 tr / trn / tr_noop 內的靜態字串。"""
+  """透過 AST 掃描 Python 原始碼,提取 tr / trn / tr_noop 內的靜態字串."""
   try:
     tree = ast.parse(source, filename=filepath)
   except SyntaxError:
@@ -267,7 +267,7 @@ def _extract_from_source(source: str, filepath: str, seen: dict[str, POEntry]) -
 
 
 def extract_strings(files: list[str], basedir: str) -> list[POEntry]:
-  """從多個 Python 檔案中提取所有可翻譯字串。"""
+  """從多個 Python 檔案中提取所有可翻譯字串."""
   seen: dict[str, POEntry] = {}
 
   for filepath in files:
@@ -280,7 +280,7 @@ def extract_strings(files: list[str], basedir: str) -> list[POEntry]:
 
 
 def extract_event_strings(events: Mapping[Any, Mapping[str, Any]], filepath: str, entries: list[POEntry] | None = None) -> list[POEntry]:
-  """從事件字典提取 Alert 物件中的 alert_text_1 與 alert_text_2 字串。"""
+  """從事件字典提取 Alert 物件中的 alert_text_1 與 alert_text_2 字串."""
   seen: dict[str, POEntry] = {e.msgid: e for e in entries} if entries else {}
   lines: list[str] = []
 

@@ -205,5 +205,5 @@ tr, trn = multilang.tr, multilang.trn
 
 # no-op marker for static strings translated later
 def tr_noop(s: str) -> str:
-  #  因上游未完成實作，故使用 tr() 代替
+  #  因上游未完成實作,故使用 tr() 代替
   return tr(s)

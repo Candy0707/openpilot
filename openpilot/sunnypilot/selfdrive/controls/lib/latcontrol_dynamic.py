@@ -21,7 +21,7 @@ class LatControlDynamic(LatControl):
     # 定義「安全直行狀態」方向盤打角小於 10 度且轉動速率小於 5 度/秒
     is_safe_to_switch = abs(CS.steeringAngleDeg) < 10.0 and abs(CS.steeringRateDeg) < 5.0
 
-    # 1. 判斷主控權與遲滯區間，並且鎖死過彎時的切換
+    # 1. 判斷主控權與遲滯區間,並且鎖死過彎時的切換
     if CS.vEgo > 22.0 and not self.use_angle and is_safe_to_switch:
       self.use_angle = True
       self.angle_ctrl.reset()
@@ -32,10 +32,9 @@ class LatControlDynamic(LatControl):
 
     stock_action = active and not self.use_angle
     angle_action = active and self.use_angle
-
-    stock_lat_delay = lat_delay - 0.06
+    
     # stock 控制器
-    t_steer, _, t_log = self.stock_ctrl.update(stock_action, CS, VM, params, steer_limited_by_safety, desired_curvature, calibrated_pose, curvature_limited, stock_lat_delay)
+    t_steer, _, t_log = self.stock_ctrl.update(stock_action, CS, VM, params, steer_limited_by_safety, desired_curvature, calibrated_pose, curvature_limited, lat_delay)
 
     # Angle 控制器
     _, a_steer, a_log = self.angle_ctrl.update(angle_action, CS, VM, params, steer_limited_by_safety, desired_curvature, calibrated_pose, curvature_limited, lat_delay)

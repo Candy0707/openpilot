@@ -1,28 +1,28 @@
 #!/usr/bin/env python3
 """
-opviewd：給 opview（Android 手機 App）用的 comma 本機 HTTP 服務（port 5088）。
+opviewd:給 opview(Android 手機 App)用的 comma 本機 HTTP 服務(port 5088).
 
-dragonpilot 系（dp0111pre）由 dashy serverd（:5088）提供車型讀寫；sunnypilot 沒有 dashy，
-這裡只實作 opview 主畫面用到的三個端點，回應格式與 dp serverd 相同（opview comma_models_api.dart 不需分支判斷）：
+dragonpilot 系(dp0111pre)由 dashy serverd(:5088)提供車型讀寫；sunnypilot 沒有 dashy,
+這裡只實作 opview 主畫面用到的三個端點,回應格式與 dp serverd 相同(opview comma_models_api.dart 不需分支判斷):
 
   GET  /api/init            → {"branch": "sp", "opview": true, "isOffroad": bool}
-                              （刻意不帶 dp_dev_dashy：opview 以 branch == "sp" 判斷為 sunnypilot，
-                               裝置設定開 sunnylink 而不是 :5088 網頁）
+                              (刻意不帶 dp_dev_dashy:opview 以 branch == "sp" 判斷為 sunnypilot,
+                               裝置設定開 sunnylink 而不是 :5088 網頁)
   GET  /api/models          → {"model_list": {品牌: [車型名稱, …]}, "selected_model": "<車型名稱>" | "",
                                "apply_hint": "<設定後何時生效>"}
   POST /api/models/select   body {"selected_model": "<車型名稱>" | "[AUTO]" | ""}
   GET  /api/experimental_mode → {"experimental_mode": bool, "available": bool, "confirmed": bool, "reason": "<不能開的原因>" | ""}
   POST /api/experimental_mode   body {"enabled": bool} → 200 {"experimental_mode": bool}
-                              | 400 / 403（不能開）/ 409（尚未確認實驗模式說明）{"error": "<原因>"}
-                              （opview 側欄第一顆按鈕；與 dp serverd 相同介面）
+                              | 400 / 403(不能開)/ 409(尚未確認實驗模式說明){"error": "<原因>"}
+                              (opview 側欄第一顆按鈕；與 dp serverd 相同介面)
   GET  /api/auto_hold       → {"paused": bool, "available": bool, "holding": bool}
   POST /api/auto_hold         body {"paused": bool} → 200 {"paused", "available", "holding"} | 400 / 409 {"error": "<原因>"}
-                              （opview 直向道路畫面下方的 Auto Hold 按鈕：暫停 / 恢復；與 dp serverd 相同介面）
+                              (opview 直向道路畫面下方的 Auto Hold 按鈕:暫停 / 恢復；與 dp serverd 相同介面)
 
-車型寫入 sunnypilot 的 CarPlatformBundle（與 設定 → 車輛 → 車型選擇 相同：{**car_list[name], "name": name}），
-card.py 在每次 onroad 開始時讀取 → 不需重新開機，下次發動生效。
+車型寫入 sunnypilot 的 CarPlatformBundle(與 設定 → 車輛 → 車型選擇 相同:{**car_list[name], "name": name}),
+card.py 在每次 onroad 開始時讀取 → 不需重新開機,下次發動生效.
 
-只在 opview 開啟時（opview_enabled：OpviewEnabled）由 manager 啟動（offroad 也執行）。
+只在 opview 開啟時(opview_enabled:OpviewEnabled)由 manager 啟動(offroad 也執行).
 """
 import argparse
 import json
@@ -46,14 +46,14 @@ OPVIEWD_PORT = 5088
 AUTO_MODEL = "[AUTO]"
 CAR_LIST_JSON = os.path.join(BASEDIR, "openpilot", "sunnypilot", "selfdrive", "car", "car_list.json")
 
-HINT_OFFROAD = "下次發動（onroad）時生效，不需重新開機"
-HINT_ONROAD = "行駛中變更：熄火後再次發動時生效"
+HINT_OFFROAD = "下次發動(onroad)時生效,不需重新開機"
+HINT_ONROAD = "行駛中變更:熄火後再次發動時生效"
 
 logger = logging.getLogger("opviewd")
 
 
 class CarList:
-  """car_list.json（車型名稱 → {platform, make, model, year…}）；讀不到檔案時退回 CarList 參數。"""
+  """car_list.json(車型名稱 → {platform, make, model, year…})；讀不到檔案時退回 CarList 參數."""
   def __init__(self, params: Params, path: str = CAR_LIST_JSON):
     self.params = params
     self.path = path
@@ -121,19 +121,19 @@ def handle_select(params: Params, cars: CarList, payload: Any) -> tuple[int, dic
 
 
 # --- 實驗模式開關 ---
-# 條件比照 openpilot 設定頁（selfdrive/ui/layouts/settings/toggles.py）：
-#   - 需要 openpilot 縱向控制（ui_state.has_longitudinal_control 同邏輯：
-#     alphaLongitudinalAvailable → AlphaLongitudinalEnabled，否則 CarParams.openpilotLongitudinalControl）
-#   - 需要 ExperimentalModeConfirmed（設定頁的實驗模式說明確認；這裡不代替使用者確認）
+# 條件比照 openpilot 設定頁(selfdrive/ui/layouts/settings/toggles.py):
+#   - 需要 openpilot 縱向控制(ui_state.has_longitudinal_control 同邏輯:
+#     alphaLongitudinalAvailable → AlphaLongitudinalEnabled,否則 CarParams.openpilotLongitudinalControl)
+#   - 需要 ExperimentalModeConfirmed(設定頁的實驗模式說明確認；這裡不代替使用者確認)
 #   - 關閉一律允許
-# selfdrived 的 params_thread 每 0.1 秒重讀 ExperimentalMode，寫入後即生效（與原廠設定頁 / onroad 按鈕相同）。
-# --- opview：實驗模式、Auto Hold ---
-# 判斷與回應格式在共用模組 openpilot/system/opview/common.py（dplcc、dp0111pre、Candy0707 test 同一份），
-# 這裡只接 HTTP（ThreadingHTTPServer）。
+# selfdrived 的 params_thread 每 0.1 秒重讀 ExperimentalMode,寫入後即生效(與原廠設定頁 / onroad 按鈕相同).
+# --- opview:實驗模式、Auto Hold ---
+# 判斷與回應格式在共用模組 openpilot/system/opview/common.py(dplcc、dp0111pre、Candy0707 test 同一份),
+# 這裡只接 HTTP(ThreadingHTTPServer).
 class ExpCommandPublisher:
-  """動態E2E模式-OSM判定（2026-12-09）：把 opview 手機的指令發成 cereal 訊息 opviewIntersection，plannerd 用 SubMaster 收。
-  原本寫 /dev/shm/opview_exp_cmd.json、規劃器每 0.1 秒讀檔；改用訊息後不碰檔案，也會記進 rlog。
-  ThreadingHTTPServer 每個請求一條執行緒 → PubMaster 用鎖保護；第一次收到指令才建立。"""
+  """動態E2E模式-OSM判定(2026-12-09):把 opview 手機的指令發成 cereal 訊息 opviewIntersection,plannerd 用 SubMaster 收.
+  原本寫 /dev/shm/opview_exp_cmd.json、規劃器每 0.1 秒讀檔；改用訊息後不碰檔案,也會記進 rlog.
+  ThreadingHTTPServer 每個請求一條執行緒 → PubMaster 用鎖保護；第一次收到指令才建立."""
   def __init__(self):
     self._lock = threading.Lock()
     self._pm = None
@@ -160,7 +160,7 @@ class ExpCommandPublisher:
 
 
 def handle_exp_command_msg(payload: Any, publish: Callable[[dict], None]) -> tuple[int, dict]:
-  """POST /api/opview/exp_command：驗證（共用 parse_exp_command）後發訊息。"""
+  """POST /api/opview/exp_command:驗證(共用 parse_exp_command)後發訊息."""
   status, rec = parse_exp_command(payload)
   if status != 200:
     return status, rec
@@ -228,8 +228,8 @@ class OpviewdHandler(BaseHTTPRequestHandler):
           payload = None
         result = handle_auto_hold(params, payload)
       elif self.command == "POST" and path == "/api/opview/exp_command":
-        # 動態E2E模式-OSM判定：手機判斷路口 / 號誌前送 E2E 指令；2026-12-09 起發 cereal 訊息 opviewIntersection，
-        # plannerd（sunnypilot longitudinal_planner）用 SubMaster 收、照做
+        # 動態E2E模式-OSM判定:手機判斷路口 / 號誌前送 E2E 指令；2026-12-09 起發 cereal 訊息 opviewIntersection,
+        # plannerd(sunnypilot longitudinal_planner)用 SubMaster 收、照做
         try:
           payload = self._read_json()
         except ValueError:
@@ -263,7 +263,7 @@ class OpviewdHTTPServer(ThreadingHTTPServer):
   allow_reuse_address = True
 
   def server_bind(self) -> None:
-    # IPv6 socket 同時收 IPv4（::ffff:a.b.c.d）：手機熱點時 opview 可能用 comma 的 IPv6 位址連 :5088
+    # IPv6 socket 同時收 IPv4(::ffff:a.b.c.d):手機熱點時 opview 可能用 comma 的 IPv6 位址連 :5088
     if self.address_family == socket.AF_INET6 and hasattr(socket, "IPV6_V6ONLY"):
       try:
         self.socket.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
@@ -277,7 +277,7 @@ class OpviewdHTTPServer(ThreadingHTTPServer):
 
 
 def make_server(host: str, port: int, params: Params | None = None, cars: CarList | None = None) -> OpviewdHTTPServer:
-  if ":" in host:  # IPv6 位址（"::" = IPv4 + IPv6 雙協定）
+  if ":" in host:  # IPv6 位址("::" = IPv4 + IPv6 雙協定)
     server_cls = type("OpviewdHTTPServer6", (OpviewdHTTPServer,), {"address_family": socket.AF_INET6})
     server = server_cls((host, port), OpviewdHandler)
   else:
@@ -291,7 +291,7 @@ def make_server(host: str, port: int, params: Params | None = None, cars: CarLis
 
 def main():
   parser = argparse.ArgumentParser(description="opview helper daemon")
-  parser.add_argument("--host", type=str, default="::", help="Host to listen on（預設 :: = IPv4 + IPv6）")
+  parser.add_argument("--host", type=str, default="::", help="Host to listen on(預設 :: = IPv4 + IPv6)")
   parser.add_argument("--port", type=int, default=OPVIEWD_PORT, help="Port to listen on")
   args = parser.parse_args()
 
@@ -301,7 +301,7 @@ def main():
   except OSError as e:
     if ":" not in args.host:
       raise
-    logger.warning("opviewd: IPv6 不可用（%s），改只聽 IPv4", e)
+    logger.warning("opviewd: IPv6 不可用(%s),改只聽 IPv4", e)
     args.host = "0.0.0.0"
     server = make_server(args.host, args.port)
   logger.info("opviewd listening on %s:%d", args.host, args.port)

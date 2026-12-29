@@ -15,7 +15,7 @@ class FakeParams:
 
 
 def test_privacy_mode_defaults_off_on_error():
-  # 與 params_keys.h 預設值一致：讀不到時視為關閉（避免未註冊裝置無法註冊 sunnylink）
+  # 與 params_keys.h 預設值一致:讀不到時視為關閉(避免未註冊裝置無法註冊 sunnylink)
   assert privacy.privacy_mode(FakeParams(raise_=True)) is False
   assert privacy.privacy_mode(FakeParams(True)) is True
   assert privacy.privacy_mode(FakeParams(False)) is False
@@ -41,7 +41,7 @@ def test_comma_api_blocked(mocker):
     comma_connect.CommaConnectApi(None).api_get("v1/me")
   base.assert_not_called()
 
-  # 裝置註冊放行：sunnylink 需要 DongleId（只在本機沒有任何裝置 ID 時才會呼叫）
+  # 裝置註冊放行:sunnylink 需要 DongleId(只在本機沒有任何裝置 ID 時才會呼叫)
   comma_connect.CommaConnectApi(None).api_get("v2/pilotauth/", method="POST")
   assert base.call_count == 1
   base.reset_mock()
@@ -54,16 +54,16 @@ def test_comma_api_blocked(mocker):
 def test_onroad_latch(mocker):
   state = {"on": True}
   mocker.patch.object(privacy, "privacy_mode", side_effect=lambda params=None: state["on"])
-  assert privacy.privacy_mode_onroad(False, None) is True   # offroad：即時
-  assert privacy.privacy_mode_onroad(True, None) is True    # 發動：鎖定
+  assert privacy.privacy_mode_onroad(False, None) is True   # offroad:即時
+  assert privacy.privacy_mode_onroad(True, None) is True    # 發動:鎖定
   state["on"] = False
-  assert privacy.privacy_mode_onroad(True, None) is True    # 行駛中切換：不變
-  assert privacy.privacy_mode_onroad(False, None) is False  # 熄火：解除鎖定
+  assert privacy.privacy_mode_onroad(True, None) is True    # 行駛中切換:不變
+  assert privacy.privacy_mode_onroad(False, None) is False  # 熄火:解除鎖定
   assert privacy.privacy_mode_onroad(True, None) is False
 
 
 def test_dm_disabled_in_privacy_mode():
-  # 隱私模式：不讀 driverStateV2，駕駛監控停用，長時間不碰方向盤也不發警示
+  # 隱私模式:不讀 driverStateV2,駕駛監控停用,長時間不碰方向盤也不發警示
   from types import SimpleNamespace
   from openpilot.common.realtime import DT_DMON
   from openpilot.selfdrive.monitoring.dmonitoringd import wheeltouch_step
@@ -84,7 +84,7 @@ def test_dm_disabled_in_privacy_mode():
 
 
 def test_device_id_not_blocked():
-  # sunnylink 需要裝置 ID：manager 不因隱私模式跳過 register()，公鑰也不擋
+  # sunnylink 需要裝置 ID:manager 不因隱私模式跳過 register(),公鑰也不擋
   from pathlib import Path
   src = (Path(__file__).parents[2] / "system" / "manager" / "manager.py").read_text()
   assert "reg_res = register(show_spinner=True)" in src

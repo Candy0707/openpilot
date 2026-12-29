@@ -17,7 +17,7 @@ POT_FILE = os.path.join(str(TRANSLATIONS_DIR), "app.pot")
 
 
 def update_translations():
-  """掃描 UI 檔案與事件字典，更新 .pot 樣板與各語系 .po 翻譯檔。"""
+  """掃描 UI 檔案與事件字典,更新 .pot 樣板與各語系 .po 翻譯檔."""
   files = []
   for root, _, filenames in chain(os.walk(SYSTEM_UI_DIR),
                                   os.walk(os.path.join(str(UI_DIR), "widgets")),

@@ -77,15 +77,15 @@ def use_copyparty(started, params, CP: car.CarParams) -> bool:
   return bool(params.get_bool("EnableCopyparty"))
 
 def dm_vision(started: bool, params: Params, CP: car.CarParams) -> bool:
-  # 隱私模式：不分析車內鏡頭（dmonitoringd 改用方向盤觸碰監控）
+  # 隱私模式:不分析車內鏡頭(dmonitoringd 改用方向盤觸碰監控)
   return driverview(started, params, CP) and not privacy_mode_onroad(started, params)
 
 def opview(started: bool, params: Params, CP: car.CarParams) -> bool:
-  # opview（手機 App）：行車中提供影像 + cereal 資料（stream_encoderd + webrtcd :5001）
+  # opview(手機 App):行車中提供影像 + cereal 資料(stream_encoderd + webrtcd :5001)
   return started and opview_common.opview_enabled(params)  # OpviewEnabled / dp_dev_opview 任一
 
 def opview_enabled(started: bool, params: Params, CP: car.CarParams) -> bool:
-  # opviewd（:5088 車型讀寫 / offroad 狀態）：開啟 opview 後 offroad 也要能用
+  # opviewd(:5088 車型讀寫 / offroad 狀態):開啟 opview 後 offroad 也要能用
   return opview_common.opview_enabled(params)
 
 def sunnylink_ready_shim(started, params, CP: car.CarParams) -> bool:
