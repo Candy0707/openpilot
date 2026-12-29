@@ -21,10 +21,10 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-檔案說明：
-  擴充 LatControlAngle，在 100 Hz 角度輸出端加入時間常數為 DT_MDL (0.05 s) 的
-  一階低通濾波器，用以抹平 20 Hz 模型曲率更新所造成的階梯跳動與高頻角速率尖峰，
-  同時維持原有的飽和判斷邏輯與平滑接管特性。
+檔案說明:
+  擴充 LatControlAngle,在 100 Hz 角度輸出端加入時間常數為 DT_MDL (0.05 s) 的
+  一階低通濾波器,用以抹平 20 Hz 模型曲率更新所造成的階梯跳動與高頻角速率尖峰,
+  同時維持原有的飽和判斷邏輯與平滑接管特性.
 """
 
 from openpilot.common.filter_simple import FirstOrderFilter

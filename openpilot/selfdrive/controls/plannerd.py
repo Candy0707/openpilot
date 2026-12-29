@@ -23,7 +23,7 @@ def main():
   cloudlog.info("plannerd got CarParamsSP")
 
   gps_location_service = get_gps_location_service(params)
-  # opviewIntersection：opview 手機（動態E2E模式-OSM判定）沒開 / 沒連時不會有，不能影響 all_checks / valid
+  # opviewIntersection:opview 手機(動態E2E模式-OSM判定)沒開 / 沒連時不會有,不能影響 all_checks / valid
   ignore_services = ["liveMapDataSP", "carStateSP", "selfdriveStateSP", gps_location_service, "opviewIntersection"]
 
   ldw = LaneDepartureWarning()

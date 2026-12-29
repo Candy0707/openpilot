@@ -1,26 +1,26 @@
 #!/usr/bin/env python3
 """
-GPS-INS 離線回放與修正參數對比視覺化工具（CandyPilot / openpilot）。
+GPS-INS 離線回放與修正參數對比視覺化工具(CandyPilot / openpilot).
 
-功能特色：
-1. 支援單一 rlog 檔或整個 route 資料夾（多段 segment 自動排序串接）。
-2. 支援單次回放，或一鍵「冷啟動 vs 熱機預載」雙輪對比（--compare-cold-warm），
-   亦可指定自訂基準／實驗組 JSON 參數檔進行對照。
-3. 產出單檔互動式 HTML（Leaflet 地圖 + 參數收斂時間軸圖表 + 統計總覽面板）：
-   - 地圖上標註原始 GPS、融合軌跡（對照組／實驗組）、斷訊真實區間、高架匝道點、
-     單步異常跳變點（> 5m），以及定時／事件「修正參數標記點」（點擊顯示當下
-     wheel_speed_scale、wheel_speed_offset、liveLatency、樣本數、車速與誤差）。
-   - 底部可折疊時間軸圖表繪製 scale / offset / liveLatency / positionError 隨時間變化，
-     點擊圖表任意時間點可直接定位到地圖對應位置。
+功能特色:
+1. 支援單一 rlog 檔或整個 route 資料夾(多段 segment 自動排序串接).
+2. 支援單次回放,或一鍵「冷啟動 vs 熱機預載」雙輪對比(--compare-cold-warm),
+   亦可指定自訂基準／實驗組 JSON 參數檔進行對照.
+3. 產出單檔互動式 HTML(Leaflet 地圖 + 參數收斂時間軸圖表 + 統計總覽面板):
+   - 地圖上標註原始 GPS、融合軌跡(對照組／實驗組)、斷訊真實區間、高架匝道點、
+     單步異常跳變點(> 5m),以及定時／事件「修正參數標記點」(點擊顯示當下
+     wheel_speed_scale、wheel_speed_offset、liveLatency、樣本數、車速與誤差).
+   - 底部可折疊時間軸圖表繪製 scale / offset / liveLatency / positionError 隨時間變化,
+     點擊圖表任意時間點可直接定位到地圖對應位置.
 
-使用範例：
+使用範例:
   # 1. 單次回放並匯出含修正參數標註的 HTML
   python3 openpilot/sunnypilot/selfdrive/locationd/tests/replay_gps_ins_compare.py \
     --rlog /data/replay/00000046--fc30aeab19 \
     --dropout 60:90 --dropout 600:630 --dropout 1200:1230 \
     --export-html params/replay_compare.html
 
-  # 2. 冷啟動 vs 熱機預載（自動跑兩輪並在同一張 HTML 對比修正狀況）
+  # 2. 冷啟動 vs 熱機預載(自動跑兩輪並在同一張 HTML 對比修正狀況)
   python3 openpilot/sunnypilot/selfdrive/locationd/tests/replay_gps_ins_compare.py \
     --rlog /data/replay/00000091--1eebbc29ab \
     --dropout 60:90 --dropout 600:630 --dropout 1200:1230 \
@@ -42,10 +42,10 @@ import numpy as np
 
 
 # ==============================================================================
-# 離線 Params 模擬器（相容 str 與 dict / ParamKeyType.JSON）
+# 離線 Params 模擬器(相容 str 與 dict / ParamKeyType.JSON)
 # ==============================================================================
 class MemoryParamsBackend:
-  """離線回放專用 Params 後端，避免污染車機真實 Params，並同時相容 str 與 dict 寫入。"""
+  """離線回放專用 Params 後端,避免污染車機真實 Params,並同時相容 str 與 dict 寫入."""
 
   def __init__(self, initial_data: dict[str, Any] | None = None, json_path: str | None = None):
     self._data: dict[str, Any] = {}
@@ -101,11 +101,11 @@ def _pick_log_in_dir(seg_dir: str) -> str | None:
 
 
 def resolve_rlog_files(rlog_path: str, segment_slice: tuple[int, int] | None = None) -> list[str]:
-  """解析單一 rlog 檔或 route 目錄，回傳依 segment 編號排序的檔案清單。"""
+  """解析單一 rlog 檔或 route 目錄,回傳依 segment 編號排序的檔案清單."""
   if os.path.isfile(rlog_path):
     return [rlog_path]
   if not os.path.isdir(rlog_path):
-    raise FileNotFoundError(f"找不到指定的 rlog 檔案或目錄：{rlog_path}")
+    raise FileNotFoundError(f"找不到指定的 rlog 檔案或目錄:{rlog_path}")
 
   direct_log = _pick_log_in_dir(rlog_path)
   entries = sorted(os.listdir(rlog_path))
@@ -127,13 +127,13 @@ def resolve_rlog_files(rlog_path: str, segment_slice: tuple[int, int] | None = N
       s_start, s_end = segment_slice
       indexed = [(idx, path) for idx, path in indexed if s_start <= idx < s_end]
     if not indexed:
-      raise FileNotFoundError(f"在 {rlog_path} 的範圍 {segment_slice} 內找不到任何 segment log。")
+      raise FileNotFoundError(f"在 {rlog_path} 的範圍 {segment_slice} 內找不到任何 segment log.")
     return [path for _, path in indexed]
 
   if direct_log is not None:
     return [direct_log]
 
-  raise FileNotFoundError(f"在 {rlog_path} 下找不到 rlog / qlog 檔案。")
+  raise FileNotFoundError(f"在 {rlog_path} 下找不到 rlog / qlog 檔案.")
 
 
 def _parse_segment_slice(raw: str | None) -> tuple[int, int] | None:
@@ -141,10 +141,10 @@ def _parse_segment_slice(raw: str | None) -> tuple[int, int] | None:
     return None
   parts = raw.split(":")
   if len(parts) != 2:
-    raise ValueError(f"無效的 --segments 格式 '{raw}'，應為 START:END（例如 0:10）")
+    raise ValueError(f"無效的 --segments 格式 '{raw}',應為 START:END(例如 0:10)")
   s, e = int(parts[0]), int(parts[1])
   if e <= s:
-    raise ValueError(f"--segments 結束值必須大於起始值：{raw}")
+    raise ValueError(f"--segments 結束值必須大於起始值:{raw}")
   return (s, e)
 
 
@@ -153,10 +153,10 @@ def _parse_dropout_windows(raw_windows: list[str]) -> list[tuple[float, float]]:
   for item in raw_windows:
     parts = item.split(":")
     if len(parts) != 2:
-      raise ValueError(f"無效的 --dropout 格式 '{item}'，應為 START:END（例如 60:90）")
+      raise ValueError(f"無效的 --dropout 格式 '{item}',應為 START:END(例如 60:90)")
     s, e = float(parts[0]), float(parts[1])
     if e <= s:
-      raise ValueError(f"--dropout 結束時間必須大於起始時間：{item}")
+      raise ValueError(f"--dropout 結束時間必須大於起始時間:{item}")
     windows.append((s, e))
   return windows
 
@@ -194,7 +194,7 @@ def _dist_m_fast(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
 
 
 def _interp_enu_at_time(fuser: Any, t_target: float, fallback_e: float, fallback_n: float) -> tuple[float, float]:
-  """從 fuser.history 以線性內插取得延遲對齊後的 (E, N) 位置。"""
+  """從 fuser.history 以線性內插取得延遲對齊後的 (E, N) 位置."""
   hist = getattr(fuser, "history", None)
   if not hist:
     return fallback_e, fallback_n
@@ -216,7 +216,7 @@ def _interp_enu_at_time(fuser: Any, t_target: float, fallback_e: float, fallback
 
 
 def _extract_gyro_bias(fuser: Any) -> tuple[float, float]:
-  """若 fuser.x 具備 ESKF 狀態向量，讀取 bg_z / bg_y（deg/s）。"""
+  """若 fuser.x 具備 ESKF 狀態向量,讀取 bg_z / bg_y(deg/s)."""
   x = getattr(fuser, "x", None)
   if x is not None and len(x) >= 7:
     return math.degrees(float(x[5])), math.degrees(float(x[6]))
@@ -224,7 +224,7 @@ def _extract_gyro_bias(fuser: Any) -> tuple[float, float]:
 
 
 def _create_fuser(params_backend: Any | None) -> Any:
-  """相容新舊版 GpsInsFuser.__init__ 簽章（含是否接受 params_backend 參數）。"""
+  """相容新舊版 GpsInsFuser.__init__ 簽章(含是否接受 params_backend 參數)."""
   from openpilot.sunnypilot.selfdrive.locationd.gps_ins_fuser import GpsInsFuser  # type: ignore
 
   sig = inspect.signature(GpsInsFuser.__init__)
@@ -249,7 +249,7 @@ def run_single_replay(
   timeline_hz: float = 1.0,
   jump_threshold_m: float = 5.0,
 ) -> tuple[RunResult, dict[str, Any]]:
-  """執行單輪離線回放，收集軌跡、延遲對齊斷訊誤差與完整修正參數歷程。"""
+  """執行單輪離線回放,收集軌跡、延遲對齊斷訊誤差與完整修正參數歷程."""
   try:
     from openpilot.tools.lib.logreader import LogReader  # type: ignore
     from openpilot.sunnypilot.selfdrive.locationd.gps_ins_fuser import (  # type: ignore
@@ -260,7 +260,7 @@ def run_single_replay(
     )
   except ImportError as exc:
     raise RuntimeError(
-      "找不到 openpilot / CandyPilot 環境套件，請在 openpilot 環境下執行 --rlog 回放。"
+      "找不到 openpilot / CandyPilot 環境套件,請在 openpilot 環境下執行 --rlog 回放."
     ) from exc
 
   fuser = _create_fuser(params_backend)
@@ -443,7 +443,7 @@ def run_single_replay(
             })
         prev_lat, prev_lon = float(st.lat), float(st.lon)
 
-        # 時間軸降採樣紀錄（預設 1Hz）
+        # 時間軸降採樣紀錄(預設 1Hz)
         if rel_t - last_timeline_t >= timeline_dt:
           last_timeline_t = rel_t
           bg_z_dps, _ = _extract_gyro_bias(fuser)
@@ -459,12 +459,12 @@ def run_single_replay(
             "bg_z": round(bg_z_dps, 3),
           })
 
-        # 關鍵事件標記：首次開始學習 liveOffset
+        # 關鍵事件標記:首次開始學習 liveOffset
         if not first_learned_marked and st.live_offset_samples > initial_params["offset_samples"]:
           first_learned_marked = True
           param_markers.append(_make_marker(rel_t, st, "開始學習 liveOffset", "event"))
 
-        # 關鍵事件標記：進出斷訊區間
+        # 關鍵事件標記:進出斷訊區間
         in_dropout = any(s <= rel_t <= e for s, e in dropout_windows)
         if in_dropout and not prev_in_dropout:
           param_markers.append(_make_marker(rel_t, st, "進入 GPS 斷訊", "dropout_start"))
@@ -543,22 +543,22 @@ def run_single_replay(
 
 def _print_run_summary(res: RunResult) -> None:
   print("=" * 72)
-  print(f"[{res.label}] 回放完成：{res.route_path}（共 {res.num_segments} 段 segment）")
-  print(f"  有效融合點數：{len(res.fused_pts)} | 原始 GPS 點數：{len(res.raw_gps_pts)} | 跳變事件(>5m)：{len(res.jump_events)}")
+  print(f"[{res.label}] 回放完成:{res.route_path}(共 {res.num_segments} 段 segment)")
+  print(f"  有效融合點數:{len(res.fused_pts)} | 原始 GPS 點數:{len(res.raw_gps_pts)} | 跳變事件(>5m):{len(res.jump_events)}")
   print(
-    f"  初始參數：scale={res.initial_params['scale']:.5f}, offset={res.initial_params['offset']:+.4f} m/s, "
+    f"  初始參數:scale={res.initial_params['scale']:.5f}, offset={res.initial_params['offset']:+.4f} m/s, "
     f"latency={res.initial_params['latency_ms']:.1f} ms"
   )
   print(
-    f"  最終參數：scale={res.final_params['scale']:.5f}, offset={res.final_params['offset']:+.4f} m/s "
+    f"  最終參數:scale={res.final_params['scale']:.5f}, offset={res.final_params['offset']:+.4f} m/s "
     f"(n={res.final_params['offset_samples']}), latency={res.final_params['latency_ms']:.1f} ms "
     f"(n={res.final_params['latency_samples']})"
   )
   if res.pos_err_mean_m is not None:
-    print(f"  GPS-INS 2D 誤差：平均={res.pos_err_mean_m:.2f} m | P95={res.pos_err_p95_m:.2f} m")
+    print(f"  GPS-INS 2D 誤差:平均={res.pos_err_mean_m:.2f} m | P95={res.pos_err_p95_m:.2f} m")
   if res.dropout_overall["count"] > 0:
     ov = res.dropout_overall
-    print(f"  [GPS 斷訊壓力測試（延遲對齊）] 整體 RMSE={ov['rmse']:.2f} m | P95={ov['p95']:.2f} m | 最大漂移={ov['max']:.2f} m")
+    print(f"  [GPS 斷訊壓力測試(延遲對齊)] 整體 RMSE={ov['rmse']:.2f} m | P95={ov['p95']:.2f} m | 最大漂移={ov['max']:.2f} m")
     for ws in res.dropout_window_stats:
       if ws["count"] > 0:
         print(f"    區間 {ws['window']}: 點數={ws['count']} | RMSE={ws['rmse']:.2f} m | 最大漂移={ws['max']:.2f} m")
@@ -580,9 +580,9 @@ def _downsample_track(pts: list[dict[str, Any]], max_points: int = 12000) -> lis
 
 
 def export_comparison_html(filepath: str, runs: list[RunResult]) -> None:
-  """產出單檔互動式 HTML（Leaflet 地圖 + 修正參數標記點 + 時間軸曲線 + 對比面板）。"""
+  """產出單檔互動式 HTML(Leaflet 地圖 + 修正參數標記點 + 時間軸曲線 + 對比面板)."""
   if not runs:
-    raise ValueError("至少需要一筆回放結果才能匯出 HTML。")
+    raise ValueError("至少需要一筆回放結果才能匯出 HTML.")
 
   primary = runs[-1]
   center = (
@@ -592,7 +592,7 @@ def export_comparison_html(filepath: str, runs: list[RunResult]) -> None:
   )
   raw_coords = [[round(p["lat"], 7), round(p["lon"], 7)] for p in primary.raw_gps_pts]
 
-  # 將斷訊 GT 依區間分組，避免 Leaflet polyline 跨段連線
+  # 將斷訊 GT 依區間分組,避免 Leaflet polyline 跨段連線
   gt_groups: dict[int, list[list[float]]] = {}
   for p in primary.dropout_gt_pts:
     gt_groups.setdefault(int(p.get("win_idx", 0)), []).append([round(p["lat"], 7), round(p["lon"], 7)])
@@ -746,7 +746,7 @@ if (DATA.gt_segments.length) {{
   DATA.gt_segments.forEach((seg, idx) => {{
     if (seg.length) {{
       L.polyline(seg, {{ color: '#ef4444', weight: 4, dashArray: '6,6', opacity: 0.95 }})
-        .bindTooltip(`斷訊壓力測試區間 #${{idx + 1}}（被遮蔽真實 GPS）`)
+        .bindTooltip(`斷訊壓力測試區間 #${{idx + 1}}(被遮蔽真實 GPS)`)
         .addTo(gtGroup);
     }}
   }});
@@ -787,7 +787,7 @@ DATA.runs.forEach((run, rIdx) => {{
       opacity: run.dashed ? 0.85 : 0.95,
       dashArray: run.dashed ? '8,6' : null,
     }}).addTo(map);
-    overlays[`軌跡：${{run.label}}`] = line;
+    overlays[`軌跡:${{run.label}}`] = line;
     boundsList.push(line.getBounds());
   }}
 
@@ -799,7 +799,7 @@ DATA.runs.forEach((run, rIdx) => {{
       .bindPopup(buildPopup(run.label, m))
       .addTo(mGroup);
   }});
-  overlays[`修正參數標記：${{run.label}}`] = mGroup;
+  overlays[`修正參數標記:${{run.label}}`] = mGroup;
 
   if (run.jumps.length) {{
     const jGroup = L.layerGroup().addTo(map);
@@ -809,7 +809,7 @@ DATA.runs.forEach((run, rIdx) => {{
         .bindPopup(buildPopup(run.label, j))
         .addTo(jGroup);
     }});
-    overlays[`跳變異常點：${{run.label}} (${{run.jumps.length}})`] = jGroup;
+    overlays[`跳變異常點:${{run.label}} (${{run.jumps.length}})`] = jGroup;
   }}
 }});
 
@@ -834,13 +834,13 @@ L.control.layers({{
   'Esri 衛星影像': esriSat,
 }}, overlays, {{ collapsed: true }}).addTo(map);
 
-// 動態定位光標（點圖表時顯示）
+// 動態定位光標(點圖表時顯示)
 const focusMarker = L.circleMarker(DATA.center, {{
   radius: 9, color: '#ffffff', fillColor: '#eab308', fillOpacity: 0.95, weight: 3
 }});
 
 // 建立 HUD 總覽與對比表
-document.getElementById('hud-route').textContent = `${{DATA.route}}（${{DATA.num_segments}} segments）`;
+document.getElementById('hud-route').textContent = `${{DATA.route}}(${{DATA.num_segments}} segments)`;
 function renderHud() {{
   let html = '<table class="stats"><thead><tr><th>組別</th><th>初始 → 最終 scale</th><th>最終延遲</th><th>2D 誤差</th><th>跳變</th></tr></thead><tbody>';
   DATA.runs.forEach((r) => {{
@@ -856,7 +856,7 @@ function renderHud() {{
   html += '</tbody></table>';
 
   if (DATA.dropout_windows.length) {{
-    html += '<div style="margin-top:8px;font-weight:700;color:#f8fafc;">GPS 斷訊壓力測試（延遲對齊 RMSE / Max）</div>';
+    html += '<div style="margin-top:8px;font-weight:700;color:#f8fafc;">GPS 斷訊壓力測試(延遲對齊 RMSE / Max)</div>';
     html += '<table class="stats"><thead><tr><th>區間</th>';
     DATA.runs.forEach((r) => {{ html += `<th>${{r.label}}</th>`; }});
     if (DATA.runs.length === 2) html += '<th>改善幅度</th>';
@@ -1055,14 +1055,14 @@ drawChart();
     os.makedirs(parent, exist_ok=True)
   with open(filepath, "w", encoding="utf-8") as f:
     f.write(html)
-  print(f"已匯出修正參數對比互動地圖：{filepath}")
+  print(f"已匯出修正參數對比互動地圖:{filepath}")
 
 
 # ==============================================================================
-# 內建自測模式（不依賴 openpilot 環境，直接驗證 HTML 輸出）
+# 內建自測模式(不依賴 openpilot 環境,直接驗證 HTML 輸出)
 # ==============================================================================
 def _run_self_test(export_html: str) -> None:
-  """以合成軌跡驗證冷啟動 vs 熱機 HTML 產出是否正常。"""
+  """以合成軌跡驗證冷啟動 vs 熱機 HTML 產出是否正常."""
   def _make_mock_run(label: str, color: str, warm: bool) -> RunResult:
     fused, raw, timeline, markers, jumps = [], [], [], [], []
     base_lat, base_lon = 23.1949, 120.2629
@@ -1108,16 +1108,16 @@ def _run_self_test(export_html: str) -> None:
 def main() -> None:
   parser = argparse.ArgumentParser(description="GPS-INS 離線回放與修正參數對比 HTML 產生器")
   parser.add_argument("--rlog", type=str, default=None, help="單一 rlog 檔或整個 route 資料夾路徑")
-  parser.add_argument("--segments", type=str, default=None, help="僅回放指定 segment 範圍 START:END（例如 0:10）")
-  parser.add_argument("--dropout", action="append", default=[], help="注入 GPS 斷訊區間 START:END 秒（可重複指定）")
+  parser.add_argument("--segments", type=str, default=None, help="僅回放指定 segment 範圍 START:END(例如 0:10)")
+  parser.add_argument("--dropout", action="append", default=[], help="注入 GPS 斷訊區間 START:END 秒(可重複指定)")
   parser.add_argument("--compare-cold-warm", action="store_true", help="自動執行「冷啟動 vs 熱機預載」兩輪回放並疊圖對比")
-  parser.add_argument("--params-json", type=str, default=None, help="單次模式（或冷啟動基準）使用的離線 Params JSON 路徑")
-  parser.add_argument("--warm-params-json", type=str, default=None, help="對比模式第二輪指定的預載 Params JSON（未指定則自動沿用第一輪收斂結果）")
-  parser.add_argument("--use-native-params", action="store_true", help="使用 openpilot 原生 Params()（預設使用離線記憶體模擬，避免覆蓋實車參數）")
-  parser.add_argument("--marker-interval", type=float, default=60.0, help="地圖上定時修正參數標記點間隔秒數（預設 60 秒）")
-  parser.add_argument("--jump-threshold", type=float, default=5.0, help="標記單步位置異常跳變的距離門檻（公尺，預設 5.0）")
+  parser.add_argument("--params-json", type=str, default=None, help="單次模式(或冷啟動基準)使用的離線 Params JSON 路徑")
+  parser.add_argument("--warm-params-json", type=str, default=None, help="對比模式第二輪指定的預載 Params JSON(未指定則自動沿用第一輪收斂結果)")
+  parser.add_argument("--use-native-params", action="store_true", help="使用 openpilot 原生 Params()(預設使用離線記憶體模擬,避免覆蓋實車參數)")
+  parser.add_argument("--marker-interval", type=float, default=60.0, help="地圖上定時修正參數標記點間隔秒數(預設 60 秒)")
+  parser.add_argument("--jump-threshold", type=float, default=5.0, help="標記單步位置異常跳變的距離門檻(公尺,預設 5.0)")
   parser.add_argument("--export-html", type=str, default="params/replay_compare.html", help="輸出互動式對比 HTML 路徑")
-  parser.add_argument("--self-test", action="store_true", help="使用合成資料執行自測並輸出範例 HTML（不需 openpilot 環境）")
+  parser.add_argument("--self-test", action="store_true", help="使用合成資料執行自測並輸出範例 HTML(不需 openpilot 環境)")
   args = parser.parse_args()
 
   if args.self_test:
@@ -1125,7 +1125,7 @@ def main() -> None:
     return
 
   if not args.rlog:
-    parser.error("請提供 --rlog 路徑，或使用 --self-test 驗證輸出。")
+    parser.error("請提供 --rlog 路徑,或使用 --self-test 驗證輸出.")
 
   windows = _parse_dropout_windows(args.dropout)
   seg_slice = _parse_segment_slice(args.segments)

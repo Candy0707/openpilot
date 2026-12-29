@@ -79,7 +79,7 @@ class RadarUiRenderer(Widget):
         rl.draw_circle(x, y, self.label_size / 2, point.color)
 
       if self.radar_ui_mode > 1:
-        # 顯示資訊：ID, dRel, yRel, vRel
+        # 顯示資訊:ID, dRel, yRel, vRel
         text = f"ID:{point.trackId}\n" + f"d:{point.dRel:.1f} m\n" + f"y:{point.yRel:.1f} m\n" + f"v:{point.vRel:.1f} m/s"
 
         size = measure_text_cached(self._font_bold, text, self.label_size, 0)

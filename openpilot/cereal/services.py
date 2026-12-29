@@ -99,7 +99,7 @@ _services: dict[str, tuple] = {
 
   # candypilot
   "gpsLocationIns": (True, 20., 4),
-  # 動態E2E模式-OSM判定：opviewd 收到 opview 手機的指令就發（約 2 Hz；手機沒連時不發）
+  # 動態E2E模式-OSM判定:opviewd 收到 opview 手機的指令就發(約 2 Hz；手機沒連時不發)
   "opviewIntersection": (True, 2.),
 
   # debug

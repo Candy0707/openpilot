@@ -686,13 +686,13 @@ class GuiApplication(GuiApplicationExt):
     for font_weight_file in FontWeight:
       with as_file(FONT_DIR) as fspath:
         unifont = font_weight_file not in FontDisplay
-        print(f"字體：{font_weight_file}，載入中...")
+        print(f"字體:{font_weight_file},載入中...")
         font_path = (fspath / font_weight_file).as_posix()
         with TTFont(font_path, lazy=True) as tt_font:
           cmap = tt_font.getBestCmap()
           codepoints = sorted(map(ord, language_chars) if unifont else cmap.keys())
           font = rl.load_font_ex(font_path, 32 if unifont else 64, codepoints, len(codepoints))
-        print(f"字體：{font_weight_file}，已載入 {len(codepoints)} 個字元")
+        print(f"字體:{font_weight_file},已載入 {len(codepoints)} 個字元")
 
         rl.set_texture_filter(font.texture, rl.TextureFilter.TEXTURE_FILTER_BILINEAR)
         self._fonts[font_weight_file] = font

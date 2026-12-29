@@ -9,8 +9,8 @@ from openpilot.system.ui.lib.text_measure import measure_text_cached
 from openpilot.system.ui.widgets import Widget
 from openpilot.selfdrive.ui.ui_state import ui_state
 
-LAYER_INDEX = 1                     # 4 層版面中的第幾層（0=最上, 1, 2, 3=最下）
-LAYER_GAP = 8.0                     # 卡片間距（px）
+LAYER_INDEX = 1                     # 4 層版面中的第幾層(0=最上, 1, 2, 3=最下)
+LAYER_GAP = 8.0                     # 卡片間距(px)
 
 class Model_View_Renderer(Widget):
   def __init__(self):
@@ -58,7 +58,7 @@ class Model_View_Renderer(Widget):
     card = rl.Rectangle(rect.x, rect.y + LAYER_INDEX * (height + LAYER_GAP), rect.width, height)
 
     # ------------------------------------------------------------
-    # 色彩與視覺常數定義（直接放在函式內，無須額外修改 __init__）
+    # 色彩與視覺常數定義(直接放在函式內,無須額外修改 __init__)
     # ------------------------------------------------------------
     bg_color = rl.Color(18, 22, 28, 205)            # 卡片深色半透明底色
     border_color = rl.Color(120, 135, 155, 110)     # 卡片外框低對比冷灰線
@@ -66,17 +66,17 @@ class Model_View_Renderer(Widget):
     muted_text_color = rl.Color(170, 180, 195, 210) # 刻度與副標題顏色
     val_text_color = rl.Color(240, 244, 250, 245)   # 一般數值文字顏色
     label_color = rl.Color(200, 210, 222, 230)      # 底部雙行標籤顏色
-    trough_color = rl.Color(55, 62, 74, 150)        # 長條底槽顏色（代表 100% 滿格）
+    trough_color = rl.Color(55, 62, 74, 150)        # 長條底槽顏色(代表 100% 滿格)
     grid_color = rl.Color(150, 165, 185, 55)        # 25% / 75% 水平格線
-    mid_grid_color = rl.Color(175, 190, 210, 105)   # 50% 中線（視覺加亮）
+    mid_grid_color = rl.Color(175, 190, 210, 105)   # 50% 中線(視覺加亮)
     base_line_color = rl.Color(190, 202, 218, 155)  # 0% 底部基準線
     divider_color = rl.Color(145, 160, 180, 125)    # 狀態/意圖 與 踏板/接管 的分組虛線
     brake_alert_border = rl.Color(255, 235, 225, 235)  # 煞車超過閾值時的細亮外框
 
-    brake_alert_threshold = 0.50  # 煞車機率高亮閾值（50%）
+    brake_alert_threshold = 0.50  # 煞車機率高亮閾值(50%)
 
     # ------------------------------------------------------------
-    # 繪製背景卡片與外框（依最短邊換算固定像素圓角比例）
+    # 繪製背景卡片與外框(依最短邊換算固定像素圓角比例)
     # ------------------------------------------------------------
     corner_radius_px = 12.0
     min_dim = min(card.width, card.height)
@@ -95,8 +95,8 @@ class Model_View_Renderer(Widget):
     inner_h = card.height - pad_y * 2.0
 
     # ------------------------------------------------------------
-    # 定義 8 欄指標資料（煞車相鄰、油門相鄰，方便觀察 E2E 減速）
-    # 格式：(第一行標籤, 第二行標籤, 濾波數值, 一般色, 高亮色, 是否為煞車欄)
+    # 定義 8 欄指標資料(煞車相鄰、油門相鄰,方便觀察 E2E 減速)
+    # 格式:(第一行標籤, 第二行標籤, 濾波數值, 一般色, 高亮色, 是否為煞車欄)
     # ------------------------------------------------------------
     bars = (
       ("Eng", "Prob", self.engagedProb_filter.x, rl.Color(64, 196, 255, 235), None, False),
@@ -111,7 +111,7 @@ class Model_View_Renderer(Widget):
 
     num_bars = len(bars)
     slot_w = inner_w / num_bars
-    # 間距預設佔單欄寬度 28%，最小 4px；極窄視窗下縮減間距以保留長條寬度
+    # 間距預設佔單欄寬度 28%,最小 4px；極窄視窗下縮減間距以保留長條寬度
     gap = max(4.0, slot_w * 0.28)
     if gap >= slot_w - 2.0:
       gap = slot_w * 0.25
@@ -139,7 +139,7 @@ class Model_View_Renderer(Widget):
       return
 
     # ------------------------------------------------------------
-    # 繪製標題列（左側標題、右側 0-100% 刻度提示）
+    # 繪製標題列(左側標題、右側 0-100% 刻度提示)
     # ------------------------------------------------------------
     title_text = "E2E Model Prob"
     scale_text = "0-100%"
@@ -163,7 +163,7 @@ class Model_View_Renderer(Widget):
     )
 
     # ------------------------------------------------------------
-    # 繪製水平參考格線（25% / 50% / 75%）與 0% 基準底線
+    # 繪製水平參考格線(25% / 50% / 75%)與 0% 基準底線
     # ------------------------------------------------------------
     for level in (0.25, 0.50, 0.75):
       gy = plot_bottom - plot_h * level
@@ -183,7 +183,7 @@ class Model_View_Renderer(Widget):
     )
 
     # ------------------------------------------------------------
-    # 在第 3 欄（Des State）與第 4 欄（Brk Press）之間繪製分組虛線
+    # 在第 3 欄(Des State)與第 4 欄(Brk Press)之間繪製分組虛線
     # ------------------------------------------------------------
     div_x = inner_x + 3.0 * slot_w
     dash_len = 5.0
@@ -203,7 +203,7 @@ class Model_View_Renderer(Widget):
     # 逐欄繪製底槽、由下往上的機率長條、頂部百分比與底部雙行標籤
     # ------------------------------------------------------------
     for idx, (lbl1, lbl2, raw_val, base_color, hi_color, is_brake) in enumerate(bars):
-      # 轉為 float 並防範 NaN（無須額外 import math），再夾限於 [0.0, 1.0]
+      # 轉為 float 並防範 NaN(無須額外 import math),再夾限於 [0.0, 1.0]
       val = float(raw_val)
       val = 0.0 if val != val else max(0.0, min(1.0, val))
 
@@ -224,7 +224,7 @@ class Model_View_Renderer(Widget):
       if fill_h > 0.5:
         fill_rect = rl.Rectangle(bar_x, plot_bottom - fill_h, bar_w, fill_h)
         rl.draw_rectangle_rec(fill_rect, fill_color)
-        # 煞車高閾值時加上細亮外框，強化餘光辨識度
+        # 煞車高閾值時加上細亮外框,強化餘光辨識度
         if is_alert and fill_h >= 2.0:
           rl.draw_rectangle_lines_ex(fill_rect, 1.5, brake_alert_border)
 

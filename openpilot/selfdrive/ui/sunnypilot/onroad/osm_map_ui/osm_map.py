@@ -10,7 +10,7 @@ from openpilot.system.ui.lib.multilang import tr
 from openpilot.system.ui.widgets import Widget
 
 
-ROAD_PATH_HALF_WIDTH = 0.4  # m（道路中心線條半寬，避免遮蔽 modelV2 主路徑）
+ROAD_PATH_HALF_WIDTH = 0.4  # m(道路中心線條半寬,避免遮蔽 modelV2 主路徑)
 ROAD_PATH_COLOR = rl.Color(120, 250, 120, 200)
 
 SIGN_RED = rl.Color(220, 38, 38, 255)
@@ -68,7 +68,7 @@ class OSM_Map_Renderer(Widget):
     live_map = sm['liveMapDataSP']
     self._has_data = True
 
-    # 1. 更新 roadPath 3D 點（x 前正、y 左正，z 借 modelV2 貼合坡道）
+    # 1. 更新 roadPath 3D 點(x 前正、y 左正,z 借 modelV2 貼合坡道)
     rp = live_map.roadPath
     lane = self.model_renderer._lane_lines[1].raw_points
     if rp.valid:
@@ -108,7 +108,7 @@ class OSM_Map_Renderer(Widget):
     return tr("dist {} {}").format(dist, unit)
 
   def _draw_distance_tag(self, right_x: float, bottom_y: float, dist_m: float, scale: float) -> None:
-    """於圖示右下角繪製剩餘距離標籤（m）。"""
+    """於圖示右下角繪製剩餘距離標籤(m)."""
     label = self._draw_converter(dist_m)
     font_size = max(2.0, 16.0 * scale)
     ts = measure_text_cached(self._font_semi_bold, label, font_size)
@@ -120,7 +120,7 @@ class OSM_Map_Renderer(Widget):
     rl.draw_text_ex(self._font_semi_bold, label, rl.Vector2(bg.x + pad_x, bg.y + pad_y), font_size, 0, SIGN_WHITE)
 
   def _draw_red_circle_sign(self, cx: float, cy: float, radius: float, text: str, dist_m: float, scale: float) -> None:
-    """繪製紅圈白底黑字圓形標誌（用於 STOP 與測速限速）。"""
+    """繪製紅圈白底黑字圓形標誌(用於 STOP 與測速限速)."""
     ring_w = max(3.5, radius * 0.19)
     rl.draw_circle(int(cx), int(cy), radius, SIGN_WHITE)
     rl.draw_ring(rl.Vector2(cx, cy), radius - ring_w, radius, 0.0, 360.0, 36, SIGN_RED)
@@ -183,7 +183,7 @@ class OSM_Map_Renderer(Widget):
       draw_fn()
 
   def _road_path_render(self, rect: rl.Rectangle) -> None:
-    """繪製 liveMapDataSP.roadPath 道路中心線條。"""
+    """繪製 liveMapDataSP.roadPath 道路中心線條."""
     pts = self._road_path_raw
     if pts.shape[0] < 2:
       return
@@ -196,7 +196,7 @@ class OSM_Map_Renderer(Widget):
       draw_polygon(rect, poly, ROAD_PATH_COLOR)
 
   def _speed_camera_render(self) -> None:
-    """測速照相：紅圈白底黑字圓圈，顯示速限數字。"""
+    """測速照相:紅圈白底黑字圓圈,顯示速限數字."""
     pt = self.map(self._cam_dist, 0)
     if pt is None:
       return
@@ -214,7 +214,7 @@ class OSM_Map_Renderer(Widget):
     self._draw_red_circle_sign(cx + CAMERA_OFFSET, cy, radius, label, self._cam_dist, scale)
 
   def trafficLight_render(self) -> None:
-    """紅綠燈：直立三燈號外殼圖案。"""
+    """紅綠燈:直立三燈號外殼圖案."""
     pt = self.map(self._tl_dist, 0)
     if pt is None:
       return
@@ -237,7 +237,7 @@ class OSM_Map_Renderer(Widget):
     self._draw_distance_tag(body.x + body.width + body.width / 2.0, body.y + body.height + body.height / 8.0, self._tl_dist, scale)
 
   def trafficStop_render(self) -> None:
-    """停止牌：紅圈白底黑字圓圈，顯示 STOP。"""
+    """停止牌:紅圈白底黑字圓圈,顯示 STOP."""
     pt = self.map(self._stop_dist, 0)
     if pt is None:
       return

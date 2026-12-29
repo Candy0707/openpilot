@@ -39,8 +39,8 @@ DESCRIPTIONS = {
   ),
   "ToyotaEnableAutoHold": tr_noop(
     "<h1>For use on vehicles without auto braking.</h1><br>" +
-    "ON：Start when the vehicle is in Drive (D) gear.<br>" +
-    "SPEED：Start when the vehicle speed is greater than 5 m/s (18km/h)"
+    "ON:Start when the vehicle is in Drive (D) gear.<br>" +
+    "SPEED:Start when the vehicle speed is greater than 5 m/s (18km/h)"
   ),
 }
 
