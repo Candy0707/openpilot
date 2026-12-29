@@ -37,7 +37,7 @@ SESSION_TIMEOUT_SECONDS = 300
 # session 300 秒逾時),以下為了讓 opview 能連上所做的相容處理,全部只作用在 opview session,
 # sunnylink / athena 的 livestream(從 127.0.0.1 來)行為與 upstream 相同.
 # opview 的邏輯(service 別名、精簡欄位、雷達點、eGPU、Auto Hold、專業模式除錯通道、主通道訊息組裝)都在共用模組
-# openpilot/system/opview/(dplcc、dp0111pre、Candy0707 test 用同一份檔案)；這裡只負責 libdatachannel 傳輸、
+# openpilot/system/opview/(dplcc、dp0111pre、Candy0707 test 用同一份檔案);這裡只負責 libdatachannel 傳輸、
 # 請求格式轉換與區網存取控制.下面的名稱也從這裡匯出,舊的測試 / 工具照樣可以從 webrtcd 匯入.
 from openpilot.system.opview.common import opview_enabled
 from openpilot.system.opview.stream import (  # noqa: F401
@@ -132,7 +132,7 @@ def _glibc() -> ctypes.CDLL | None:
 
 
 def limit_malloc_arenas(n: int = WEBRTCD_MALLOC_ARENAS) -> bool:
-  """限制 malloc arena 數量；要在建立其他執行緒之前呼叫.成功回傳 True."""
+  """限制 malloc arena 數量;要在建立其他執行緒之前呼叫.成功回傳 True."""
   lib = _glibc()
   return lib is not None and lib.mallopt(M_ARENA_MAX, n) == 1
 
@@ -155,7 +155,7 @@ def release_memory() -> tuple[bool, float | None, float | None]:
 
 
 def schedule_memory_release(state: "ServerState") -> None:
-  """連線結束後延遲一下再還記憶體；屆時若已有新連線就不做(避免和新 session 搶時間)."""
+  """連線結束後延遲一下再還記憶體;屆時若已有新連線就不做(避免和新 session 搶時間)."""
   def release():
     if state.streams:
       return
@@ -212,14 +212,14 @@ class AsyncTaskRunner:
 class CerealOutgoingMessageProxy(AsyncTaskRunner):
   """主通道(label "data")送出迴圈.
   sunnylink / athena:與上游相同,整筆 to_dict().
-  opview:訊息內容由共用模組 OpviewOutgoing 組裝；這裡只負責 libdatachannel 的壅塞判斷——只看 send() 的回傳值
+  opview:訊息內容由共用模組 OpviewOutgoing 組裝;這裡只負責 libdatachannel 的壅塞判斷——只看 send() 的回傳值
   (True = 立即送出,False = 進了緩衝佇列,之後暫停 OPVIEW_BACKOFF_S).
   刻意「不」呼叫 buffered_amount():實車 rlog 顯示呼叫後 webrtcd 事件迴圈卡死,約 12 秒後 SIGSEGV(見共用模組註解)."""
 
   def __init__(self, services: list[str], enabled: bool = True, opview: bool = False, raw: bool = False):
     super().__init__()
     self.services = list(services)
-    # raw:上游 bridge(notcar)用 capnp 原始位元組；opview 一律走 JSON
+    # raw:上游 bridge(notcar)用 capnp 原始位元組;opview 一律走 JSON
     self.raw = raw and not opview
     if self.raw:
       self.socks = [messaging.sub_sock(s) for s in self.services]
@@ -492,7 +492,7 @@ class StreamSession:
 
   def _hook_opview_debug_channel(self, debug: OpviewDebugLinkLdc):
     """opview 專業除錯模式:手機另外開的 "opviewDebug" 通道.
-    teleoprtc 只接 label "data" 的通道,其他通道被忽略；libdatachannel 的 on_data_channel 只能設一個回呼,
+    teleoprtc 只接 label "data" 的通道,其他通道被忽略;libdatachannel 的 on_data_channel 只能設一個回呼,
     所以包一層:opviewDebug 交給 OpviewDebugLinkLdc,其他照舊交給 teleoprtc 原本的處理(直接覆蓋會讓主通道失效)."""
     try:
       loop = asyncio.get_running_loop()
@@ -689,7 +689,7 @@ async def handle_get_stream(state: ServerState, raw_body: bytes, content_type: s
       if s.run_task and not s.run_task.done():
         try:
           ch = s.stream.get_messaging_channel()
-          # opview 認的是 connectionReplaced(收到後停止自動重連,避免兩台裝置互搶)；其他 client 維持 upstream 的 disconnect
+          # opview 認的是 connectionReplaced(收到後停止自動重連,避免兩台裝置互搶);其他 client 維持 upstream 的 disconnect
           msg_type = "connectionReplaced" if s.is_opview else "disconnect"
           ch.send(json.dumps({"type": msg_type, "data": "Another device has connected, closing this session."}))
         except Exception:
@@ -804,7 +804,7 @@ class WebrtcdHandler(BaseHTTPRequestHandler):
 
     try:
       if not remote_is_local and not opview_enabled(self.server.params):
-        # 只有開啟 opview 時才接受區網連線；未開啟時與 upstream 一樣只服務 localhost(sunnylink / athena)
+        # 只有開啟 opview 時才接受區網連線;未開啟時與 upstream 一樣只服務 localhost(sunnylink / athena)
         result = _json_response({"error": "forbidden", "message": "LAN access requires opview to be enabled"}, status=403)
       elif allowed is None:
         result = _json_response({"error": "not found"}, status=404)
@@ -926,7 +926,7 @@ def main():
   # 必須在 webrtcd_thread 建立 HTTP / asyncio / libdatachannel 執行緒之前
   arenas_limited = limit_malloc_arenas()
   parser = argparse.ArgumentParser(description="WebRTC daemon")
-  # opview:手機在區網直接連 :5001,所以聽所有介面；非 localhost 的請求在 _dispatch_request 依 opview 開關(opview_enabled:OpviewEnabled / dp_dev_opview)擋下
+  # opview:手機在區網直接連 :5001,所以聽所有介面;非 localhost 的請求在 _dispatch_request 依 opview 開關(opview_enabled:OpviewEnabled / dp_dev_opview)擋下
   parser.add_argument("--host", type=str, default="0.0.0.0", help="Host to listen on")
   parser.add_argument("--port", type=int, default=5001, help="Port to listen on")
   args = parser.parse_args()

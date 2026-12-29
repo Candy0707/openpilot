@@ -26,7 +26,7 @@ import capnp
 
 from openpilot.common.params import Params
 
-# cereal 匯入路徑:dragonpilot 系是頂層 cereal；sunnypilot / upstream 新版只有 openpilot.cereal.
+# cereal 匯入路徑:dragonpilot 系是頂層 cereal;sunnypilot / upstream 新版只有 openpilot.cereal.
 # 先試頂層 cereal(dp 的 webrtcd 也是這樣匯入,避免同一份 schema 載入兩次).
 try:
   from cereal import messaging
@@ -111,7 +111,7 @@ def compact_model_v2(model) -> dict:
 # opview 只讀這些欄位(opview lib/selfdrive/ui/ui_state.dart 的 apply* 函式).其他欄位不送,
 # 省下 to_dict() 產生整個巢狀 dict 與 json.dumps 的 CPU / 記憶體(實測 rlog 每筆 JSON:longitudinalPlan 2.0 KB、
 # carState 1.6 KB、controlsState 1.6 KB、radarState 1.0 KB、roadCameraState 0.6 KB → 各約 0.05–0.3 KB).
-# key 是 opview 端的 service 名稱(改名前的舊名稱)；欄位不存在的分支就略過該欄位(與 to_dict() 沒有該欄位相同).
+# key 是 opview 端的 service 名稱(改名前的舊名稱);欄位不存在的分支就略過該欄位(與 to_dict() 沒有該欄位相同).
 # 表上沒有的 service 照舊整筆 to_dict().modelV2 另由 compact_model_v2 處理.
 # 有沒有前車:dragonpilot 舊 cereal 叫 status,openpilot / sunnypilot 新版改名 present(同 @11).兩個都列,
 # 不存在的那個會略過.只列 status 時新版分支 leadOne 沒有這個欄位,opview 判定「沒有前車」(鎖定框、車距都不見,2026-11-13).
@@ -166,7 +166,7 @@ def round_floats(value: Any, digits: int) -> Any:
 
 
 def compact_fields(reader: Any, fields: dict[str, Any] | tuple[str, ...]) -> dict:
-  """只取指定欄位；fields 的值是 tuple 時代表子結構只取那些欄位.不存在的欄位略過."""
+  """只取指定欄位;fields 的值是 tuple 時代表子結構只取那些欄位.不存在的欄位略過."""
   out: dict[str, Any] = {}
   items = fields.items() if isinstance(fields, dict) else ((f, None) for f in fields)
   for name, sub in items:
@@ -205,7 +205,7 @@ class OpviewAutoHoldReader:
 #   {"present": 偵測到 eGPU, "active": 模型正在 eGPU 上跑, "loading": 大模型載入中, "compiled": 大模型已編譯}
 # 兩種 eGPU 實作,啟動時看參數存不存在決定用哪一種(同一份程式碼,不需各分支修改):
 #   dragonpilot 系(dplcc、dp0111pre):modeld 啟動時寫入 UsbGpuPresent(偵測到 eGPU)、UsbGpuCompiled(大模型已編譯),
-#     active = present 且 compiled；沒有「載入中」狀態.
+#     active = present 且 compiled;沒有「載入中」狀態.
 #   sunnypilot 系(chestnut,Candy0707 test 等):present = USB 偵測到 eGPU(modeld helpers.chestnut_present),
 #     loading = ChestnutLoading(大模型載入中),active = ChestnutActive(大模型正在 eGPU 上跑),compiled 固定 True.
 # 參數都不存在(沒有 eGPU 的分支)一律回報 False,不會丟例外.
@@ -258,9 +258,9 @@ class OpviewEgpuReader:
 
 # ===== opview 專業除錯模式(2026-11-27)=====
 # opview 開啟「專業除錯模式」時,會另外開一條 label = "opviewDebug" 的 data channel
-# (手機端建立.2026-11-28 起 opview 建立可靠、有序的通道；之前是 ordered = false、maxRetransmits = 0,
+# (手機端建立.2026-11-28 起 opview 建立可靠、有序的通道;之前是 ordered = false、maxRetransmits = 0,
 #   dp 的 aiortc 1.14 在不可靠模式會卡住.comma 端照手機給的設定,兩種都能用).
-# 主通道(label "data",可靠、有序)完全不變:0–45 m 的 opviewTracks 照舊附在 radarState,給相機融合用；
+# 主通道(label "data",可靠、有序)完全不變:0–45 m 的 opviewTracks 照舊附在 radarState,給相機融合用;
 # 除錯通道另外送一份完整 0–120 m 點雲與連線統計,除錯通道是獨立的 SCTP stream,不會拖慢 HUD,也不影響融合結果.
 # 沒開除錯模式就沒有這條通道,comma 端不會多送任何東西.
 #
@@ -269,33 +269,33 @@ class OpviewEgpuReader:
 #     {"type":"opviewDebug","t":送出時 comma 單調時鐘 ns,"seq":序號,"src":"radarTracks"|"liveTracks"|"",
 #      "n":雷達軌跡總點數,"age":最新一筆雷達軌跡距今 ms(-1 = 沒收過),"cut":超過大小上限沒送的點數,
 #      "pts":[[trackId,dRel,yRel,vRel],...] 或 [[trackId,dRel,yRel,vRel,aRel,yvRel,measured],...]}
-#     pts 依 dRel 由近到遠、只送 0 < dRel ≤ 120 m；yRel 與 radarTracks 相同為「左正」(opview 自己取負號).
+#     pts 依 dRel 由近到遠、只送 0 < dRel ≤ 120 m;yRel 與 radarTracks 相同為「左正」(opview 自己取負號).
 #     新版 openpilot / opendbc(例如 Candy0707/openpilot test 釘的 opendbc 91e7a70)RadarPoint 只剩 trackId / dRel / yRel / vRel,
 #     aRel / yvRel / measured 移進 deprecated 群組、雷達程式不再設定,所有點都是真實點 → 每點只送 4 個值.
 #     舊版(dplcc、dp0111pre:Toyota measured = VALID,分數 > 50 保留的點為 False)這一筆只要有任何點讀得到
-#     這三個欄位就送 7 個值:aRel / yvRel 不是有限值(Toyota 雷達是 NaN)時為 null；measured:1 / 0.
+#     這三個欄位就送 7 個值:aRel / yvRel 不是有限值(Toyota 雷達是 NaN)時為 null;measured:1 / 0.
 #     單筆上限 OPVIEW_DEBUG_MAX_BYTES(不超過一個 SCTP 封包,不可靠通道上不拆片),超過的遠處點捨棄並記在 cut.
 #   comma → 手機 opviewDebugStats(1 Hz):
 #     {"type":"opviewDebugStats","t":ns,"dt":統計區間秒數,"svc":{service:[訊息數,bytes]},
 #      "dbg":[除錯通道訊息數,bytes,丟棄數],"cong":[主通道壅塞次數,略過的訊息數],"loop":送出迴圈最大間隔 ms,
-#      "buf":主通道送出佇列 bytes(aiortc 才有；libdatachannel 為 null),"trk":{"src","n","meas","rx"}}
+#      "buf":主通道送出佇列 bytes(aiortc 才有;libdatachannel 為 null),"trk":{"src","n","meas","rx"}}
 #     svc 是主通道「實際送出」的每個 service 訊息數與 bytes(JSON 長度),手機端除以 dt 就是每個 service 的頻寬.
 #   comma → 手機 opviewDebugErr(有錯誤時):errorLogMessage(logmessaged:任何程序 cloudlog ERROR 以上,含 Python 程序崩潰時
 #     launcher 的 cloudlog.exception("crash")).dp / sp 都有、格式相同,一筆一則:
 #     {"type":"opviewDebugErr","t":ns,"wall":發生時間(unix 秒),"lvl":"ERROR","d":程序名稱,"src":"檔名:行號",
-#      "msg":訊息,"exc":traceback(有例外時；過長保留結尾),"drop":這一秒因限速沒送的筆數}
-#     每秒最多 OPVIEW_DEBUG_ERR_PER_SEC 筆；單筆上限 OPVIEW_DEBUG_ERR_MAX_BYTES(traceback 保留最後的部分).
-#     注意:除錯通道不重傳,錯誤訊息也可能遺失(區網通常很少)；完整紀錄仍以 comma 端 swaglog 為準.
+#      "msg":訊息,"exc":traceback(有例外時;過長保留結尾),"drop":這一秒因限速沒送的筆數}
+#     每秒最多 OPVIEW_DEBUG_ERR_PER_SEC 筆;單筆上限 OPVIEW_DEBUG_ERR_MAX_BYTES(traceback 保留最後的部分).
+#     注意:除錯通道不重傳,錯誤訊息也可能遺失(區網通常很少);完整紀錄仍以 comma 端 swaglog 為準.
 #   comma → 手機 opviewDebugProc(程序狀態改變時):managerState,例如 C++ 程序 segfault(exitCode -11)沒有 traceback,
 #     只有這裡看得到:{"type":"opviewDebugProc","t":ns,"name":"modeld","running":false,"should":true,"exit":-11}
 #     剛連上時只送異常的(應該在跑卻沒在跑),之後每次 running / shouldBeRunning / exitCode 改變都送.
 #   comma → 手機 opviewDebugAccel(20 Hz):加速度趨勢圖(同 Candy0707 sunnypilot onroad/trend_ui/trend.py 的三條線)
 #     {"type":"opviewDebugAccel","t":ns,"e":carState.aEgo,"c":carControl.actuators.accel,"o":carOutput.actuatorsOutput.accel}
-#     (m/s²,小數 3 位；讀不到為 null).約 70 B × 20 Hz ≈ 11 kbps.
+#     (m/s²,小數 3 位;讀不到為 null).約 70 B × 20 Hz ≈ 11 kbps.
 #   comma → 手機 opviewDebugLat(10 Hz):轉向角、橫向加速度(同 Candy0707 sunnypilot onroad/developer_ui 右側欄位)
 #     {"type":"opviewDebugLat","t":ns,"sa":carState.steeringAngleDeg,"sp":steeringPressed(0/1),"la":carControl.latActive(0/1),
 #      "mode":"torque"|"angle"|"pid"|"other"(controlsState.lateralControlState.which()),
-#      "dsa":目標轉向角(angle:angleState.steeringAngleDesiredDeg；pid:pidState.steeringAngleDesiredDeg；其他 null),
+#      "dsa":目標轉向角(angle:angleState.steeringAngleDesiredDeg;pid:pidState.steeringAngleDesiredDeg;其他 null),
 #      "lat":實際橫向加速度 = curvature·v² − roll·g,"dlat":目標橫向加速度 = desiredCurvature·v² − roll·g}
 #     roll:liveParameters(dp)或 vehicleParameters(新版 sunnypilot),讀不到用 0(同 Candy:sm.valid 不成立時 0).
 #     刻意不同:Candy 的 DesiredSteeringAngleElement 讀 angleState.steeringAngleDeg(那是實際角度),這裡用 steeringAngleDesiredDeg.
@@ -306,14 +306,14 @@ class OpviewEgpuReader:
 #   comma → 手機 opviewDebugDev(1 Hz):裝置狀態(deviceState,dp / sp 欄位相同)
 #     {"type":"opviewDebugDev","t":ns,"cpu":max(cpuTempC) °C,"max":maxTempC °C,"mem":memoryUsagePercent %,
 #      "fan":fanSpeedPercentDesired %,"free":freeSpacePercent %}(讀不到為 null)
-#   comma → 手機 opviewDebugHealth(主通道「data」,每 2 秒；這個 session 開過除錯通道之後才送):除錯通道本身的狀態,
+#   comma → 手機 opviewDebugHealth(主通道「data」,每 2 秒;這個 session 開過除錯通道之後才送):除錯通道本身的狀態,
 #     除錯通道斷掉 / 卡住時手機仍看得到原因(2026-11-28):
 #     {"type": "opviewDebugHealth", "attached": bool, "state": 通道狀態, "buf": 送出佇列 bytes(libdatachannel 為 null),
 #      "sent": 已送出筆數, "idle": 距上次成功送出秒數, "err": 最後一個錯誤(例外類型與訊息)}
 #   手機 → comma opviewDebugPing(1 Hz):{"type":"opviewDebugPing","t0":手機時鐘 µs}
 #   comma → 手機 opviewDebugPong(收到 ping 立刻回):{"type":"opviewDebugPong","t0":原值,"tc":comma 單調時鐘 ns}
 #     手機用 RTT 最小的那幾次估計兩台時鐘的差,之後每筆主通道訊息的 logMonoTime 都能換成「端到端延遲」.
-#     tc 用 time.monotonic_ns():與 Python 發佈的 logMonoTime(cereal new_message)同一個時鐘；
+#     tc 用 time.monotonic_ns():與 Python 發佈的 logMonoTime(cereal new_message)同一個時鐘;
 #     C++ 發佈的 logMonoTime 用 CLOCK_BOOTTIME,comma 行車中不會休眠,兩者相同.
 OPVIEW_DEBUG_LABEL = "opviewDebug"
 OPVIEW_DEBUG_MAX_D = 120.0
@@ -331,7 +331,7 @@ OPVIEW_DEBUG_ERR_RELOG_S = 60.0
 
 
 def _dbg_num(v, nd: int = 1):
-  """有限數值 → 四捨五入；NaN / inf / 讀不到 → None(JSON null).Toyota 雷達的 aRel / yvRel 是 NaN,
+  """有限數值 → 四捨五入;NaN / inf / 讀不到 → None(JSON null).Toyota 雷達的 aRel / yvRel 是 NaN,
   直接 json.dumps 會輸出 NaN,手機 jsonDecode 會整筆失敗."""
   try:
     f = float(v)
@@ -465,13 +465,13 @@ class OpviewDebugLinkBase:
     self.last_events = 0.0
     self.last_dev = 0.0
     self.events_cur: dict[str, list] = {}
-    self.procs: dict[str, tuple] | None = None  # name → (running, shouldBeRunning, exitCode)；None = 還沒讀到第一筆
+    self.procs: dict[str, tuple] | None = None  # name → (running, shouldBeRunning, exitCode);None = 還沒讀到第一筆
 
   @property
   def active(self) -> bool:
     return self.channel is not None
 
-  # -- 主通道統計(OpviewOutgoing / webrtcd 呼叫；沒開除錯通道時什麼都不做)--
+  # -- 主通道統計(OpviewOutgoing / webrtcd 呼叫;沒開除錯通道時什麼都不做)--
   def note_loop(self, now: float):
     if self.channel is None:
       self.loop_prev = None
@@ -532,7 +532,7 @@ class OpviewDebugLinkBase:
     budget = OPVIEW_DEBUG_MAX_BYTES - len(base) - len(',"cut":999,"pts":[]')
     parts: list[str] = []
     used = 0
-    # 舊版欄位(aRel / yvRel / measured)這一筆有沒有任何點讀得到；新版 RadarPoint 讀不到 → 每點只送 4 個值
+    # 舊版欄位(aRel / yvRel / measured)這一筆有沒有任何點讀得到;新版 RadarPoint 讀不到 → 每點只送 4 個值
     legacy = any(p[4] is not None or p[5] is not None or p[6] is not None for p in rows)
     for p in rows:
       row = [p[0], _dbg_num(p[1]), _dbg_num(p[2]), _dbg_num(p[3])]
@@ -722,7 +722,7 @@ class OpviewDebugLinkBase:
           continue
         got = True
         events = getattr(msg, name)
-        # onroadEvents 是 List(Event)；sunnypilot 的 onroadEventsSP 是 struct OnroadEventSP { events :List(Event) }
+        # onroadEvents 是 List(Event);sunnypilot 的 onroadEventsSP 是 struct OnroadEventSP { events :List(Event) }
         # (2026-12-01 實車:Candy test 直接迭代 struct → TypeError,連帶 onroadEvents 也送不出去)
         if isinstance(events, capnp._DynamicStructReader):
           events = events.events
@@ -737,7 +737,7 @@ class OpviewDebugLinkBase:
               pass
           rows.append([str(e.name), flags])
         self.events_cur[name] = rows
-      except Exception as e:  # 一個來源壞掉不影響另一個；送完再把原因交給 tick 記錄
+      except Exception as e:  # 一個來源壞掉不影響另一個;送完再把原因交給 tick 記錄
         failed = e
     if got:
       self._send(_dbg_dumps({"type": "opviewDebugEvents", "t": time.monotonic_ns(),
@@ -822,11 +822,11 @@ class OpviewDebugLinkBase:
       pass
 
   def _channel_info(self) -> tuple[str | None, int | None]:
-    """(通道狀態, 送出佇列 bytes)；子類別實作"""
+    """(通道狀態, 送出佇列 bytes);子類別實作"""
     return None, None
 
   def health(self, now: float) -> bytes | None:
-    """主通道每 2 秒送一次除錯通道的狀態(開過除錯通道之後才送；舊版 opview 會忽略這個 type)"""
+    """主通道每 2 秒送一次除錯通道的狀態(開過除錯通道之後才送;舊版 opview 會忽略這個 type)"""
     if not self.ever_attached or now - self.last_health < OPVIEW_DEBUG_HEALTH_INTERVAL:
       return None
     self.last_health = now
@@ -853,7 +853,7 @@ class OpviewDebugLinkBase:
 # 用途:讓手機的相機車種辨識目標對到雷達點,40 m 內的位置改用雷達量到的距離 / 橫向.
 # 只送 measured(雷達程式不設 measured 時全部)、前方 0–45 m 的點(opview 只要求 40 m 內準確,多 5 m 給配對容錯),每點 [trackId, dRel, yRel, vRel]
 # 小數 1 位,10 Hz(radarState 20 Hz,隔一筆附一次).實測 TSS2 rlog 每筆約 7 點、≤ 0.25 KB → ≤ 20 kbps,
-# 約影像串流(5 Mbps)的 0.4%.舊版 opview 會忽略這個欄位；沒有 radarTracks / liveTracks 的分支不附.
+# 約影像串流(5 Mbps)的 0.4%.舊版 opview 會忽略這個欄位;沒有 radarTracks / liveTracks 的分支不附.
 # 2026-11-27:移植自 opview docs/comma_reference/sunnypilot/webrtcd.py(過濾規則、opviewTracksSrc 診斷相同),
 #   改成 poll() 讀進 cache,主通道 get()(0–45 m)與專業除錯模式(OpviewDebugLink,0–120 m)共用同一個 conflate socket.
 OPVIEW_TRACKS_MAX_D = 45.0
@@ -862,7 +862,7 @@ OPVIEW_TRACKS_STALE = 0.5
 
 
 def _opview_measured(p) -> bool | None:
-  """雷達點的 measured；新版 opendbc 把 measured 移進 deprecated 群組(直接讀會 AttributeError)→ None(不提供)"""
+  """雷達點的 measured;新版 opendbc 把 measured 移進 deprecated 群組(直接讀會 AttributeError)→ None(不提供)"""
   try:
     return bool(p.measured)
   except Exception:
@@ -874,7 +874,7 @@ class OpviewTracksReader:
     self.name: str | None = None
     self.sock = None
     try:
-      for name in ("radarTracks", "liveTracks"):  # openpilot 新版改名為 radarTracks；dragonpilot 舊 cereal 為 liveTracks
+      for name in ("radarTracks", "liveTracks"):  # openpilot 新版改名為 radarTracks;dragonpilot 舊 cereal 為 liveTracks
         if name in SERVICE_LIST:
           self.name = name
           break
@@ -896,7 +896,7 @@ class OpviewTracksReader:
     self.err = ""
 
   def info(self) -> dict | None:
-    """每秒一次的診斷資訊；其他時候 None"""
+    """每秒一次的診斷資訊;其他時候 None"""
     now = time.monotonic()
     if now - self.last_info < 1.0:
       return None
@@ -909,7 +909,7 @@ class OpviewTracksReader:
     return out
 
   def poll(self, now: float):
-    """讀最新一筆雷達軌跡進 cache(conflate:只留最新)；超過 OPVIEW_TRACKS_STALE 沒有新資料就清空"""
+    """讀最新一筆雷達軌跡進 cache(conflate:只留最新);超過 OPVIEW_TRACKS_STALE 沒有新資料就清空"""
     if self.sock is None:
       return
     try:
@@ -939,7 +939,7 @@ class OpviewTracksReader:
       return None
     self.last_attach = now
     self.poll(now)
-    # 有些 opendbc 不提供 measured(Candy0707/opendbc:measured 移進 deprecated 群組、Toyota 雷達程式也不設；
+    # 有些 opendbc 不提供 measured(Candy0707/opendbc:measured 移進 deprecated 群組、Toyota 雷達程式也不設;
     # 點本身已用 VALID / 分數 > 50 篩過),整筆沒有任何 measured 時不用 measured 過濾,否則一個點都送不出去
     use_meas = any(p[6] for p in self.cache)
     self.points = [[p[0], round(p[1], 1), round(p[2], 1), round(p[3], 1)]
@@ -1134,7 +1134,7 @@ class OpviewOutgoing:
     return msg_dict
 
   def encode(self, sm, service: str, now: float) -> tuple[str, bytes] | None:
-    """節流後組好要送的 bytes；這一輪不該送(間隔未到)回傳 None"""
+    """節流後組好要送的 bytes;這一輪不該送(間隔未到)回傳 None"""
     if now - self.last_sent.get(service, 0.0) < OPVIEW_MIN_SEND_INTERVAL:
       return None
     self.last_sent[service] = now

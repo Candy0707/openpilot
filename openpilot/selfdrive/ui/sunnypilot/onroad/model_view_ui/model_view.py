@@ -111,7 +111,7 @@ class Model_View_Renderer(Widget):
 
     num_bars = len(bars)
     slot_w = inner_w / num_bars
-    # 間距預設佔單欄寬度 28%,最小 4px；極窄視窗下縮減間距以保留長條寬度
+    # 間距預設佔單欄寬度 28%,最小 4px;極窄視窗下縮減間距以保留長條寬度
     gap = max(4.0, slot_w * 0.28)
     if gap >= slot_w - 2.0:
       gap = slot_w * 0.25

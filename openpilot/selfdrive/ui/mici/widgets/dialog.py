@@ -60,7 +60,7 @@ class SettingDescriptionDialog(NavScroller):
     # Explicit lines are authored cards; otherwise prefer sentence boundaries.
     # dp - mici zh-CHT: also split after full-width sentence punctuation (no trailing space in CJK)
     paragraphs = description.splitlines() if "\n" in description else \
-      [p for p in re.split(r"(?<=[.!?])\s+|(?<=[。！？])", description.strip()) if p.strip()]
+      [p for p in re.split(r"(?<=[.!?])\s+|(?<=[.！？])", description.strip()) if p.strip()]
     # Measure each card so longer text still fits with the actual font and padding.
     for sentence in paragraphs:
       card = GreyBigButton("", "")

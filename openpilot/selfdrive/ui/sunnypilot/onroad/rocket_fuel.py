@@ -15,7 +15,7 @@ from openpilot.common.filter_simple import FirstOrderFilter
 
 class RocketFuel:
   def __init__(self):
-    # 一階低通濾波器,用來平滑歸一化後的加速度比例(0.0 ~ 1.0)；初始值設為 0.5,啟動靜止時直接停在正中央
+    # 一階低通濾波器,用來平滑歸一化後的加速度比例(0.0 ~ 1.0);初始值設為 0.5,啟動靜止時直接停在正中央
     self._percent_filter = FirstOrderFilter(0.5, 0.5, 1 / gui_app.target_fps)
 
   def _update_state(self):
@@ -36,7 +36,7 @@ class RocketFuel:
     dot_height = rect.y + status_dot_radius + (1.0 - percent) * (rect.height - 2.0 * status_dot_radius)
 
     # 計算偏離中心(0.5)的對稱比例 t in [0.0, 1.0],並夾取上限防止浮點誤差造成色值溢位:
-    # t = 0.0(中心)-> 綠 (0, 255, 0)；t = 0.5 -> 黃 (255, 255, 0)；t = 1.0(上下極端)-> 紅 (255, 0, 0)
+    # t = 0.0(中心)-> 綠 (0, 255, 0);t = 0.5 -> 黃 (255, 255, 0);t = 1.0(上下極端)-> 紅 (255, 0, 0)
     t = min(1.0, abs(percent - 0.5) * 2.0)
     r = int(round(min(1.0, t * 2.0) * 255))
     g = int(round(min(1.0, (1.0 - t) * 2.0) * 255))

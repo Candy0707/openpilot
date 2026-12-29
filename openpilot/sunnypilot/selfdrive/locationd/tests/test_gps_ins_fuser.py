@@ -875,7 +875,7 @@ def main() -> None:
     "--rlog",
     nargs="+",
     default=None,
-    help="單一 rlog 檔、route 資料夾,或多個 realdata segment 路徑(支援 * 展開；省略則執行內建單元測試)",
+    help="單一 rlog 檔、route 資料夾,或多個 realdata segment 路徑(支援 * 展開;省略則執行內建單元測試)",
   )
   parser.add_argument("--segments", type=str, default=None, help="僅回放指定 segment 範圍 START:END(例如 0:5),於多段 segment 模式生效")
   parser.add_argument("--dropout", action="append", default=[], help="注入 GPS 斷訊區間 START:END 秒(可重複指定,跨 segment 自動連續計算)")

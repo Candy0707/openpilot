@@ -2,7 +2,7 @@
 """
 opviewd:給 opview(Android 手機 App)用的 comma 本機 HTTP 服務(port 5088).
 
-dragonpilot 系(dp0111pre)由 dashy serverd(:5088)提供車型讀寫；sunnypilot 沒有 dashy,
+dragonpilot 系(dp0111pre)由 dashy serverd(:5088)提供車型讀寫;sunnypilot 沒有 dashy,
 這裡只實作 opview 主畫面用到的三個端點,回應格式與 dp serverd 相同(opview comma_models_api.dart 不需分支判斷):
 
   GET  /api/init            → {"branch": "sp", "opview": true, "isOffroad": bool}
@@ -14,10 +14,10 @@ dragonpilot 系(dp0111pre)由 dashy serverd(:5088)提供車型讀寫；sunnypilo
   GET  /api/experimental_mode → {"experimental_mode": bool, "available": bool, "confirmed": bool, "reason": "<不能開的原因>" | ""}
   POST /api/experimental_mode   body {"enabled": bool} → 200 {"experimental_mode": bool}
                               | 400 / 403(不能開)/ 409(尚未確認實驗模式說明){"error": "<原因>"}
-                              (opview 側欄第一顆按鈕；與 dp serverd 相同介面)
+                              (opview 側欄第一顆按鈕;與 dp serverd 相同介面)
   GET  /api/auto_hold       → {"paused": bool, "available": bool, "holding": bool}
   POST /api/auto_hold         body {"paused": bool} → 200 {"paused", "available", "holding"} | 400 / 409 {"error": "<原因>"}
-                              (opview 直向道路畫面下方的 Auto Hold 按鈕:暫停 / 恢復；與 dp serverd 相同介面)
+                              (opview 直向道路畫面下方的 Auto Hold 按鈕:暫停 / 恢復;與 dp serverd 相同介面)
 
 車型寫入 sunnypilot 的 CarPlatformBundle(與 設定 → 車輛 → 車型選擇 相同:{**car_list[name], "name": name}),
 card.py 在每次 onroad 開始時讀取 → 不需重新開機,下次發動生效.
@@ -53,7 +53,7 @@ logger = logging.getLogger("opviewd")
 
 
 class CarList:
-  """car_list.json(車型名稱 → {platform, make, model, year…})；讀不到檔案時退回 CarList 參數."""
+  """car_list.json(車型名稱 → {platform, make, model, year…});讀不到檔案時退回 CarList 參數."""
   def __init__(self, params: Params, path: str = CAR_LIST_JSON):
     self.params = params
     self.path = path
@@ -124,7 +124,7 @@ def handle_select(params: Params, cars: CarList, payload: Any) -> tuple[int, dic
 # 條件比照 openpilot 設定頁(selfdrive/ui/layouts/settings/toggles.py):
 #   - 需要 openpilot 縱向控制(ui_state.has_longitudinal_control 同邏輯:
 #     alphaLongitudinalAvailable → AlphaLongitudinalEnabled,否則 CarParams.openpilotLongitudinalControl)
-#   - 需要 ExperimentalModeConfirmed(設定頁的實驗模式說明確認；這裡不代替使用者確認)
+#   - 需要 ExperimentalModeConfirmed(設定頁的實驗模式說明確認;這裡不代替使用者確認)
 #   - 關閉一律允許
 # selfdrived 的 params_thread 每 0.1 秒重讀 ExperimentalMode,寫入後即生效(與原廠設定頁 / onroad 按鈕相同).
 # --- opview:實驗模式、Auto Hold ---
@@ -132,8 +132,8 @@ def handle_select(params: Params, cars: CarList, payload: Any) -> tuple[int, dic
 # 這裡只接 HTTP(ThreadingHTTPServer).
 class ExpCommandPublisher:
   """動態E2E模式-OSM判定(2026-12-09):把 opview 手機的指令發成 cereal 訊息 opviewIntersection,plannerd 用 SubMaster 收.
-  原本寫 /dev/shm/opview_exp_cmd.json、規劃器每 0.1 秒讀檔；改用訊息後不碰檔案,也會記進 rlog.
-  ThreadingHTTPServer 每個請求一條執行緒 → PubMaster 用鎖保護；第一次收到指令才建立."""
+  原本寫 /dev/shm/opview_exp_cmd.json、規劃器每 0.1 秒讀檔;改用訊息後不碰檔案,也會記進 rlog.
+  ThreadingHTTPServer 每個請求一條執行緒 → PubMaster 用鎖保護;第一次收到指令才建立."""
   def __init__(self):
     self._lock = threading.Lock()
     self._pm = None
@@ -228,7 +228,7 @@ class OpviewdHandler(BaseHTTPRequestHandler):
           payload = None
         result = handle_auto_hold(params, payload)
       elif self.command == "POST" and path == "/api/opview/exp_command":
-        # 動態E2E模式-OSM判定:手機判斷路口 / 號誌前送 E2E 指令；2026-12-09 起發 cereal 訊息 opviewIntersection,
+        # 動態E2E模式-OSM判定:手機判斷路口 / 號誌前送 E2E 指令;2026-12-09 起發 cereal 訊息 opviewIntersection,
         # plannerd(sunnypilot longitudinal_planner)用 SubMaster 收、照做
         try:
           payload = self._read_json()

@@ -312,9 +312,9 @@ class Car:
            bool(self.CP_SP.flags & ToyotaFlagsSP.AUTO_BRAKE_HOLD)
 
   def opview_auto_hold_apply(self):
-    """opview Auto Hold 暫停(card 主迴圈,每次 CI.apply 前呼叫,100 Hz；不修改 opendbc)
+    """opview Auto Hold 暫停(card 主迴圈,每次 CI.apply 前呼叫,100 Hz;不修改 opendbc)
     暫停中把 carcontroller 的 auto brake hold 狀態機歸零(IDLE、計數 0).
-    carcontroller 每 2 frame(50 Hz)才跑一次狀態機,每次跑之前都已被歸零 → 計數永遠到不了門檻,不會進入保持；
+    carcontroller 每 2 frame(50 Hz)才跑一次狀態機,每次跑之前都已被歸零 → 計數永遠到不了門檻,不會進入保持;
     原本保持中則下一次就變成未保持(PRE_COLLISION_2 改回原樣轉送)→ 立即放開.
     恢復後由 IDLE 重新計時才保持,與 sp 原本「放開後重新計時」的行為相同."""
     if not self.opview_auto_hold_paused:
@@ -326,7 +326,7 @@ class Car:
 
   def opview_auto_hold_update(self):
     """opview Auto Hold 按鈕(10 Hz,在 params_thread 執行)
-    讀 OpviewAutoHoldPaused → self.opview_auto_hold_paused(由主迴圈套用)；
+    讀 OpviewAutoHoldPaused → self.opview_auto_hold_paused(由主迴圈套用);
     回報實際狀態到 OpviewAutoHoldState(只在變化時寫入):bit0 可用、bit1 已暫停、bit2 保持中"""
     cc = getattr(self.CI, 'CC', None)
     available = self.opview_auto_hold_available()

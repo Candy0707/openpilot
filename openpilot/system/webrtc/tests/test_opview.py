@@ -48,7 +48,7 @@ class TestOpviewStreamRequest(OpenpilotTestCase):
     assert e.value.status == 500
 
   def test_renamed_services(self):
-    # opview 用舊名稱；這版改名為 extrinsicsCalibration / narrowRoadCameraState
+    # opview 用舊名稱;這版改名為 extrinsicsCalibration / narrowRoadCameraState
     body, _ = parse_stream_request({"sdp": "x", "initCamera": "road",
                                     "bridge_services_out": ["carState", "liveCalibration", "roadCameraState", "modelV2"]})
     assert body.bridge_services_out == ["carState", "extrinsicsCalibration", "narrowRoadCameraState", "modelV2"]
@@ -80,7 +80,7 @@ class TestOpviewStreamRequest(OpenpilotTestCase):
 
 
 class TestOpviewTdxDropped(OpenpilotTestCase):
-  # opview 已內建 TDX:opview 請求帶 tdx(舊版 App)時拿掉,不訂閱、不回 500；upstream 格式不受影響
+  # opview 已內建 TDX:opview 請求帶 tdx(舊版 App)時拿掉,不訂閱、不回 500;upstream 格式不受影響
   def test_opview_tdx_removed(self):
     body, is_opview = parse_stream_request({"sdp": "x", "initCamera": "road",
                                             "bridge_services_out": ["carState", "tdx", "modelV2"]})
@@ -144,7 +144,7 @@ class TestOpviewOutgoingProxy(OpenpilotTestCase):
 
 
 class TestWebrtcdMemory(OpenpilotTestCase):
-  # mallopt(M_ARENA_MAX, 2) / malloc_trim(0):用假的 libc 確認呼叫參數；非 glibc 時不丟例外、回傳 False
+  # mallopt(M_ARENA_MAX, 2) / malloc_trim(0):用假的 libc 確認呼叫參數;非 glibc 時不丟例外、回傳 False
   class _FakeLibc:
     def __init__(self):
       self.calls = []
@@ -182,7 +182,7 @@ class TestWebrtcdMemory(OpenpilotTestCase):
 
 
 class TestOpviewCompactFields(OpenpilotTestCase):
-  # 只送 opview 讀的欄位；不存在的欄位略過；子結構(radarState.leadOne)只取指定欄位
+  # 只送 opview 讀的欄位;不存在的欄位略過;子結構(radarState.leadOne)只取指定欄位
   def test_car_state_subset(self):
     cs = SimpleNamespace(vEgo=12.5, aEgo=0.1, steeringAngleDeg=-3.0, leftBlinker=False, rightBlinker=True,
                          leftBlindspot=False, rightBlindspot=False, gearShifter="drive", standstill=False,
