@@ -195,16 +195,7 @@ class ModularAssistiveDrivingSystem:
         if not self.selfdrive.enabled and self.selfdrive.enabled_prev:
           self.events_sp.add(EventNameSP.manualLongitudinalRequired)
       if be.type == ButtonType.lkas and (CS.cruiseState.available or self.allow_always):
-        if self.CP.brand == "toyota":
-          if be.pressed:
-            if not self.enabled:
-              self.events_sp.add(EventNameSP.lkasEnable)
-          elif self.enabled:
-            if self.selfdrive.enabled:
-              self.events_sp.add(EventNameSP.manualSteeringRequired)
-            else:
-              self.events_sp.add(EventNameSP.lkasDisable)
-        elif be.pressed:
+        if be.pressed:
           if self.enabled:
             if self.selfdrive.enabled:
               self.events_sp.add(EventNameSP.manualSteeringRequired)
