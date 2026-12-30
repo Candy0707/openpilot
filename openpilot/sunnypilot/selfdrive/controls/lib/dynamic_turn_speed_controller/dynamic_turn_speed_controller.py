@@ -152,7 +152,7 @@ class DynamicTurnSpeedController(TargetsBase):
     # 取得 selfdriveState 資料
     if sm.valid['selfdriveState']:
       ss = sm['selfdriveState']
-      self.personality = ss.personality
+      self.personality = ss.personality.raw
     target_lat_g = TARGET_LAT_G[self.personality]
     max_lat_g = target_lat_g + MAX_LAT_G
     min_lat_g = target_lat_g - MIN_LAT_G
