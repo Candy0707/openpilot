@@ -206,8 +206,7 @@ struct LongitudinalPlanSP @0xf35cc4560bbf6ec2 {
   aTarget @5 :Float32;
   events @6 :List(OnroadEventSP.Event);
   e2eAlerts @7 :E2eAlerts;
-  accelPersonality @8 :AccelerationPersonality;
-  targets @9 :List(Target);
+  targets @8 :List(Target);
 
   deprecated :group {
     dec @0 :DynamicExperimentalControlDEPRECATED;
@@ -234,12 +233,6 @@ struct LongitudinalPlanSP @0xf35cc4560bbf6ec2 {
     aTarget @6 :Float32;
     outputVtarget @7 :Float32;
     outputAtarget @8 :Float32;
-  }
-
-  enum AccelerationPersonality {
-    sport @0;
-    normal @1;
-    eco @2;
   }
 
   struct SmartCruiseControl {
