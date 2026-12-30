@@ -81,7 +81,6 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
       self.a_cruise = self.output_a_target
       self.accel_boost.reset()
       self.curve_speed.reset()
-      self.accel_controller.reset()
       self.acm.reset()
 
     # Prevent divergence, smooth in current v_ego

@@ -134,21 +134,6 @@ class AccelPersonalityController:
   def is_enabled(self) -> bool:
     return self._enabled
 
-  def get_accel_personality(self) -> int:
-    return int(self._personality)
-
-  def reset(self):
-    """重置濾波器、內部狀態與輸出快取."""
-    self.frame = 0
-    self._vEgo = 0.0
-    self._vCruise = 0.0
-    self.vEgo_filter.x = 0.0
-    self.vCruise_filter.x = 0.0
-    self._a_min = ACCEL_MIN
-    self._a_max = ACCEL_MAX
-    self._cache_a_min = ACCEL_MIN
-    self._cache_a_max = ACCEL_MAX
-
   def get_accel_limits(self, v_ego: float) -> tuple[float, float]:
     """回傳最新一幀計算完成的 (a_min, a_max)."""
     return self._cache_a_min, self._cache_a_max

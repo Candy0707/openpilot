@@ -4,11 +4,8 @@ Copyright (c) 2021-, Haibin Wen, sunnypilot, and a number of other contributors.
 This file is part of sunnypilot and is licensed under the MIT License.
 See the LICENSE.md file in the root directory for more details.
 """
-import numpy as np
-
 from openpilot.cereal import messaging, custom
 from opendbc.car import structs
-from opendbc.car.interfaces import ACCEL_MIN, ACCEL_MAX
 from openpilot.common.constants import CV
 from openpilot.selfdrive.car.cruise import V_CRUISE_MAX
 from openpilot.selfdrive.controls.lib.curve_speed import CurveSpeed
@@ -197,9 +194,6 @@ class LongitudinalPlannerSP:
     assist.active = self.sla.is_active
     assist.vTarget = float(self.sla.output_v_target)
     assist.aTarget = float(self.sla.output_a_target)
-
-    # Accel Personality
-    longitudinalPlanSP.accelPersonality = int(self.accel_controller.get_accel_personality())
 
     # E2E Alerts
     e2eAlerts = longitudinalPlanSP.e2eAlerts

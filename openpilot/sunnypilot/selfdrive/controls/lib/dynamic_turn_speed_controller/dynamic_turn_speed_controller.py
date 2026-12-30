@@ -187,11 +187,11 @@ class DynamicTurnSpeedController(TargetsBase):
     # 算出當前曲率與目標曲率限制速度 (結合當下 self.roll 進行超高/反超高補償)
     # 依 a_lat_felt = v^2 * kappa - g * roll, 同號(內傾超高)提高容許 G 值, 異號(外傾反超高)降低容許 G 值
     roll_g = math.sin(self.roll)
-    lat_g_curv = float(np.clip(TARGET_LAT_G + (math.copysign(1.0, self.curvature) * roll_g if self.curvature != 0.0 else 0.0), MIN_LAT_G, MAX_LAT_G))
+    lat_g_curv = float(np.clip(target_lat_g + (math.copysign(1.0, self.curvature) * roll_g if self.curvature != 0.0 else 0.0), min_lat_g, max_lat_g))
     v_curvature = float(self.calc_v_by_curvature(self.curvature, lat_g_curv))
     self.targets['當前曲率'] = self.calc_kinematic_target(v_ego, v_curvature, 0.0, self.dt)
 
-    lat_g_des = float(np.clip(TARGET_LAT_G + (math.copysign(1.0, self.desiredCurvature) * roll_g if self.desiredCurvature != 0.0 else 0.0), MIN_LAT_G, MAX_LAT_G))
+    lat_g_des = float(np.clip(target_lat_g + (math.copysign(1.0, self.desiredCurvature) * roll_g if self.desiredCurvature != 0.0 else 0.0), min_lat_g, max_lat_g))
     v_desiredCurvature = float(self.calc_v_by_curvature(self.desiredCurvature, lat_g_des))
     self.targets['目標曲率'] = self.calc_kinematic_target(v_ego, v_desiredCurvature, 0.0, self.dt)
 
