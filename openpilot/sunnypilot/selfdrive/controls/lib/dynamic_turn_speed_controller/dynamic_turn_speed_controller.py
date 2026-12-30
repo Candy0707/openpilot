@@ -15,7 +15,7 @@ import math
 import numpy as np
 
 from opendbc.car import structs
-from openpilot.cereal import messaging
+from openpilot.cereal import messaging, log
 from openpilot.common.realtime import DT_MDL, DT_CTRL
 from openpilot.common.constants import CV, ACCELERATION_DUE_TO_GRAVITY
 from openpilot.common.filter_simple import FirstOrderFilter
@@ -24,13 +24,20 @@ from openpilot.selfdrive.modeld.constants import ModelConstants
 from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import LongitudinalMpc
 from openpilot.sunnypilot.selfdrive.controls.lib.targetsbase import TargetsBase
 
+LongitudinalPersonality = log.LongitudinalPersonality
+
+# 個性化模式 (Eco / Normal / Sport)
+TARGET_LAT_G = {
+  LongitudinalPersonality.aggressive: 0.25,                      # 目標橫向向心 G 值 (0.25G)
+  LongitudinalPersonality.standard:   0.20,                      # 目標橫向向心 G 值 (0.20G)
+  LongitudinalPersonality.relaxed:    0.15,                      # 目標橫向向心 G 值 (0.15G)
+}
 
 # ==========================================
 # 全域物理常數與演算法參數定義
 # ==========================================
-TARGET_LAT_G = 0.15                                              # 目標舒適橫向向心 G 值 (0.15G)
-MAX_LAT_G = TARGET_LAT_G + 0.05                                  # 內傾/超高彎道容許橫向向心 G 值上限 (0.20G)
-MIN_LAT_G = TARGET_LAT_G - 0.05                                  # 外傾/下坡彎道容許橫向向心 G 值下限 (0.10G)
+MAX_LAT_G = 0.05                                                 # 內傾/超高彎道容許橫向向心 G 值上限
+MIN_LAT_G = 0.05                                                 # 外傾/下坡彎道容許橫向向心 G 值下限
 DOWNHILL_G_FACTOR = 0.5                                          # 下坡重力分量折減權重 (k_g)
 MIN_CURVATURE = 0.0015                                           # 最小有效曲率門檻
 MIN_SPEED = 0.3                                                  # 最小有效速度 (防除零下限)
@@ -48,8 +55,8 @@ CONF_THRESHOLD = 0.60                                            # 信心度確�
 PRED_LEAD_SLOTS = int(round(PRED_LEAD_TIME / DT_MDL))            # 預測提前量對應之網格數 (20 格)
 
 # Map 減速預測
-MAP_LAT_G = TARGET_LAT_G + 0.05                                  # 地圖曲率基準容許橫向 G 值 (0.20G)
-# Map 根據車速做比例調整 (低速 0.8 維持減速, 高速 1.0 放寬避免過度誤減速)
+MAP_LAT_G = 0.05                                                 # 地圖曲率基準容許橫向 G 值
+# Map 根據車速做比例調整
 MAP_SPEED_RATIO_BP = [0.0, 30.0]
 MAP_SPEED_RATIO_V = [0.8, 1.0]
 
@@ -61,6 +68,7 @@ class DynamicTurnSpeedController(TargetsBase):
     self.dt = mpc.dt
 
     # --- 控制狀態記憶體配置 ---
+    self._personality = LongitudinalPersonality.standard
     self.latAction = False
     self.curvature = 0.0
     self.desiredCurvature = 0.0
@@ -86,7 +94,7 @@ class DynamicTurnSpeedController(TargetsBase):
     self.map_speed_filter = FirstOrderFilter(0.0, 1.0, self.dt, initialized=False)
 
   @staticmethod
-  def calc_v_by_curvature(curvature: float | np.ndarray, max_lat_g: float | np.ndarray = TARGET_LAT_G) -> float | np.ndarray:
+  def calc_v_by_curvature(curvature: float | np.ndarray, max_lat_g: float | np.ndarray = TARGET_LAT_G[LongitudinalPersonality.standard]) -> float | np.ndarray:
     """
     依據向心加速度物理公式換算目標車速:
       a_lat = v^2 / R = kappa * v^2
@@ -141,6 +149,15 @@ class DynamicTurnSpeedController(TargetsBase):
     """
     核心目標車速與加速度運算迴圈
     """
+    # 取得 selfdriveState 資料
+    if sm.valid['selfdriveState']:
+      ss = sm['selfdriveState']
+      self._personality = ss.personality.raw
+    target_lat_g = TARGET_LAT_G[self._personality]
+    max_lat_g = target_lat_g + MAX_LAT_G
+    min_lat_g = target_lat_g - MIN_LAT_G
+    map_lat_g = target_lat_g + MAP_LAT_G
+
     # 取得 controlsState 資料
     if sm.valid['controlsState']:
       cs = sm['controlsState']
@@ -170,11 +187,11 @@ class DynamicTurnSpeedController(TargetsBase):
     # 算出當前曲率與目標曲率限制速度 (結合當下 self.roll 進行超高/反超高補償)
     # 依 a_lat_felt = v^2 * kappa - g * roll, 同號(內傾超高)提高容許 G 值, 異號(外傾反超高)降低容許 G 值
     roll_g = math.sin(self.roll)
-    lat_g_curv = float(np.clip(TARGET_LAT_G + (math.copysign(1.0, self.curvature) * roll_g if self.curvature != 0.0 else 0.0), MIN_LAT_G, MAX_LAT_G))
+    lat_g_curv = float(np.clip(target_lat_g + (math.copysign(1.0, self.curvature) * roll_g if self.curvature != 0.0 else 0.0), min_lat_g, max_lat_g))
     v_curvature = float(self.calc_v_by_curvature(self.curvature, lat_g_curv))
     self.targets['當前曲率'] = self.calc_kinematic_target(v_ego, v_curvature, 0.0, self.dt)
 
-    lat_g_des = float(np.clip(TARGET_LAT_G + (math.copysign(1.0, self.desiredCurvature) * roll_g if self.desiredCurvature != 0.0 else 0.0), MIN_LAT_G, MAX_LAT_G))
+    lat_g_des = float(np.clip(target_lat_g + (math.copysign(1.0, self.desiredCurvature) * roll_g if self.desiredCurvature != 0.0 else 0.0), min_lat_g, max_lat_g))
     v_desiredCurvature = float(self.calc_v_by_curvature(self.desiredCurvature, lat_g_des))
     self.targets['目標曲率'] = self.calc_kinematic_target(v_ego, v_desiredCurvature, 0.0, self.dt)
 
@@ -196,7 +213,7 @@ class DynamicTurnSpeedController(TargetsBase):
         # 於 33 點先完成曲率、下坡折減與物理速限計算
         curvatures_33 = y_rate_raw / v_raw
         pitch_down_33 = np.maximum(0.0, -pitch_raw)
-        lat_g_eff_33 = np.clip(TARGET_LAT_G * np.cos(pitch_raw) - DOWNHILL_G_FACTOR * np.sin(pitch_down_33), MIN_LAT_G, MAX_LAT_G)
+        lat_g_eff_33 = np.clip(target_lat_g * np.cos(pitch_raw) - DOWNHILL_G_FACTOR * np.sin(pitch_down_33), min_lat_g, max_lat_g)
         v_33_limit = self.calc_v_by_curvature(curvatures_33, lat_g_eff_33)
 
         # 將 33 點結果插值至 200 格 (10 秒) 時空網格
@@ -242,7 +259,7 @@ class DynamicTurnSpeedController(TargetsBase):
           rp_x = rp_x_raw[:n_pts]
           rp_c = rp_c_raw[:n_pts]
 
-          v_map_limits = self.calc_v_by_curvature(rp_c, MAP_LAT_G)
+          v_map_limits = self.calc_v_by_curvature(rp_c, map_lat_g)
           v_map_ratio = float(np.interp(v_ego, MAP_SPEED_RATIO_BP, MAP_SPEED_RATIO_V))
           v_map_eff = v_map_limits * v_map_ratio
           map_indices = np.where((rp_x >= 0.0) & (np.abs(rp_c) >= MIN_CURVATURE) & (v_map_eff < v_cruise))[0]

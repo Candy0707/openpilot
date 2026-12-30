@@ -150,7 +150,6 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"Version", {PERSISTENT, STRING}},
 
     // --- sunnypilot params --- //
-    {"AccelPersonality", {PERSISTENT | BACKUP, INT, std::to_string(static_cast<int>(cereal::LongitudinalPlanSP::AccelerationPersonality::NORMAL))}},
     {"AccelPersonalityEnabled", {PERSISTENT | BACKUP, BOOL, "0"}},
     {"DynamicTurnSpeedController", {PERSISTENT | BACKUP, BOOL, "0"}},
     {"htd_enabled", {PERSISTENT | BACKUP, BOOL, "0"}},

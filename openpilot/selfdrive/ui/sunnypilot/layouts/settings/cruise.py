@@ -92,14 +92,6 @@ class CruiseLayout(Widget):
       description=tr(""),
       param="AccelPersonalityEnabled")
 
-    self.accelpersonality_mode = multiple_button_item_sp(
-      title=lambda: tr("Accel Personality"),
-      description=tr(""),
-      buttons=[tr("Sport"), tr("Normal"), tr("ECO")],
-      param="AccelPersonality",
-      button_width=380,
-    )
-
     self.dynamicturnspeedcontroller_toggle = toggle_item_sp(
       title=tr("Enable Dynamic Turn Speed Controller"),
       description=tr(""),
@@ -116,7 +108,6 @@ class CruiseLayout(Widget):
       self.custom_acc_long_increment,
       self.sla_settings_button,
       self.accelpersonality_toggle,
-      self.accelpersonality_mode,
       self.dynamicturnspeedcontroller_toggle,
     ]
     return items

@@ -703,36 +703,7 @@
               "key": "AccelPersonalityEnabled",
               "widget": "toggle",
               "title": "Enable AccelPersonality Control",
-              "description": "Replace the stock acceleration limits with a cruise-speed-aware accel/decel profile for smoother approach to the set speed.",
-              "sub_items": [
-                {
-                  "key": "AccelPersonality",
-                  "widget": "multiple_button",
-                  "title": "Accel Personality",
-                  "description": "Sport accelerates harder, ECO is the gentlest.",
-                  "options": [
-                    {
-                      "value": 0,
-                      "label": "Sport"
-                    },
-                    {
-                      "value": 1,
-                      "label": "Normal"
-                    },
-                    {
-                      "value": 2,
-                      "label": "ECO"
-                    }
-                  ],
-                  "enablement": [
-                    {
-                      "type": "param",
-                      "key": "AccelPersonalityEnabled",
-                      "equals": true
-                    }
-                  ]
-                }
-              ]
+              "description": "Replace the stock acceleration limits with a cruise-speed-aware accel/decel profile for smoother approach to the set speed."
             },
             {
               "key": "DynamicTurnSpeedController",

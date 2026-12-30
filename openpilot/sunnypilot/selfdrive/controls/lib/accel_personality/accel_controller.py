@@ -23,41 +23,39 @@ import numpy as np
 
 from opendbc.car import structs
 from opendbc.car.interfaces import ACCEL_MIN, ACCEL_MAX
-from openpilot.cereal import messaging, custom
+from openpilot.cereal import messaging, log
 from openpilot.common.params import Params
 from openpilot.common.filter_simple import FirstOrderFilter
 from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import LongitudinalMpc
 
-
-# 加速度個性化模式列舉 (Eco / Normal / Sport)
-AccelPersonality = custom.LongitudinalPlanSP.AccelerationPersonality
+LongitudinalPersonality = log.LongitudinalPersonality
 
 # ==============================================================================
 # 加速度與減速度查表設定 (Breakpoints & Values)
 # ==============================================================================
 
 # 加速上限斷點 (車速, m/s) 與各模式最大加速度 (m/s²):0 m/s 起步使用 ACCEL_MAX,隨車速單調平滑遞減
-A_MAX_BP =                  [      0.0,  0.5,  1.0,  4.0,  6.0,  9.0, 11.0, 16.0, 20.0, 25.0, 30.0, 40.0]
+A_MAX_BP =                            [0.0,        0.5,  1.0,  4.0,  6.0,  9.0, 11.0, 16.0, 20.0, 25.0, 30.0, 40.0]
 A_MAX_V = {
-  AccelPersonality.eco:     [ACCEL_MAX, 1.75, 1.55, 1.35, 1.18, 0.98, 0.82, 0.60, 0.45, 0.28, 0.16, 0.08],
-  AccelPersonality.normal:  [ACCEL_MAX, 1.85, 1.75, 1.65, 1.42, 1.20, 1.02, 0.78, 0.62, 0.44, 0.26, 0.10],
-  AccelPersonality.sport:   [ACCEL_MAX, 1.95, 1.90, 1.85, 1.65, 1.42, 1.22, 0.98, 0.80, 0.60, 0.38, 0.12],
+  LongitudinalPersonality.aggressive: [ACCEL_MAX, 1.95, 1.90, 1.85, 1.65, 1.42, 1.22, 0.98, 0.80, 0.60, 0.38, 0.12],
+  LongitudinalPersonality.standard:   [ACCEL_MAX, 1.85, 1.75, 1.65, 1.42, 1.20, 1.02, 0.78, 0.62, 0.44, 0.26, 0.10],
+  LongitudinalPersonality.relaxed:    [ACCEL_MAX, 1.75, 1.55, 1.35, 1.18, 0.98, 0.82, 0.60, 0.45, 0.28, 0.16, 0.08],
 }
 
 # 滑行阻力斷點 (車速, m/s) 與各模式自然滑行減速度 (m/s²)
-COAST_DRAG_BP =             [  0.0,  10.0,  25.0,  40.0]
+COAST_DRAG_BP =                       [0.0,    10.0,  25.0,  40.0]
 COAST_DRAG_V = {
-  AccelPersonality.eco:     [-0.03, -0.05, -0.08, -0.12],
-  AccelPersonality.normal:  [-0.04, -0.07, -0.12, -0.18],
-  AccelPersonality.sport:   [-0.06, -0.10, -0.18, -0.28],
+  LongitudinalPersonality.aggressive: [-0.06, -0.10, -0.18, -0.28],
+  LongitudinalPersonality.standard:   [-0.04, -0.07, -0.12, -0.18],
+  LongitudinalPersonality.relaxed:    [-0.03, -0.05, -0.08, -0.12],
 }
 
 # 煞車底線斷點 (車速, m/s) 與各模式最大允許減速度 (m/s²):40 m/s 放開至 ACCEL_MIN
-A_MIN_FLOOR_BP =            [  3.0,   4.0,   7.0,   9.0,  25.0,  30.0,      40.0]
+A_MIN_FLOOR_BP =                      [3.0,     4.0,   7.0,   9.0,  25.0,  30.0,      40.0]
 A_MIN_FLOOR_V = {
-  AccelPersonality.eco:     [-0.05, -0.12, -0.30, -0.44, -1.75, -2.30, ACCEL_MIN],
-  AccelPersonality.normal:  [-0.06, -0.14, -0.34, -0.50, -1.95, -2.50, ACCEL_MIN],
-  AccelPersonality.sport:   [-0.08, -0.16, -0.38, -0.56, -2.15, -2.70, ACCEL_MIN],
+  LongitudinalPersonality.aggressive: [-0.08, -0.16, -0.38, -0.56, -2.15, -2.70, ACCEL_MIN],
+  LongitudinalPersonality.standard:   [-0.06, -0.14, -0.34, -0.50, -1.95, -2.50, ACCEL_MIN],
+  LongitudinalPersonality.relaxed:    [-0.05, -0.12, -0.30, -0.44, -1.75, -2.30, ACCEL_MIN],
 }
 
 # ==============================================================================
@@ -97,8 +95,7 @@ class AccelPersonalityController:
     self.frame = 0
 
     # 讀取初始加速模式與啟用開關
-    val = self.params.get('AccelPersonality')
-    self._personality = val if val is not None else AccelPersonality.normal
+    self._personality = LongitudinalPersonality.standard
     self._enabled = self.params.get_bool('AccelPersonalityEnabled')
 
     # 車速與巡航速濾波器(時間常數 rc = action_t)
@@ -117,8 +114,12 @@ class AccelPersonalityController:
     """每幀遞增計數,約每秒刷新一次 Params 設定避免 I/O 負擔."""
     self.frame += 1
     if self.frame % int(1.0 / self.dt) == 0:
-      self._personality = self.params.get('AccelPersonality', return_default=True)
       self._enabled = self.params.get_bool('AccelPersonalityEnabled')
+
+    # 取得 selfdriveState 資料
+    if sm.valid['selfdriveState']:
+      ss = sm['selfdriveState']
+      self._personality = ss.personality.raw
 
   def update_target(self, sm: messaging.SubMaster, v_ego: float, a_ego: float, v_cruise: float):
     """更新濾波後車速與巡航速,並執行單幀加減速限制步進計算(v_ego / v_cruise 單位為 m/s)."""
@@ -132,21 +133,6 @@ class AccelPersonalityController:
 
   def is_enabled(self) -> bool:
     return self._enabled
-
-  def get_accel_personality(self) -> int:
-    return int(self._personality)
-
-  def reset(self):
-    """重置濾波器、內部狀態與輸出快取."""
-    self.frame = 0
-    self._vEgo = 0.0
-    self._vCruise = 0.0
-    self.vEgo_filter.x = 0.0
-    self.vCruise_filter.x = 0.0
-    self._a_min = ACCEL_MIN
-    self._a_max = ACCEL_MAX
-    self._cache_a_min = ACCEL_MIN
-    self._cache_a_max = ACCEL_MAX
 
   def get_accel_limits(self, v_ego: float) -> tuple[float, float]:
     """回傳最新一幀計算完成的 (a_min, a_max)."""
