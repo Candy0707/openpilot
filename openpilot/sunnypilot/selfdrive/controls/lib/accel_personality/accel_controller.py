@@ -119,7 +119,7 @@ class AccelPersonalityController:
     # 取得 selfdriveState 資料
     if sm.valid['selfdriveState']:
       ss = sm['selfdriveState']
-      self._personality = ss.personality
+      self._personality = ss.personality.raw
 
   def update_target(self, sm: messaging.SubMaster, v_ego: float, a_ego: float, v_cruise: float):
     """更新濾波後車速與巡航速,並執行單幀加減速限制步進計算(v_ego / v_cruise 單位為 m/s)."""
