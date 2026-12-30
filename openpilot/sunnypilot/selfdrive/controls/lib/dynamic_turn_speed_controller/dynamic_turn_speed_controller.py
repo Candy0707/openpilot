@@ -68,7 +68,7 @@ class DynamicTurnSpeedController(TargetsBase):
     self.dt = mpc.dt
 
     # --- 控制狀態記憶體配置 ---
-    self.personality = LongitudinalPersonality.standard
+    self._personality = LongitudinalPersonality.standard
     self.latAction = False
     self.curvature = 0.0
     self.desiredCurvature = 0.0
@@ -152,8 +152,8 @@ class DynamicTurnSpeedController(TargetsBase):
     # 取得 selfdriveState 資料
     if sm.valid['selfdriveState']:
       ss = sm['selfdriveState']
-      self.personality = ss.personality.raw
-    target_lat_g = TARGET_LAT_G[self.personality]
+      self._personality = ss.personality.raw
+    target_lat_g = TARGET_LAT_G[self._personality]
     max_lat_g = target_lat_g + MAX_LAT_G
     min_lat_g = target_lat_g - MIN_LAT_G
     map_lat_g = target_lat_g + MAP_LAT_G
