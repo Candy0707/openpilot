@@ -58,7 +58,7 @@ PRED_LEAD_SLOTS = int(round(PRED_LEAD_TIME / DT_MDL))            # 預測提前�
 MAP_LAT_G = 0.05                                                 # 地圖曲率基準容許橫向 G 值
 # Map 根據車速做比例調整
 MAP_SPEED_RATIO_BP = [0.0, 30.0]
-MAP_SPEED_RATIO_V = [1,0, 1.4]
+MAP_SPEED_RATIO_V = [1.0, 1.4]
 
 
 class DynamicTurnSpeedController(TargetsBase):
