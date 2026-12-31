@@ -5,11 +5,11 @@ from openpilot.common.params import Params
 
 from opendbc.car import structs
 from opendbc.car.interfaces import ACCEL_MIN, ACCEL_MAX
-from openpilot.common.realtime import DT_MDL
+from openpilot.common.realtime import DT_CTRL
 from openpilot.selfdrive.car.cruise import V_CRUISE_MAX
 from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import LongitudinalMpc
 
-# 定義縱向控制計畫的來源 (對應 DP 的自定義結構)
+# 定義縱向控制計畫的來源
 LongitudinalPlanSource = custom.LongitudinalPlanSP.LongitudinalPlanSource
 
 
@@ -34,6 +34,7 @@ class TargetsBase(ABC):
     self.CP = CP            # 車輛參數,提供子類別使用
     self.CP_SP = CP_SP      # 車輛參數,提供子類別使用
     self.mpc = mpc          # 模型預測控制器,提供子類別使用
+    self.dt = mpc.dt
 
     self.params = Params()  # 用於讀取 openpilot 的系統參數或使用者設定 (如 UI toggles)
     self.frame = 0          # 迴圈計數器,用於控制特定邏輯 (如讀取參數) 的執行頻率
@@ -42,23 +43,23 @@ class TargetsBase(ABC):
     self.available = CP.openpilotLongitudinalControl
 
     # --- 狀態控制變數 ---
-    self.enable = False  # 總開關:此功能是否被使用者啟用 (例如:從 Params 讀取設定)
-    self.action = False  # 介入狀態:此功能當下是否達到作動條件並正在介入 (Active)
+    self.enable = False                  # 總開關
+    self.action = False                  # 介入狀態
     self.msg = "None"
 
-    # --- 歷史狀態追蹤變數 (用於偵測狀態變更並觸發 Log) ---
+    # --- 歷史狀態追蹤變數 ---
     # 在初始化時,將歷史狀態設為與初始狀態相同,避免一啟動就誤觸發變更紀錄
     self._prev_available = self.available
     self._prev_enable = self.enable
     self._prev_action = self.action
 
     # --- 內部計算目標值存放區 ---
-    self.v_target = V_CRUISE_MAX  # 子類別計算出來的內部目標車速 (m/s)
-    self.a_target = 0.0  # 子類別計算出來的內部 MPC 曲率規劃起點 (m/s^2)
+    self.v_target = V_CRUISE_MAX         # 子類別計算出來的內部目標車速 (m/s)
+    self.a_target = 0.0                  # 子類別計算出來的內部 MPC 曲率規劃起點 (m/s^2)
 
     # --- 最終輸出目標值存放區 ---
     self.output_v_target = V_CRUISE_MAX  # 準備交給規劃器 (Planner) 的最終目標車速
-    self.output_a_target = 0.0  # 準備交給規劃器 (Planner) 的 MPC 曲率規劃起點
+    self.output_a_target = 0.0           # 準備交給規劃器 (Planner) 的 MPC 曲率規劃起點
 
   def update(self, sm: messaging.SubMaster) -> None:
     """
@@ -75,8 +76,8 @@ class TargetsBase(ABC):
 
     self.frame += 1
     # 依據模型預測的週期 (DT_MDL) 來限制參數更新的頻率,以節省系統效能.
-    # 若 DT_MDL 為 0.05 (20Hz),則相當於每 1 秒更新一次 Params,避免頻繁讀寫硬碟.
-    if self.frame % int(1.0 / DT_MDL) == 0:
+    # 每 1 秒更新一次 Params,避免頻繁讀寫硬碟.
+    if self.frame % int(1.0 / self.dt) == 0:
       self.update_params()
 
   def update_params(self):
@@ -108,7 +109,7 @@ class TargetsBase(ABC):
       v_cruise (float): 當前設定的巡航定速 (m/s).
 
     回傳:
-      tuple[float, float]: (最終輸出目標車速 output_v_target, 最終輸出之 MPC 曲率規劃起點 output_a_target)
+      tuple[float, float]: (output_v_target,  output_a_target)
     """
     # ==========================================
     # 輸出目標仲裁邏輯
