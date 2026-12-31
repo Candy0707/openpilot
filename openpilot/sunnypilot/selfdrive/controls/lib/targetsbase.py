@@ -12,6 +12,7 @@ from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import Longi
 # 定義縱向控制計畫的來源 (對應 DP 的自定義結構)
 LongitudinalPlanSource = custom.LongitudinalPlanSP.LongitudinalPlanSource
 
+
 class TargetsBase(ABC):
   """
   目標控制基底類別 (TargetsBase)

@@ -105,6 +105,7 @@ class Map_Control(TargetsBase):
       self.action = False
       self.v_target = V_CRUISE_MAX
       self.a_target = a_ego
+      return super().update_target(sm, v_ego, a_ego, v_cruise)
 
     # 元素格式: (事件類型, 是否觸發, 剩餘距離, 目標速度)
     dist_list = []
@@ -143,6 +144,7 @@ class Map_Control(TargetsBase):
         self.v_target = min(v_cruise, speed)
         self.a_target = float(np.clip(a_raw, TARGET_DECEL, 0.0))
         return super().update_target(sm, v_ego, a_ego, v_cruise)
+
     self.v_target = V_CRUISE_MAX
     self.a_target = a_ego
     return super().update_target(sm, v_ego, a_ego, v_cruise)
