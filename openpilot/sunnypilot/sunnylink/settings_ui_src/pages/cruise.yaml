@@ -61,11 +61,33 @@ sections:
     title: Enable AccelPersonality Control
     description: Replace the stock acceleration limits with a cruise-speed-aware accel/decel profile for smoother approach
       to the set speed.
+    enablement:
+    - type: any
+      conditions:
+      - type: capability
+        field: has_longitudinal_control
+        equals: true
   - key: DynamicTurnSpeedController
     widget: toggle
-    title: Enable Dynamic Turn Speed Controller (DTSC)
+    title: Enable Dynamic Turn Speed Controller
     description: Slows down before curves using the driving model's predicted path (curvature and lateral G at the apex),
       without relying on map data.
+    enablement:
+    - type: any
+      conditions:
+      - type: capability
+        field: has_longitudinal_control
+        equals: true
+  - key: Map_Control
+    widget: toggle
+    title: Enable Map Controller
+    description: Automatically slows down for traffic lights, stop signs, and speed cameras based on map data.
+    enablement:
+    - type: any
+      conditions:
+      - type: capability
+        field: has_longitudinal_control
+        equals: true
 - id: custom_acc_increments
   title: Custom ACC Speed Intervals
   description: ''

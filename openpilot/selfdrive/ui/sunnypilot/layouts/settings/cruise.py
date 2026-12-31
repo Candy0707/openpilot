@@ -89,14 +89,19 @@ class CruiseLayout(Widget):
 
     self.accelpersonality_toggle = toggle_item_sp(
       title=tr("Enable AccelPersonality Control"),
-      description=tr(""),
+      description=tr("Replace the stock acceleration limits with a cruise-speed-aware accel/decel profile for smoother approach to the set speed."),
       param="AccelPersonalityEnabled")
 
     self.dynamicturnspeedcontroller_toggle = toggle_item_sp(
       title=tr("Enable Dynamic Turn Speed Controller"),
-      description=tr(""),
+      description=tr("Slows down before curves using the driving model's predicted path (curvature and lateral G at the apex), without relying on map data."),
       param="DynamicTurnSpeedController")
 
+
+    self.mapcontrol = toggle_item_sp(
+      title=tr("Enable Map Controller"),
+      description=tr("Automatically slows down for traffic lights, stop signs, and speed cameras based on map data."),
+      param="Map_Control")
 
     items = [
       self.blend_toggle,
@@ -109,6 +114,7 @@ class CruiseLayout(Widget):
       self.sla_settings_button,
       self.accelpersonality_toggle,
       self.dynamicturnspeedcontroller_toggle,
+      self.mapcontrol,
     ]
     return items
 

@@ -20,8 +20,8 @@ from openpilot.sunnypilot.models.helpers import get_active_bundle
 from openpilot.sunnypilot.selfdrive.controls.lib.adaptiveCoastingMode.adaptiveCoastingMode import ACM
 from openpilot.sunnypilot.selfdrive.controls.lib.accel_personality.accel_controller import AccelPersonalityController
 from openpilot.sunnypilot.selfdrive.controls.lib.dynamic_turn_speed_controller.dynamic_turn_speed_controller import DynamicTurnSpeedController
+from openpilot.sunnypilot.selfdrive.controls.lib.map_control.map_control import Map_Control
 from openpilot.sunnypilot.selfdrive.controls.lib.long_blend import LongBlend
-from openpilot.system.opview.common import exp_command_mode_from_sm
 
 LongitudinalPlanSource = custom.LongitudinalPlanSP.LongitudinalPlanSource
 
@@ -49,7 +49,7 @@ class LongitudinalPlannerSP:
     self.dtsc = DynamicTurnSpeedController(CP, CP_SP, mpc)
     self.acm = ACM(CP, CP_SP, mpc)
     self.longblend = LongBlend(CP, CP_SP, mpc)
-    self.opview_mode: str | None = None   # 動態E2E模式-OSM判定:opview 手機的 E2E 指令(cereal opviewIntersection,update() 更新)
+    self.map = Map_Control(CP, CP_SP, mpc)
 
     self.output_v_target = 0.
     self.output_a_target = 0.
@@ -65,12 +65,6 @@ class LongitudinalPlannerSP:
     self.stop_hold.update(should_stop)
 
   def get_long_blend(self, v_ego, a_target_cruise, a_target_e2e) -> float | None:
-    # 動態E2E模式-OSM判定:opview 手機用 GPS+OSM 道路資料判斷有號誌的路口前(依車速與手機設定的短 / 中 / 長距離),
-    # 有效時間內(1.5 秒)送來 'blended' → 不混合,直接用模型 E2E 加速度(呼叫端改放 e2e 候選);
-    # 通過路口 10 m 後手機不再要求(none)或指令過期 → 照 long_blend.py 的車速混合.'acc' 在這個分支不做事.
-    # 2026-12-09:指令改由 cereal 訊息 opviewIntersection 傳(opviewd 發、plannerd 收),不再讀 /dev/shm 檔案
-    if self.opview_mode == 'blended':
-      return None
     if self.longblend.is_enabled():
       return self.longblend.get_blend(v_ego, a_target_cruise, a_target_e2e)
     return None
@@ -96,6 +90,7 @@ class LongitudinalPlannerSP:
 
     self.accel_controller.update_target(sm, v_ego, a_ego, v_cruise)
     self.dtsc.update_target(sm, v_ego, a_ego, v_cruise)
+    self.map.update_target(sm, v_ego, a_ego, v_cruise)
     self.acm.update_target(sm, v_ego, a_ego, v_cruise)
 
     targets = {
@@ -104,6 +99,7 @@ class LongitudinalPlannerSP:
       LongitudinalPlanSource.sccMap: (self.scc.map.output_v_target, self.scc.map.output_a_target),
       LongitudinalPlanSource.speedLimitAssist: (self.sla.output_v_target, self.sla.output_a_target),
       LongitudinalPlanSource.dtsc: (self.dtsc.output_v_target, self.dtsc.output_a_target),
+      LongitudinalPlanSource.map: (self.map.output_v_target, self.map.output_a_target),
       }
 
     self.source = min(targets, key=lambda k: targets[k][0])
@@ -117,8 +113,8 @@ class LongitudinalPlannerSP:
       self.curve_speed = NoCurveSpeed() if scc_curves else CurveSpeed(self.dt)
 
   def update(self, sm: messaging.SubMaster) -> None:
-    self.opview_mode = exp_command_mode_from_sm(sm)
     self.longblend.update(sm)
+    self.map.update(sm)
     self._update_curve_speed()
     self.events_sp.clear()
     self.e2e_alerts_helper.update(sm, self.events_sp)

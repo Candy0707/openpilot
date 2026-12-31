@@ -320,6 +320,7 @@ struct LongitudinalPlanSP @0xf35cc4560bbf6ec2 {
     sccMap @2;
     speedLimitAssist @3;
     dtsc @4;
+    map @5;
   }
 
   struct E2eAlerts {

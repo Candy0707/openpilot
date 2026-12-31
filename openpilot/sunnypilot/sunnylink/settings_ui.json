@@ -663,13 +663,55 @@
               "key": "AccelPersonalityEnabled",
               "widget": "toggle",
               "title": "Enable AccelPersonality Control",
-              "description": "Replace the stock acceleration limits with a cruise-speed-aware accel/decel profile for smoother approach to the set speed."
+              "description": "Replace the stock acceleration limits with a cruise-speed-aware accel/decel profile for smoother approach to the set speed.",
+              "enablement": [
+                {
+                  "type": "any",
+                  "conditions": [
+                    {
+                      "type": "capability",
+                      "field": "has_longitudinal_control",
+                      "equals": true
+                    }
+                  ]
+                }
+              ]
             },
             {
               "key": "DynamicTurnSpeedController",
               "widget": "toggle",
-              "title": "Enable Dynamic Turn Speed Controller (DTSC)",
-              "description": "Slows down before curves using the driving model's predicted path (curvature and lateral G at the apex), without relying on map data."
+              "title": "Enable Dynamic Turn Speed Controller",
+              "description": "Slows down before curves using the driving model's predicted path (curvature and lateral G at the apex), without relying on map data.",
+              "enablement": [
+                {
+                  "type": "any",
+                  "conditions": [
+                    {
+                      "type": "capability",
+                      "field": "has_longitudinal_control",
+                      "equals": true
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "Map_Control",
+              "widget": "toggle",
+              "title": "Enable Map Controller",
+              "description": "Automatically slows down for traffic lights, stop signs, and speed cameras based on map data.",
+              "enablement": [
+                {
+                  "type": "any",
+                  "conditions": [
+                    {
+                      "type": "capability",
+                      "field": "has_longitudinal_control",
+                      "equals": true
+                    }
+                  ]
+                }
+              ]
             }
           ]
         },

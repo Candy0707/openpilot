@@ -181,7 +181,6 @@ class DynamicTurnSpeedController(TargetsBase):
         self.targets[key] = [float(V_CRUISE_MAX), 0.0]
       self.v_target = float(V_CRUISE_MAX)
       self.a_target = a_ego
-      self.msg = 'None'
       return super().update_target(sm, v_ego, a_ego, v_cruise)
 
     # 算出當前曲率與目標曲率限制速度 (結合當下 self.roll 進行超高/反超高補償)
@@ -310,6 +309,5 @@ class DynamicTurnSpeedController(TargetsBase):
     self.a_target = best_target[1]
     # 判定介入狀態 (action): 上鎖看 v_ego, 解鎖看 v_cruise
     self.action = bool((self.action or (self.v_target < v_ego)) and (self.v_target < v_cruise))
-    self.msg = f'source:{best_source}, vEgo:{round(self.v_target * CV.MS_TO_KPH, 2)}, aEgo:{round(self.a_target, 2)}'
 
     return super().update_target(sm, v_ego, a_ego, v_cruise)

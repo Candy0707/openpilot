@@ -143,7 +143,7 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
 
     # 混合模式
     output_a_target_blend = LongitudinalPlannerSP.get_long_blend(self, v_ego, self.a_cruise, output_a_target_e2e)
-    if output_a_target_blend is not None:
+    if output_a_target_blend is not None and not self.map.action:
       candidates.append((output_a_target_blend, LongitudinalPlanSource.blend, output_should_stop_e2e))
     else:
       candidates.append((output_a_target_e2e, LongitudinalPlanSource.e2e, output_should_stop_e2e))

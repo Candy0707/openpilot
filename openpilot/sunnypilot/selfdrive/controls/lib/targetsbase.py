@@ -9,13 +9,8 @@ from openpilot.common.realtime import DT_MDL
 from openpilot.selfdrive.car.cruise import V_CRUISE_MAX
 from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import LongitudinalMpc
 
-# 匯入 cloudlog 用於系統日誌記錄
-from openpilot.common.swaglog import cloudlog
-
-
 # 定義縱向控制計畫的來源 (對應 DP 的自定義結構)
 LongitudinalPlanSource = custom.LongitudinalPlanSP.LongitudinalPlanSource
-
 
 class TargetsBase(ABC):
   """
@@ -136,18 +131,11 @@ class TargetsBase(ABC):
       child_class_name = self.__class__.__name__
 
       # 將布林值狀態格式化為易讀的字串
-      state_str = f"available:{self.available}, enable:{self.enable}, action:{self.action}, msg:{self.msg}"
+      state_str = f"available:{self.available}, enable:{self.enable}, action:{self.action}"
 
       # 組合最終的 Log 訊息.速度與 MPC 起點保留兩位小數點,讓排版更整齊.
       # 格式: [繼承者的物件名稱] [狀態] [self.output_v_target] [self.output_a_target]
-      log_msg = f"[{child_class_name}] [{state_str}] [{self.output_v_target:.2f}] [{self.output_a_target:.2f}]"
-
-      # 印出到終端機畫面,方便開發時即時查看
-      print(log_msg)
-
-      # 使用 cloudlog.info 記錄到系統日誌中
-      # 提示:若要在終端機即時看到 info 層級日誌,請確保啟動前執行 `export LOGPRINT=info` (或 debug)
-      cloudlog.info(log_msg)
+      self.msg = f"[{child_class_name}] [{state_str}] [{self.output_v_target:.2f}] [{self.output_a_target:.2f}]"
 
       # 狀態記錄完畢後,更新歷史狀態變數,等待下一次的狀態反轉
       self._prev_available = self.available
