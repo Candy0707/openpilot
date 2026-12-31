@@ -1,11 +1,10 @@
 from abc import ABC, abstractmethod
 
-from openpilot.cereal import messaging, custom
-from openpilot.common.params import Params
-
 from opendbc.car import structs
 from opendbc.car.interfaces import ACCEL_MIN, ACCEL_MAX
-from openpilot.common.realtime import DT_CTRL
+
+from openpilot.cereal import messaging, custom
+from openpilot.common.params import Params
 from openpilot.selfdrive.car.cruise import V_CRUISE_MAX
 from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import LongitudinalMpc
 
@@ -46,12 +45,6 @@ class TargetsBase(ABC):
     self.enable = False                  # 總開關
     self.action = False                  # 介入狀態
     self.msg = "None"
-
-    # --- 歷史狀態追蹤變數 ---
-    # 在初始化時,將歷史狀態設為與初始狀態相同,避免一啟動就誤觸發變更紀錄
-    self._prev_available = self.available
-    self._prev_enable = self.enable
-    self._prev_action = self.action
 
     # --- 內部計算目標值存放區 ---
     self.v_target = V_CRUISE_MAX         # 子類別計算出來的內部目標車速 (m/s)
@@ -124,25 +117,9 @@ class TargetsBase(ABC):
       self.output_v_target = V_CRUISE_MAX
       self.output_a_target = a_ego
 
-    # ==========================================
-    # 狀態變更偵測與 Log 輸出邏輯
-    # ==========================================
-    # 比對當前狀態與上一幀的歷史狀態,只要有任何一個發生改變,就觸發記錄
-    if self.available != self._prev_available or self.enable != self._prev_enable or self.action != self._prev_action:
-      # 這使得所有繼承 TargetsBase 的子類別都能自動擁有正確名稱的 Log,無須重複撰寫
-      child_class_name = self.__class__.__name__
-
-      # 將布林值狀態格式化為易讀的字串
-      state_str = f"available:{self.available}, enable:{self.enable}, action:{self.action}"
-
-      # 組合最終的 Log 訊息.速度與 MPC 起點保留兩位小數點,讓排版更整齊.
-      # 格式: [繼承者的物件名稱] [狀態] [self.output_v_target] [self.output_a_target]
-      self.msg = f"[{child_class_name}] [{state_str}] [{self.output_v_target:.2f}] [{self.output_a_target:.2f}]"
-
-      # 狀態記錄完畢後,更新歷史狀態變數,等待下一次的狀態反轉
-      self._prev_available = self.available
-      self._prev_enable = self.enable
-      self._prev_action = self.action
+    child_class_name = self.__class__.__name__
+    state_str = f"available:{self.available}, enable:{self.enable}, action:{self.action}"
+    self.msg = f"[{child_class_name}]\n[{state_str}]\n[{self.output_v_target:.2f}] [{self.output_a_target:.2f}]"
 
     # 回傳最終決定的目標速度與 MPC 曲率規劃起點給上層 Planner
     return self.output_v_target, self.output_a_target

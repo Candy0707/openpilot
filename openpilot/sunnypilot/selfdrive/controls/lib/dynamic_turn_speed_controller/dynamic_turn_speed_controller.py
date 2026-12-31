@@ -28,9 +28,9 @@ LongitudinalPersonality = log.LongitudinalPersonality
 
 # 個性化模式 (Eco / Normal / Sport)
 TARGET_LAT_G = {
-  LongitudinalPersonality.aggressive: 0.25,                      # 目標橫向向心 G 值 (0.25G)
-  LongitudinalPersonality.standard:   0.20,                      # 目標橫向向心 G 值 (0.20G)
-  LongitudinalPersonality.relaxed:    0.15,                      # 目標橫向向心 G 值 (0.15G)
+  LongitudinalPersonality.aggressive: 0.25,                      # 目標橫向向心 G 值
+  LongitudinalPersonality.standard:   0.20,                      # 目標橫向向心 G 值
+  LongitudinalPersonality.relaxed:    0.15,                      # 目標橫向向心 G 值
 }
 
 # ==========================================
@@ -49,7 +49,7 @@ CONVERGENCE_TAU = 1.5                                            # 動態距離�
 
 # 200 格時空網格參數 (時間跨度 10 秒)
 NUM_SLOTS = 200                                                  # 時空網格總數
-LINEAR_T = np.arange(NUM_SLOTS, dtype=float) * DT_MDL            # 等間距時間軸 (0.00 .. 9.95s)
+LINEAR_T = np.arange(NUM_SLOTS, dtype=float) * DT_MDL            # 等間距時間軸
 MODEL_T = np.array(ModelConstants.T_IDXS)
 CONF_THRESHOLD = 0.60                                            # 信心度確認門檻 (60%)
 PRED_LEAD_SLOTS = int(round(PRED_LEAD_TIME / DT_MDL))            # 預測提前量對應之網格數 (20 格)
@@ -58,7 +58,7 @@ PRED_LEAD_SLOTS = int(round(PRED_LEAD_TIME / DT_MDL))            # 預測提前�
 MAP_LAT_G = 0.05                                                 # 地圖曲率基準容許橫向 G 值
 # Map 根據車速做比例調整
 MAP_SPEED_RATIO_BP = [0.0, 30.0]
-MAP_SPEED_RATIO_V = [0.8, 1.0]
+MAP_SPEED_RATIO_V = [1,0, 1.4]
 
 
 class DynamicTurnSpeedController(TargetsBase):
@@ -184,7 +184,7 @@ class DynamicTurnSpeedController(TargetsBase):
       return super().update_target(sm, v_ego, a_ego, v_cruise)
 
     # 算出當前曲率與目標曲率限制速度 (結合當下 self.roll 進行超高/反超高補償)
-    # 依 a_lat_felt = v^2 * kappa - g * roll, 同號(內傾超高)提高容許 G 值, 異號(外傾反超高)降低容許 G 值
+    # 依 a_lat_felt = v^2 * kappa - g * roll, 正號(內傾超高)提高容許 G 值, 負號(外傾超高)降低容許 G 值
     roll_g = math.sin(self.roll)
     lat_g_curv = float(np.clip(target_lat_g + (math.copysign(1.0, self.curvature) * roll_g if self.curvature != 0.0 else 0.0), min_lat_g, max_lat_g))
     v_curvature = float(self.calc_v_by_curvature(self.curvature, lat_g_curv))
@@ -195,7 +195,7 @@ class DynamicTurnSpeedController(TargetsBase):
     self.targets['目標曲率'] = self.calc_kinematic_target(v_ego, v_desiredCurvature, 0.0, self.dt)
 
     # 計算「前方預測彎道」動態減速
-    # 僅在 modelV2 更新 (20 Hz) 時平移信心表並執行 33 點 -> 200 格插值, 中間幀直接沿用快取
+    # 平移信心表並執行 33 點 -> 200 格插值, 中間幀直接沿用快取
     if sm.valid['modelV2'] and sm.alive['modelV2']:
       if sm.updated['modelV2']:
         # 200 格信心表時空物理平移 (每幀向左平移 1 格, 尾端補 0.0)
@@ -215,7 +215,7 @@ class DynamicTurnSpeedController(TargetsBase):
         lat_g_eff_33 = np.clip(target_lat_g * np.cos(pitch_raw) - DOWNHILL_G_FACTOR * np.sin(pitch_down_33), min_lat_g, max_lat_g)
         v_33_limit = self.calc_v_by_curvature(curvatures_33, lat_g_eff_33)
 
-        # 將 33 點結果插值至 200 格 (10 秒) 時空網格
+        # 將 33 點結果插值至 200 格時空網格
         x_200 = np.interp(LINEAR_T, MODEL_T, x_raw)
         v_200 = np.interp(LINEAR_T, MODEL_T, v_raw_orig)
         k_200 = np.interp(LINEAR_T, MODEL_T, curvatures_33)
@@ -223,7 +223,7 @@ class DynamicTurnSpeedController(TargetsBase):
 
         curve_mask = (v_ego > MIN_CURVE_SPEED) & (v_200 > MIN_CURVE_SPEED) & (k_200 > MIN_CURVATURE) & (v_200_limit < v_cruise)
 
-        # 滿足條件信心累積 (+0.10), 未滿足則衰減 (-0.05)
+        # 滿足條件信心累積, 未滿足則衰減
         self.confidence_table[curve_mask] += 0.10
         self.confidence_table[~curve_mask] -= 0.05
         self.confidence_table = np.clip(self.confidence_table, 0.0, 1.0)
@@ -236,7 +236,7 @@ class DynamicTurnSpeedController(TargetsBase):
           best_idx = valid_indices[min_v_pos]
 
           v_curve_pred = float(v_valid_limits[min_v_pos])
-          # 提前 PRED_LEAD_TIME (1.0s = 20 格) 到達指定速度, 並防止負索引繞回
+          # 提前 PRED_LEAD_TIME
           d_pred_max = max(0.0, float(x_200[max(0, best_idx - PRED_LEAD_SLOTS)]))
           self.targets['預測曲率'] = self.calc_kinematic_target(v_ego, v_curve_pred, d_pred_max, self.dt)
         else:
