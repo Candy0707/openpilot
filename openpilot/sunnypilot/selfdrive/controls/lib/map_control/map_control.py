@@ -27,6 +27,8 @@ from openpilot.selfdrive.car.cruise import V_CRUISE_MAX
 from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import LongitudinalMpc
 from openpilot.sunnypilot.selfdrive.controls.lib.targetsbase import TargetsBase
 
+# 最小車速
+MIN_SPEED = 10.0
 # 目標減速度
 TARGET_DECEL = -2.0
 # 車速節點
@@ -109,18 +111,19 @@ class Map_Control(TargetsBase):
 
     # 元素格式: (事件類型, 是否觸發, 剩餘距離, 目標速度)
     dist_list = []
-
+    # 最小車速 10 m/s 限制
+    v_calc = max(MIN_SPEED, v_ego)
     if self.stopSignValid:
       dist = self.stopSignDistance
       speed = 0.0
-      target_dist = calc_target_dist(v_ego, speed)
+      target_dist = calc_target_dist(v_calc, speed)
       active = dist > 0.0 and target_dist > dist
       dist_list.append(('stop', active, dist, speed))
 
     if self.trafficLightValid:
       dist = self.trafficLightDistance
       speed = 0.0
-      target_dist = calc_target_dist(v_ego, speed)
+      target_dist = calc_target_dist(v_calc, speed)
       active = dist > 0.0 and target_dist > dist
       dist_list.append(('traffic', active, dist, speed))
 
@@ -130,7 +133,7 @@ class Map_Control(TargetsBase):
       speed = self.speedCameraSpeedLimit if self.speedCameraSpeedLimit > 0.0 else speed_limit
       # 無有效速限時直接略過該測速照相, 避免誤判為 0 m/s 煞停
       if speed > 0.0:
-        target_dist = calc_target_dist(v_ego, speed)
+        target_dist = calc_target_dist(v_calc, speed)
         active = dist > 0.0 and target_dist > dist
         dist_list.append(('camera', active, dist, speed))
 
